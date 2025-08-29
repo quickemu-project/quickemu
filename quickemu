@@ -2303,6 +2303,12 @@ function start_viewer {
         viewer_args+=("${viewer_uri}")
     fi
 
+    # Add extra arguments
+    if [ -n "${viewer_extra_args}" ]; then
+        # shellcheck disable=SC2206
+        viewer_args+=(${viewer_extra_args})
+    fi
+
     # Wait for QEMU to bind the SPICE socket or TCP port before launching the viewer
     if [ -n "${spice_mode}" ] && [ -n "${spice_target}" ]; then
         local wait_rc=0
@@ -2641,6 +2647,7 @@ secureboot="off"
 tpm="off"
 usb_devices=()
 viewer="${viewer:-spicy}"
+viewer_extra_args="${viewer_extra_args:-}"
 width="${width:-}"
 height="${height:-}"
 ssh_port="${ssh_port:-}"
