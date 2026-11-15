@@ -1807,15 +1807,20 @@ function vm_boot() {
 
     # macOS doesn't support SPICE
     if [ "${OS_KERNEL}" == "Linux" ]; then
+        # USB redirection via SPICE needs a QEMU build with the spicevmc
+        # chardev; skip it when SPICE support is not compiled in
+        if ${QEMU} -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
+            # shellcheck disable=SC2054
+            args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
+                -chardev spicevmc,id=usbredirchardev1,name=usbredir
+                -device usb-redir,chardev=usbredirchardev1,id=usbredirdev1
+                -chardev spicevmc,id=usbredirchardev2,name=usbredir
+                -device usb-redir,chardev=usbredirchardev2,id=usbredirdev2
+                -chardev spicevmc,id=usbredirchardev3,name=usbredir
+                -device usb-redir,chardev=usbredirchardev3,id=usbredirdev3)
+        fi
         # shellcheck disable=SC2054
-        args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
-            -chardev spicevmc,id=usbredirchardev1,name=usbredir
-            -device usb-redir,chardev=usbredirchardev1,id=usbredirdev1
-            -chardev spicevmc,id=usbredirchardev2,name=usbredir
-            -device usb-redir,chardev=usbredirchardev2,id=usbredirdev2
-            -chardev spicevmc,id=usbredirchardev3,name=usbredir
-            -device usb-redir,chardev=usbredirchardev3,id=usbredirdev3
-            -device pci-ohci,id=smartpass
+        args+=(-device pci-ohci,id=smartpass
             -device usb-ccid)
 
         if ${QEMU} -device help | grep -q "passthrough smartcard"; then
