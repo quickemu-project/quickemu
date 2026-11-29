@@ -69,36 +69,44 @@ jobs:
           "${RUNNER_TEMP}/bin/nfpm" --version
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
       - name: "Build Linux packages 📦"
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          REL_VER=$(grep '^readonly VERSION=' quickemu | cut -d'"' -f2)
+          RAW_VER="${RELEASE_TAG#v}"
+          DEB_RPM_VER="${RAW_VER//-/\~}"
+          APK_VER="${RAW_VER//-/_}"
+          ARCH_VER="${RAW_VER//-/.}"
           mkdir -p dist
-          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+          VERSION="${DEB_RPM_VER}" nfpm package --config nfpm.yaml \
             --packager deb \
-            --target "dist/quickemu_${REL_VER}_all.deb"
-          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+            --target "dist/quickemu_${DEB_RPM_VER}_all.deb"
+          VERSION="${DEB_RPM_VER}" nfpm package --config nfpm.yaml \
             --packager rpm \
-            --target "dist/quickemu-${REL_VER}-1.noarch.rpm"
-          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+            --target "dist/quickemu-${DEB_RPM_VER}-1.noarch.rpm"
+          VERSION="${APK_VER}" nfpm package --config nfpm.yaml \
             --packager apk \
-            --target "dist/quickemu_${REL_VER}_noarch.apk"
-          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+            --target "dist/quickemu_${APK_VER}_noarch.apk"
+          VERSION="${ARCH_VER}" nfpm package --config nfpm.yaml \
             --packager archlinux \
-            --target "dist/quickemu-${REL_VER}-1-any.pkg.tar.zst"
+            --target "dist/quickemu-${ARCH_VER}-1-any.pkg.tar.zst"
           (
             cd dist
             sha256sum \
-              "quickemu_${REL_VER}_all.deb" \
-              "quickemu-${REL_VER}-1.noarch.rpm" \
-              "quickemu_${REL_VER}_noarch.apk" \
-              "quickemu-${REL_VER}-1-any.pkg.tar.zst" \
-              > "quickemu_${REL_VER}_checksums.txt"
+              "quickemu_${DEB_RPM_VER}_all.deb" \
+              "quickemu-${DEB_RPM_VER}-1.noarch.rpm" \
+              "quickemu_${APK_VER}_noarch.apk" \
+              "quickemu-${ARCH_VER}-1-any.pkg.tar.zst" \
+              > "quickemu_${RAW_VER}_checksums.txt"
           )
       - name: "Publish release 📤️"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          REL_VER=$(grep '^readonly VERSION=' quickemu | cut -d'"' -f2)
+          RAW_VER="${RELEASE_TAG#v}"
+          DEB_RPM_VER="${RAW_VER//-/\~}"
+          APK_VER="${RAW_VER//-/_}"
+          ARCH_VER="${RAW_VER//-/.}"
           PRERELEASE_ARGS=()
           if [[ "${RELEASE_TAG}" == *-* ]]; then
             PRERELEASE_ARGS+=(--prerelease)
@@ -108,11 +116,11 @@ jobs:
               --draft --generate-notes "${PRERELEASE_ARGS[@]}"
           fi
           gh release upload "${RELEASE_TAG}" \
-            "dist/quickemu_${REL_VER}_all.deb" \
-            "dist/quickemu-${REL_VER}-1.noarch.rpm" \
-            "dist/quickemu_${REL_VER}_noarch.apk" \
-            "dist/quickemu-${REL_VER}-1-any.pkg.tar.zst" \
-            "dist/quickemu_${REL_VER}_checksums.txt" \
+            "dist/quickemu_${DEB_RPM_VER}_all.deb" \
+            "dist/quickemu-${DEB_RPM_VER}-1.noarch.rpm" \
+            "dist/quickemu_${APK_VER}_noarch.apk" \
+            "dist/quickemu-${ARCH_VER}-1-any.pkg.tar.zst" \
+            "dist/quickemu_${RAW_VER}_checksums.txt" \
             --clobber
           ASSET_COUNT=$(gh release view "${RELEASE_TAG}" \
             --json assets --template '{{len .assets}}')
@@ -123,16 +131,18 @@ jobs:
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
           gh release view "${RELEASE_TAG}" \
             --json body --jq .body > "${NOTES_FILE}"
-          {
-            echo ""
-            echo "## Install"
-            echo ""
-            echo "- Debian and Ubuntu (APT): https://apt.wimpys.world/#quickemu"
-            echo "- Fedora and RHEL (RPM): https://rpm.wimpys.world/#quickemu"
-            echo "- Arch Linux (pacman): https://pkg.wimpys.world/#quickemu"
-            echo "- Alpine Linux (APK): https://apk.wimpys.world/#quickemu"
-            echo "- Nix: https://nix.wimpys.world/#quickemu"
-          } >> "${NOTES_FILE}"
+          if ! grep -qx "## Install" "${NOTES_FILE}"; then
+            {
+              echo ""
+              echo "## Install"
+              echo ""
+              echo "- Debian and Ubuntu (APT): https://apt.wimpys.world/#quickemu"
+              echo "- Fedora and RHEL (RPM): https://rpm.wimpys.world/#quickemu"
+              echo "- Arch Linux (pacman): https://pkg.wimpys.world/#quickemu"
+              echo "- Alpine Linux (APK): https://apk.wimpys.world/#quickemu"
+              echo "- Nix: https://nix.wimpys.world/#quickemu"
+            } >> "${NOTES_FILE}"
+          fi
           gh release edit "${RELEASE_TAG}" \
             --draft=false --notes-file "${NOTES_FILE}"
       - name: "Move latest tag 🏷️"
@@ -142,9 +152,11 @@ jobs:
         run: |
           HIGHEST_STABLE=$(git tag --list \
             | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -V \
-            | tail -n 1)
-          if [[ "${RELEASE_TAG}" != "${HIGHEST_STABLE}" ]]; then
+            | awk '{v=$0; sub(/^v/, "", v); print v "\t" $0}' \
+            | sort -k1,1V \
+            | tail -n 1 \
+            | cut -f2)
+          if [[ "${RELEASE_TAG#v}" != "${HIGHEST_STABLE#v}" ]]; then
             echo "Skipping latest tag update: ${RELEASE_TAG} is older than ${HIGHEST_STABLE}."
             exit 0
           fi

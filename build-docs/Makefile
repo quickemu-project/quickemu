@@ -36,7 +36,7 @@ install_bins:
 	install -m 755 ../quickget $(DESTDIR)$(bindir)
 	install -m 755 ../quickemu $(DESTDIR)$(bindir)
 	install -m 755 ../quickreport $(DESTDIR)$(bindir)
-	install -m 755 ../chunckcheck $(DESTDIR)$(bindir)
+	install -m 755 ../chunkcheck $(DESTDIR)$(bindir)
 
 install: install_bins  install_docs
 

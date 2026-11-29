@@ -1,30 +1,34 @@
 <!-- tailor:social-header:start -->
-<div align="center">
-<img src=".github/logo.png" alt="Quickemu" width="256" />
-
-# Quickemu
-
-**Quickly create and run optimised Windows, macOS and Linux virtual machines:**
-
-**Made with 💝 for <img src=".github/tux.png" align="top" width="24" alt="Tux (Linux)"/> & <img src=".github/apple.png" align="top" width="24" alt="Apple (macOS)"/>**
-</div>
+<p align="center">
+  <a href="https://quickemu.wimpys.world"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/hero-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/hero-light.svg" alt="Quickemu"></picture></a>
+</p>
 <!-- tailor:social-header:end -->
 
 <!-- tailor:social-links:start -->
 <p align="center">
-  &nbsp;<a href="https://wimpysworld.io/discord" target="_blank"><img alt="Discord" src="https://img.shields.io/discord/712850672223125565?style=for-the-badge&logo=discord&logoColor=%23ffffff&label=Discord&labelColor=%234253e8&color=%23e4e2e2"></a>&nbsp;
-  &nbsp;<a href="https://fosstodon.org/@wimpy" target="_blank"><img alt="Mastodon" src="https://img.shields.io/badge/Mastodon-6468fa?style=for-the-badge&logo=mastodon&logoColor=%23ffffff"></a>&nbsp;
-  &nbsp;<a href="https://twitter.com/m_wimpress" target="_blank"><img alt="Twitter" src="https://img.shields.io/badge/Twitter-303030?style=for-the-badge&logo=x&logoColor=%23ffffff"></a>&nbsp;
-  &nbsp;<a href="https://linkedin.com/in/martinwimpress" target="_blank"><img alt="LinkedIn" src="https://img.shields.io/badge/LinkedIn-1667be?style=for-the-badge&logo=linkedin&logoColor=%23ffffff"></a>&nbsp;
+  <a href="https://bsky.app/profile/wimpys.world"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/link-bluesky-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/link-bluesky-light.svg" alt="Bluesky"></picture></a>
+  <a href="https://wimpysworld.social/@martin"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/link-mastodon-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/link-mastodon-light.svg" alt="Mastodon"></picture></a>
+  <a href="https://linkedin.com/in/martinwimpress"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/link-linkedin-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/link-linkedin-light.svg" alt="LinkedIn"></picture></a>
 </p>
 <!-- tailor:social-links:end -->
 
 <!-- tailor:social-stats:start -->
+<p align="center">
+  <a href="https://github.com/quickemu-project/quickemu/pulse"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/stats-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/stats-light.svg" alt="Quickemu statistics"></picture></a>
+</p>
 <!-- tailor:social-stats:end -->
 
 ## Install
 
 <!-- tailor:social-packages:start -->
+<p align="center">
+  <a href="https://apt.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-apt-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-apt-light.svg" alt="Debian and Ubuntu"></picture></a>
+  <a href="https://rpm.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-rpm-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-rpm-light.svg" alt="Fedora and openSUSE"></picture></a>
+  <a href="https://pkg.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-pkg-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-pkg-light.svg" alt="Arch Linux"></picture></a>
+  <br>
+  <a href="https://apk.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-apk-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-apk-light.svg" alt="Alpine Linux"></picture></a>
+  <a href="https://nix.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-nix-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/pkg-nix-light.svg" alt="Nix and NixOS"></picture></a>
+</p>
 <!-- tailor:social-packages:end -->
 
 - [Debian and Ubuntu (APT)](https://apt.wimpys.world/#quickemu)
@@ -132,16 +136,31 @@ The wiki describes how to get up and running with Quickemu and also covers more 
 - [**References**](https://github.com/quickemu-project/quickemu/wiki/08-References) 📚️
 
 <!-- tailor:social-community:start -->
+<p align="center">
+  <a href="https://discord.com/invite/vUsydfP"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/community-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/community-light.svg" alt="Discord community"></picture></a>
+</p>
 <!-- tailor:social-community:end -->
 
 <!-- tailor:social-stars:start -->
+<p align="center">
+  <a href="https://github.com/quickemu-project/quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/stars-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/stars-light.svg" alt="Quickemu star history"></picture></a>
+</p>
 <!-- tailor:social-stars:end -->
 
 <!-- tailor:social-sponsors:start -->
+<p align="center">
+  <a href="https://github.com/sponsors/flexiondotorg"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/sponsors-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/sponsors-light.svg" alt="Quickemu sponsors"></picture></a>
+</p>
 <!-- tailor:social-sponsors:end -->
 
 <!-- tailor:social-contributors:start -->
+<p align="center">
+  <a href="https://github.com/quickemu-project/quickemu/graphs/contributors"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/contributors-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/contributors-light.svg" alt="Quickemu contributors"></picture></a>
+</p>
 <!-- tailor:social-contributors:end -->
 
 <!-- tailor:social-footer:start -->
+<p align="center">
+  <a href="https://tailor.wimpys.world"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/footer-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/b242647abd328cf9ab38c744820503a210ac92e6/footer-light.svg" alt="Fitted by Tailor"></picture></a>
+</p>
 <!-- tailor:social-footer:end -->
