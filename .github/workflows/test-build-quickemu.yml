@@ -24,9 +24,13 @@ on:
 # TODO: arm64 runner
 # https://github.blog/changelog/2024-06-03-actions-arm-based-linux-and-windows-runners-are-now-in-public-beta/
 
+permissions: {}
+
 jobs:
   test-deb-build:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
     steps:
     - name: "Checkout 🥡"
       uses: actions/checkout@v7
