@@ -13,6 +13,9 @@ on:
     paths:
       - quickget
 
+permissions:
+  contents: read
+
 jobs:
   detect-distros:
     name: "Detect distros 🔍"

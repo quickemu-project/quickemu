@@ -5,10 +5,15 @@ on:
     - cron: '37 13 14,28 * *'
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   lock-updater:
     name: Flake Lock Updater
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
