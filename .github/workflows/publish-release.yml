@@ -75,7 +75,7 @@ jobs:
           RAW_VER="${RELEASE_TAG#v}"
           DEB_RPM_VER="${RAW_VER//-/\~}"
           APK_VER="${RAW_VER//-/_}"
-          ARCH_VER="${RAW_VER//-/.}"
+          ARCH_VER="${RAW_VER//-/}"
           mkdir -p dist
           VERSION="${DEB_RPM_VER}" nfpm package --config nfpm.yaml \
             --packager deb \
@@ -106,7 +106,7 @@ jobs:
           RAW_VER="${RELEASE_TAG#v}"
           DEB_RPM_VER="${RAW_VER//-/\~}"
           APK_VER="${RAW_VER//-/_}"
-          ARCH_VER="${RAW_VER//-/.}"
+          ARCH_VER="${RAW_VER//-/}"
           PRERELEASE_ARGS=()
           if [[ "${RELEASE_TAG}" == *-* ]]; then
             PRERELEASE_ARGS+=(--prerelease)
