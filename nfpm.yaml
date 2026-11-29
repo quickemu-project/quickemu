@@ -1,0 +1,153 @@
+---
+name: quickemu
+arch: all
+platform: linux
+version: "${VERSION}"
+section: utils
+priority: optional
+maintainer: "Martin Wimpress <code@wimpress.io>"
+vendor: "Quickemu Project"
+homepage: "https://quickemu.wimpys.world/"
+license: "MIT"
+description: >-
+  Quickly create and run optimised Windows, macOS and Linux virtual machines.
+
+contents:
+  - src: ./quickemu
+    dst: /usr/bin/quickemu
+    file_info:
+      mode: 0755
+  - src: ./quickget
+    dst: /usr/bin/quickget
+    file_info:
+      mode: 0755
+  - src: ./quickreport
+    dst: /usr/bin/quickreport
+    file_info:
+      mode: 0755
+  - src: ./chunkcheck
+    dst: /usr/bin/chunkcheck
+    file_info:
+      mode: 0755
+  - src: ./docs/quickemu.1
+    dst: /usr/share/man/man1/quickemu.1
+    file_info:
+      mode: 0644
+  - src: ./docs/quickget.1
+    dst: /usr/share/man/man1/quickget.1
+    file_info:
+      mode: 0644
+  - src: ./docs/quickemu_conf.5
+    dst: /usr/share/man/man5/quickemu_conf.5
+    file_info:
+      mode: 0644
+
+overrides:
+  deb:
+    deb:
+      arch: all
+    depends:
+      - bash (>= 4.0)
+      - coreutils
+      - curl
+      - genisoimage
+      - jq
+      - mesa-utils
+      - pciutils
+      - procps
+      - python3-minimal
+      - qemu-system (>= 6.0)
+      - base-files (<< 13~) | qemu-system-modules-spice
+      - socat
+      - spice-client-gtk
+      - swtpm
+      - unzip
+      - usbutils
+      - util-linux
+      - uuid-runtime
+      - x11-xserver-utils
+      - xdg-user-dirs
+      - zsync
+    suggests:
+      - virt-viewer
+  rpm:
+    rpm:
+      arch: noarch
+    depends:
+      - bash
+      - coreutils
+      - curl
+      - edk2-ovmf
+      - gawk
+      - genisoimage
+      - grep
+      - jq
+      - mesa-demos
+      - pciutils
+      - procps-ng
+      - python3
+      - qemu-img
+      - qemu-system-aarch64
+      - qemu-system-x86
+      - sed
+      - socat
+      - spice-gtk-tools
+      - swtpm
+      - unzip
+      - usbutils
+      - util-linux
+      - xdg-user-dirs
+      - xrandr
+      - zsync
+  apk:
+    apk:
+      arch: noarch
+    depends:
+      - bash
+      - coreutils
+      - curl
+      - gawk
+      - grep
+      - jq
+      - pciutils
+      - procps
+      - python3
+      - qemu-img
+      - qemu-system-aarch64
+      - qemu-system-x86_64
+      - sed
+      - socat
+      - swtpm
+      - unzip
+      - usbutils
+      - util-linux
+      - xdg-user-dirs
+      - xrandr
+  archlinux:
+    archlinux:
+      arch: any
+      packager: "Martin Wimpress <code@wimpress.io>"
+    depends:
+      - bash
+      - cdrtools
+      - coreutils
+      - curl
+      - edk2-ovmf
+      - gawk
+      - grep
+      - jq
+      - mesa-utils
+      - pciutils
+      - procps-ng
+      - python
+      - qemu-desktop
+      - sed
+      - socat
+      - spice-gtk
+      - swtpm
+      - unzip
+      - usbutils
+      - util-linux
+      - xdg-user-dirs
+      - xorg-xrandr
+      - zsync

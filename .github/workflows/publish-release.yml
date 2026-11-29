@@ -11,119 +11,155 @@ on:
         type: "string"
         required: true
 
+permissions: {}
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
 jobs:
   version-check:
     name: "Check versions ⚖️"
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: >-
+            ${{ inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || '' }}
       - name: "Compare App and Git versions 🟰"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          APP_VERSION=$(grep "^readonly VERSION" quickemu | cut -d'"' -f2)
-          GIT_VERSION=$(git describe --tags | cut -d'-' -f1)
-          echo "App version: ${REL_VERSION}"
+          APP_VERSION=$(grep '^readonly VERSION=' quickemu | cut -d'"' -f2)
+          GIT_VERSION="${RELEASE_TAG#v}"
+          GIT_VERSION="${GIT_VERSION%%-*}"
+          echo "App version: ${APP_VERSION}"
           echo "Git version: ${GIT_VERSION}"
-          if [ "${APP_VERSION}" != "${GIT_VERSION}" ]; then
-              echo "ERROR! Version mismatch.";
-              exit 1
+          if [[ "${APP_VERSION}" != "${GIT_VERSION}" ]]; then
+            echo "ERROR! Version mismatch."
+            exit 1
           fi
 
-  draft-release:
-    needs: [version-check]
-    name: "Draft Release 📥️"
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@v7
-    - name: Create release ${{ github.ref }} as a draft
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        gh release create "${{ github.ref }}" --draft --generate-notes
-
   build-release:
-    needs: [draft-release]
+    needs: [version-check]
     name: "Build Release 👨‍🔧"
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@v7
-    - name: Build and Upload .deb
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        sudo apt-get -y update
-        sudo apt-get -y install debhelper devscripts
-        REL_VER=$(grep "^readonly VERSION" quickemu | cut -d'"' -f2)
-        rm debian/changelog
-        dch --package quickemu --newversion="${REL_VER}-1" --distribution=unstable "New upstream release." --create
-        dpkg-buildpackage --build=binary --no-check-builddeps --compression=gzip
-        gh release upload "${{ github.ref }}" "../quickemu_${REL_VER}-1_all.deb" --clobber
-
-  publish-release:
-    needs: [build-release]
-    name: "Publish Release 📤️"
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@v7
-    - name: Publish release ${{ github.ref }}
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        if [ "$(gh release view "${{ github.ref }}" --json assets --template '{{len .assets}}')" -lt 0 ]; then
-          exit 1
-        fi
-        gh release edit "${{ github.ref }}" --draft=false
-
-  publish-flakehub:
-    needs: [version-check]
-    name: "Publish FlakeHub ❄️"
-    runs-on: "ubuntu-22.04"
+    runs-on: ubuntu-24.04
     permissions:
-      id-token: "write"
-      contents: "read"
+      contents: write
     steps:
-      - uses: "actions/checkout@v7"
+      - uses: actions/checkout@v7
         with:
-          ref: "${{ (inputs.tag != null) && format('refs/tags/{0}', inputs.tag) || '' }}"
-      - uses: "DeterminateSystems/nix-installer-action@main"
-      - uses: "DeterminateSystems/magic-nix-cache-action@main"
-      - uses: "DeterminateSystems/flakehub-push@main"
-        with:
-          visibility: "public"
-          name: "quickemu-project/quickemu"
-          tag: "${{ inputs.tag }}"
-
-  publish-ppa:
-    needs: [version-check]
-    name: "Publish PPA 📦️"
-    runs-on: ubuntu-22.04
-    steps:
-    - name: "Checkout 🥡"
-      uses: actions/checkout@v7
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    - name: "Import gpg key 🔑"
-      uses: crazy-max/ghaction-import-gpg@v7
-      with:
-        gpg_private_key: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
-        passphrase: ${{ secrets.PPA_GPG_PASSPHRASE }}
-    - name: "Install dependencies 💾"
-      run: |
-        sudo apt-get -y update
-        sudo apt-get -y install debhelper-compat distro-info dput devscripts
-    - name: "Upload to PPA ⤴️"
-      env:
-        DEBEMAIL: ${{ secrets.DEBEMAIL }}
-        DEBFULLNAME: ${{ secrets.DEBFULLNAME }}
-      run: |
-        REL_VER=$(grep "^readonly VERSION" quickemu | cut -d'"' -f2)
-        STAMP=$(date +%y%j.%H%M)
-        for CODENAME in $(distro-info --supported); do
-          rm debian/changelog
-          dch --package quickemu --newversion="${REL_VER}-1~${CODENAME}${STAMP}" --distribution=${CODENAME} "New upstream release." --create
-          dpkg-buildpackage -d -S -sa
-          dput ppa:flexiondotorg/quickemu ../quickemu_${REL_VER}-1~${CODENAME}${STAMP}_source.changes
-        done
+          fetch-depth: 0
+          ref: >-
+            ${{ inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || '' }}
+      - name: "Install nfpm 📦"
+        run: |
+          NFPM_VERSION="2.46.3"
+          NFPM_SHA256="9170d25ea056d7329def38134b2bcad98d02d221f8331610dcd619e84d28c565"
+          ARCHIVE="${RUNNER_TEMP}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          curl --fail --silent --show-error --location --retry 5 \
+            --output "${ARCHIVE}" \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "${NFPM_SHA256}  ${ARCHIVE}" | sha256sum --check
+          mkdir -p "${RUNNER_TEMP}/bin"
+          tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/bin" nfpm
+          "${RUNNER_TEMP}/bin/nfpm" --version
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: "Build Linux packages 📦"
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          RAW_VER="${RELEASE_TAG#v}"
+          DEB_RPM_VER="${RAW_VER//-/\~}"
+          APK_VER="${RAW_VER//-/_}"
+          ARCH_VER="${RAW_VER//-/}"
+          mkdir -p dist
+          VERSION="${DEB_RPM_VER}" nfpm package --config nfpm.yaml \
+            --packager deb \
+            --target "dist/quickemu_${DEB_RPM_VER}_all.deb"
+          VERSION="${DEB_RPM_VER}" nfpm package --config nfpm.yaml \
+            --packager rpm \
+            --target "dist/quickemu-${DEB_RPM_VER}-1.noarch.rpm"
+          VERSION="${APK_VER}" nfpm package --config nfpm.yaml \
+            --packager apk \
+            --target "dist/quickemu_${APK_VER}_noarch.apk"
+          VERSION="${ARCH_VER}" nfpm package --config nfpm.yaml \
+            --packager archlinux \
+            --target "dist/quickemu-${ARCH_VER}-1-any.pkg.tar.zst"
+          (
+            cd dist
+            sha256sum \
+              "quickemu_${DEB_RPM_VER}_all.deb" \
+              "quickemu-${DEB_RPM_VER}-1.noarch.rpm" \
+              "quickemu_${APK_VER}_noarch.apk" \
+              "quickemu-${ARCH_VER}-1-any.pkg.tar.zst" \
+              > "quickemu_${RAW_VER}_checksums.txt"
+          )
+      - name: "Publish release 📤️"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          RAW_VER="${RELEASE_TAG#v}"
+          DEB_RPM_VER="${RAW_VER//-/\~}"
+          APK_VER="${RAW_VER//-/_}"
+          ARCH_VER="${RAW_VER//-/}"
+          PRERELEASE_ARGS=()
+          if [[ "${RELEASE_TAG}" == *-* ]]; then
+            PRERELEASE_ARGS+=(--prerelease)
+          fi
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" \
+              --draft --generate-notes "${PRERELEASE_ARGS[@]}"
+          fi
+          gh release upload "${RELEASE_TAG}" \
+            "dist/quickemu_${DEB_RPM_VER}_all.deb" \
+            "dist/quickemu-${DEB_RPM_VER}-1.noarch.rpm" \
+            "dist/quickemu_${APK_VER}_noarch.apk" \
+            "dist/quickemu-${ARCH_VER}-1-any.pkg.tar.zst" \
+            "dist/quickemu_${RAW_VER}_checksums.txt" \
+            --clobber
+          ASSET_COUNT=$(gh release view "${RELEASE_TAG}" \
+            --json assets --template '{{len .assets}}')
+          if [[ "${ASSET_COUNT}" -lt 5 ]]; then
+            echo "ERROR! Expected 5 release assets, found ${ASSET_COUNT}."
+            exit 1
+          fi
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          gh release view "${RELEASE_TAG}" \
+            --json body --jq .body > "${NOTES_FILE}"
+          if ! grep -qx "## Install" "${NOTES_FILE}"; then
+            {
+              echo ""
+              echo "## Install"
+              echo ""
+              echo "- Debian and Ubuntu (APT): https://apt.wimpys.world/#quickemu"
+              echo "- Fedora and RHEL (RPM): https://rpm.wimpys.world/#quickemu"
+              echo "- Arch Linux (pacman): https://pkg.wimpys.world/#quickemu"
+              echo "- Alpine Linux (APK): https://apk.wimpys.world/#quickemu"
+              echo "- Nix: https://nix.wimpys.world/#quickemu"
+            } >> "${NOTES_FILE}"
+          fi
+          gh release edit "${RELEASE_TAG}" \
+            --draft=false --notes-file "${NOTES_FILE}"
+      - name: "Move latest tag 🏷️"
+        if: ${{ !contains(inputs.tag || github.ref_name, '-') }}
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          HIGHEST_STABLE=$(git tag --list \
+            | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
+            | awk '{v=$0; sub(/^v/, "", v); print v "\t" $0}' \
+            | sort -k1,1V \
+            | tail -n 1 \
+            | cut -f2)
+          if [[ "${RELEASE_TAG#v}" != "${HIGHEST_STABLE#v}" ]]; then
+            echo "Skipping latest tag update: ${RELEASE_TAG} is older than ${HIGHEST_STABLE}."
+            exit 0
+          fi
+          git checkout --detach "${RELEASE_TAG}^{commit}"
+          git tag --force latest HEAD
+          git push --force origin refs/tags/latest
