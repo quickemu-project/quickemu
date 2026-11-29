@@ -1254,15 +1254,18 @@ function configure_display() {
     local pw_socket="${PIPEWIRE_REMOTE:-${XDG_RUNTIME_DIR}/pipewire-0}"
     local pa_socket="${PULSE_SERVER:-${XDG_RUNTIME_DIR}/pulse/native}"
     local qemu_audiodevs=""
-    qemu_audiodevs="$("${QEMU}" -audiodev help 2>&1 || true)"
 
-    if [ "${QEMU_VER_SHORT}" -ge 81 ] && [ -S "${pw_socket}" ] && grep -qx "pipewire" <<< "${qemu_audiodevs}"; then
-        # QEMU's pipewire audio backend was added in version 8.1
-        AUDIO_DRIVER="pipewire"
-    elif [ -S "${pa_socket}" ] && grep -qx "pa" <<< "${qemu_audiodevs}"; then
+    if [ "${QEMU_VER_SHORT}" -ge 72 ] && qemu_audiodevs="$("${QEMU}" -audiodev help 2>&1)" && grep -qx "Available audio drivers:" <<< "${qemu_audiodevs}"; then
+        if [ "${QEMU_VER_SHORT}" -ge 81 ] && [ -S "${pw_socket}" ] && grep -qx "pipewire" <<< "${qemu_audiodevs}"; then
+            # QEMU's pipewire audio backend was added in version 8.1
+            AUDIO_DRIVER="pipewire"
+        elif [ -S "${pa_socket}" ] && grep -qx "pa" <<< "${qemu_audiodevs}"; then
+            AUDIO_DRIVER="pa"
+        elif ! grep -qx "alsa" <<< "${qemu_audiodevs}" && grep -qx "none" <<< "${qemu_audiodevs}"; then
+            AUDIO_DRIVER="none"
+        fi
+    elif [ -S "${pa_socket}" ]; then
         AUDIO_DRIVER="pa"
-    elif ! grep -qx "alsa" <<< "${qemu_audiodevs}" && grep -qx "none" <<< "${qemu_audiodevs}"; then
-        AUDIO_DRIVER="none"
     fi
 
     # Setup the appropriate audio device based on the display output
