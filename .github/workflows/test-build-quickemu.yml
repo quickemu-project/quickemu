@@ -5,57 +5,87 @@ on:
     branches:
       - master
     paths:
+      - .github/workflows/*.yml
       - quickemu
       - quickget
-      - debian/**
+      - quickreport
+      - chunkcheck
+      - docs/**
+      - nfpm.yaml
       - flake.nix
       - package.nix
   push:
     branches:
       - master
     paths:
+      - .github/workflows/*.yml
       - quickemu
       - quickget
-      - debian/**
+      - quickreport
+      - chunkcheck
+      - docs/**
+      - nfpm.yaml
       - flake.nix
       - package.nix
   workflow_dispatch:
 
-# TODO: arm64 runner
-# https://github.blog/changelog/2024-06-03-actions-arm-based-linux-and-windows-runners-are-now-in-public-beta/
+permissions: {}
 
 jobs:
-  test-deb-build:
-    runs-on: ubuntu-22.04
+  test-nfpm-build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
-    - name: "Checkout 🥡"
-      uses: actions/checkout@v7
-    - name: "Build & Test .deb 🍥"
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        sudo apt-get -y update
-        sudo apt-get -y install debhelper devscripts
-        REL_VER=$(grep "^readonly VERSION" quickemu | cut -d'"' -f2)
-        rm debian/changelog
-        dch --package quickemu --newversion="${REL_VER}-1" --distribution=unstable "New upstream release." --create
-        dpkg-buildpackage --build=binary --no-check-builddeps --compression=gzip
-        sudo apt-get -y install ../quickemu_${REL_VER}-1_all.deb
-        quickemu --help
-        quickget --help
+      - name: "Checkout 🥡"
+        uses: actions/checkout@v7
+      - name: "Install nfpm 📦"
+        run: |
+          NFPM_VERSION="2.46.3"
+          NFPM_SHA256="9170d25ea056d7329def38134b2bcad98d02d221f8331610dcd619e84d28c565"
+          ARCHIVE="${RUNNER_TEMP}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          curl --fail --silent --show-error --location --retry 5 \
+            --output "${ARCHIVE}" \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "${NFPM_SHA256}  ${ARCHIVE}" | sha256sum --check
+          mkdir -p "${RUNNER_TEMP}/bin"
+          tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/bin" nfpm
+          "${RUNNER_TEMP}/bin/nfpm" --version
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: "Build & Test Linux packages 📦"
+        run: |
+          REL_VER=$(grep '^readonly VERSION=' quickemu | cut -d'"' -f2)
+          mkdir -p dist
+          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+            --packager deb \
+            --target "dist/quickemu_${REL_VER}_all.deb"
+          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+            --packager rpm \
+            --target "dist/quickemu-${REL_VER}-1.noarch.rpm"
+          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+            --packager apk \
+            --target "dist/quickemu_${REL_VER}_noarch.apk"
+          VERSION="${REL_VER}" nfpm package --config nfpm.yaml \
+            --packager archlinux \
+            --target "dist/quickemu-${REL_VER}-1-any.pkg.tar.zst"
+          ls -la dist
+          sudo apt-get -y update
+          sudo apt-get -y install "./dist/quickemu_${REL_VER}_all.deb"
+          quickemu --help
+          quickget --help
 
   test-nix-build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
-      id-token: "write"
-      contents: "read"
+      id-token: write
+      contents: read
     steps:
       - name: "Checkout 🥡"
         uses: "actions/checkout@v7"
       - name: "Install Nix ❄️"
         uses: "DeterminateSystems/nix-installer-action@v23"
       - name: "Enable Magic Nix Cache 🪄"
-        uses: "DeterminateSystems/magic-nix-cache-action@v14"
+        uses: "DeterminateSystems/magic-nix-cache-action@v15"
       - name: "Build & Test .nix ❄️"
         run: |
           nix build .#quickemu
@@ -63,8 +93,7 @@ jobs:
           ./result/bin/quickemu --help
           ./result/bin/quickget --help
           ./result/bin/quickreport
-          # Text a VM if the Nix Installer successfully enabled KVM
-          if [ $DETERMINATE_NIX_KVM -eq 1 ]; then
+          if [ "${DETERMINATE_NIX_KVM:-0}" -eq 1 ]; then
             ./result/bin/quickget alpine v3.20
             ./result/bin/quickemu --vm alpine-v3.20.conf --display none
             sleep 5
@@ -74,9 +103,7 @@ jobs:
               echo "Test VM is not running"
               exit 1
             fi
-            # Test a few more quickemu commands to clean up
             ./result/bin/quickemu --vm alpine-v3.20.conf --kill
             ./result/bin/quickemu --vm alpine-v3.20.conf --delete-disk
             ./result/bin/quickemu --vm alpine-v3.20.conf --delete-vm
           fi
-

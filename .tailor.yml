@@ -1,0 +1,279 @@
+license: MIT
+
+languages:
+  go: false
+  rust: false
+  python: false
+  shell: true
+  javascript: false
+
+repository:
+  description: "Quickly create and run optimised Windows, macOS and Linux virtual machines"
+  homepage: https://quickemu.wimpys.world/
+  topics:
+    - qemu
+    - kvm
+    - virtio
+    - linux
+    - macos
+    - efi
+    - hackintosh
+    - windows
+    - tpm
+    - virgl
+    - virglrenderer
+    - spice
+    - 9p
+    - hacktoberfest
+    - virtualization
+  has_wiki: true
+  has_discussions: true
+  has_projects: false
+  has_issues: true
+  allow_merge_commit: false
+  allow_squash_merge: true
+  allow_rebase_merge: true
+  squash_merge_commit_title: PR_TITLE
+  squash_merge_commit_message: PR_BODY
+  delete_branch_on_merge: true
+  allow_update_branch: true
+  allow_auto_merge: true
+  web_commit_signoff_required: false
+  private_vulnerability_reporting_enabled: true
+  vulnerability_alerts_enabled: true
+  automated_security_fixes_enabled: true
+  default_workflow_permissions: read
+  can_approve_pull_request_reviews: false
+  secret_scanning: enabled
+  secret_scanning_push_protection: enabled
+  secret_scanning_non_provider_patterns: enabled
+
+immutable_releases:
+  enabled: false
+
+actions:
+  enabled: true
+  allowed_actions: all
+  sha_pinning_required: false
+  fork_pr_contributor_approval:
+    approval_policy: first_time_contributors
+
+code_scanning:
+  state: configured
+  query_suite: default
+  threat_model: remote
+  languages: []
+
+code_quality:
+  state: not-configured
+  languages: []
+
+ruleset:
+  enforcement: active
+  bypass_actors:
+    - actor_id: 5
+      actor_type: RepositoryRole
+      bypass_mode: always
+  conditions:
+    ref_name:
+      include:
+        - ~DEFAULT_BRANCH
+      exclude: []
+  rules:
+    creation: false
+    update: false
+    deletion: true
+    required_linear_history: false
+    required_signatures: false
+    non_fast_forward: true
+    pull_request:
+      enabled: true
+      parameters:
+        required_approving_review_count: 1
+        dismiss_stale_reviews_on_push: true
+        require_code_owner_review: false
+        require_last_push_approval: false
+        required_review_thread_resolution: true
+        require_extra_approval_for_unattributed_changes: true
+        allowed_merge_methods:
+          - squash
+          - rebase
+    required_status_checks:
+      enabled: false
+      parameters:
+        strict_required_status_checks_policy: false
+        do_not_enforce_on_create: false
+        required_status_checks: []
+    code_scanning:
+      enabled: false
+      parameters:
+        code_scanning_tools:
+          - tool: CodeQL
+            alerts_threshold: errors
+            security_alerts_threshold: high_or_higher
+
+pages:
+  enabled: true
+  generator: static
+  path: pages
+  cname: quickemu.wimpys.world
+  links:
+    website: https://wimpys.world/
+    bluesky: https://bsky.app/profile/wimpys.world
+    mastodon: "https://wimpysworld.social/@martin"
+    linkedin: https://linkedin.com/in/martinwimpress
+    discord: https://discord.com/invite/vUsydfP
+    podcast: https://linuxmatters.sh
+    github_sponsors: https://github.com/sponsors/flexiondotorg
+
+social:
+  enabled: true
+  theme: dark
+  og:
+    output: pages/og.png
+    include_preview: false
+  readme:
+    header: true
+    preferred_links:
+      - bluesky
+      - mastodon
+      - linkedin
+    community: auto
+    packages:
+      - apt
+      - rpm
+      - pkg
+      - apk
+      - nix
+    stats: true
+    star_history:
+      enabled: true
+      min_stars: 25
+      min_days: 30
+    sponsors: auto
+    contributors: true
+    demo: false
+    footer: true
+  live:
+    branch: social-assets
+    schedule: "0 4 * * *"
+
+labels:
+  - name: bug
+    color: d20f39
+    description: "Something isn't working"
+  - name: documentation
+    color: 04a5e5
+    description: Documentation improvement
+  - name: duplicate
+    color: 8839ef
+    description: Already exists
+  - name: enhancement
+    color: 1e66f5
+    description: New feature request
+  - name: good first issue
+    color: 40a02b
+    description: Good for newcomers
+  - name: help wanted
+    color: "179299"
+    description: Extra attention needed
+  - name: invalid
+    color: e64553
+    description: Not valid or relevant
+  - name: question
+    color: 7287fd
+    description: Needs more information
+  - name: wontfix
+    color: dc8a78
+    description: Will not be worked on
+  - name: dependencies
+    color: fe640b
+    description: Dependency update
+  - name: github_actions
+    color: ea76cb
+    description: GitHub Actions update
+  - name: hacktoberfest-accepted
+    color: df8e1d
+    description: Hacktoberfest contribution
+
+swatches:
+  - path: .github/dependabot.yml
+    alteration: first-fit
+
+  - path: .github/FUNDING.yml
+    alteration: first-fit
+
+  - path: .github/ISSUE_TEMPLATE/bug_report.yml
+    alteration: always
+
+  - path: .github/ISSUE_TEMPLATE/feature_request.yml
+    alteration: always
+
+  - path: .github/ISSUE_TEMPLATE/config.yml
+    alteration: first-fit
+
+  - path: .github/pull_request_template.md
+    alteration: first-fit
+
+  - path: SECURITY.md
+    alteration: always
+
+  - path: CODE_OF_CONDUCT.md
+    alteration: always
+
+  - path: CONTRIBUTING.md
+    alteration: first-fit
+
+  - path: SUPPORT.md
+    alteration: always
+
+  - path: justfile
+    alteration: first-fit
+
+  - path: .shellcheckrc
+    alteration: first-fit
+
+  - path: .editorconfig
+    alteration: first-fit
+
+  - path: flake.nix
+    alteration: first-fit
+
+  - path: .gitignore
+    alteration: first-fit
+
+  - path: .envrc
+    alteration: first-fit
+
+  - path: cubic.yaml
+    alteration: first-fit
+
+  - path: .github/workflows/tailor-pages.yml
+    alteration: always
+
+  - path: pages/index.html
+    alteration: first-fit
+
+  - path: pages/style.css
+    alteration: first-fit
+
+  - path: pages/theme.js
+    alteration: first-fit
+
+  - path: pages/icon.svg
+    alteration: first-fit
+
+  - path: wiki/Home.md
+    alteration: first-fit
+
+  - path: wiki/_Sidebar.md
+    alteration: first-fit
+
+  - path: wiki/_Footer.md
+    alteration: first-fit
+
+  - path: .github/workflows/tailor-wiki.yml
+    alteration: always
+
+  - path: .tailor.yml
+    alteration: always
