@@ -90,7 +90,7 @@ The presenters of Linux Matters 🐧🎙️ are the creators of each of the prin
 
 <div align="center">
 
-<a href="https://linuxmatters.sh" target="_blank"><img src="https://github.com/wimpysworld/nix-config/raw/main/.github/screenshots/linuxmatters.png" alt="Linux Matters Podcast"/></a>
+<a href="https://linuxmatters.sh" target="_blank"><img src=".github/linuxmatters.png" alt="Linux Matters Podcast"/></a>
 <br />
 <em>Linux Matters Podcast</em>
 
@@ -118,7 +118,7 @@ Execute `quickget` (with no arguments) to see a list of all the supported operat
 
 <div align="center">
 
-<a href="https://asciinema.org/a/658148?autoplay=1" target="_blank"><img src="https://asciinema.org/a/658148.svg" /></a>
+<a href="https://asciinema.org/a/658148?autoplay=1" target="_blank"><img src=".github/demo.svg" alt="Quickemu terminal demo on asciinema"/></a>
 
 </div>
 
