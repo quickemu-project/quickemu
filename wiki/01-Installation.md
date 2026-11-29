@@ -1,4 +1,14 @@
-Quickemu is available in the repositories of the following distros
+## Official package repositories
+
+Signed Linux packages and Nix builds are published for every release:
+
+- [Debian and Ubuntu (APT)](https://apt.wimpys.world/#quickemu)
+- [Fedora and RHEL (RPM)](https://rpm.wimpys.world/#quickemu)
+- [Arch Linux (pacman)](https://pkg.wimpys.world/#quickemu)
+- [Alpine Linux (APK)](https://apk.wimpys.world/#quickemu)
+- [Nix](https://nix.wimpys.world/#quickemu)
+
+Quickemu is also available in the repositories of the following distros
 (packaging status by [Repology.org](https://repology.org/project/quickemu/versions)):
 
 ## Arch Linux
@@ -22,27 +32,20 @@ Quickemu is available in Debian 13 (Trixie) and later
 
 [![Debian Trixie package](https://repology.org/badge/version-for-repo/debian_13/quickemu.svg)](https://repology.org/project/quickemu/versions) [![Debian Unstable package](https://repology.org/badge/version-for-repo/debian_unstable/quickemu.svg)](https://repology.org/project/quickemu/versions)
 
-A [.deb package is available for Debian and derivatives on this project's GitHub releases page](https://github.com/quickemu-project/quickemu/releases).
+A [.deb package is available for Debian and derivatives on this project's GitHub releases page](https://github.com/quickemu-project/quickemu/releases/latest).
 Download the .deb and install it with `apt-get`.
 
 ``` shell
-sudo apt-get install ./quickemu_x.y.z-1_all.deb
+sudo apt-get install ./quickemu_x.y.z_all.deb
 ```
 
 ## Ubuntu
 
-Quickemu is included in the Universe repository from `plucky` (25.04) 
+Quickemu is included in the Universe repository from `plucky` (25.04)
 
-[![Ubuntu package](https://repology.org/badge/version-for-repo/ubuntu_25_04/quickemu.svg)](https://repology.org/project/quickemu/versions) [![Ubuntu package](https://repology.org/badge/version-for-repo/ubuntu_25_10/quickemu.svg)](https://repology.org/project/quickemu/versions) 
+[![Ubuntu package](https://repology.org/badge/version-for-repo/ubuntu_25_04/quickemu.svg)](https://repology.org/project/quickemu/versions) [![Ubuntu package](https://repology.org/badge/version-for-repo/ubuntu_25_10/quickemu.svg)](https://repology.org/project/quickemu/versions)
 
-Quickemu is also available from a PPA for Ubuntu users.
-To install Quickemu and all the dependencies, run the following in a terminal:
-
-``` shell
-sudo apt-add-repository ppa:flexiondotorg/quickemu
-sudo apt update
-sudo apt install quickemu
-```
+For the latest release on Ubuntu and Debian derivatives, install from the signed APT repository at <https://apt.wimpys.world/#quickemu>.
 
 Users of `noble` (24.04) or later should install `qemu-system-modules-spice` if this is not already installed.
 
@@ -80,11 +83,7 @@ The tap also works with [nix-homebrew](https://github.com/zhaofengli/nix-homebre
 
 ### Flake
 
-[![FlakeHub](https://img.shields.io/endpoint?url=https://flakehub.com/f/quickemu-project/quickemu/badge)](https://flakehub.com/flake/quickemu-project/quickemu)
-
-Stable releases of Quickemu are published to FlakeHub for Nix users. See the Quickemu flake on FlakeHub for more details:
-
-- <https://flakehub.com/flake/quickemu-project/quickemu>
+Stable releases of Quickemu are published with a binary cache at <https://nix.wimpys.world/#quickemu>.
 
 ### Nixpkgs
 

@@ -13,6 +13,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
 jobs:
   version-check:
     name: "Check versions ⚖️"
@@ -99,8 +103,10 @@ jobs:
           if [[ "${RELEASE_TAG}" == *-* ]]; then
             PRERELEASE_ARGS+=(--prerelease)
           fi
-          gh release create "${RELEASE_TAG}" \
-            --draft --generate-notes "${PRERELEASE_ARGS[@]}"
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" \
+              --draft --generate-notes "${PRERELEASE_ARGS[@]}"
+          fi
           gh release upload "${RELEASE_TAG}" \
             "dist/quickemu_${REL_VER}_all.deb" \
             "dist/quickemu-${REL_VER}-1.noarch.rpm" \
@@ -134,6 +140,14 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
+          HIGHEST_STABLE=$(git tag --list \
+            | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -n 1)
+          if [[ "${RELEASE_TAG}" != "${HIGHEST_STABLE}" ]]; then
+            echo "Skipping latest tag update: ${RELEASE_TAG} is older than ${HIGHEST_STABLE}."
+            exit 0
+          fi
           git checkout --detach "${RELEASE_TAG}^{commit}"
           git tag --force latest HEAD
           git push --force origin refs/tags/latest
