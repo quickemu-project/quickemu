@@ -2612,7 +2612,7 @@ declare -A CPU_FLAG_MAP
 # shellcheck disable=SC2155
 readonly LAUNCHER=$(basename "${0}")
 readonly DISK_MIN_SIZE=$((197632 * 8))
-readonly VERSION="4.9.9"
+readonly VERSION="4.9.10"
 
 # Default architecture is x86_64, can be overridden by config file (arch="aarch64")
 arch="${arch:-x86_64}"
