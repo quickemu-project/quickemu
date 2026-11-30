@@ -2145,6 +2145,7 @@ function vm_boot() {
     SHELL_ARGS="${SHELL_ARGS//Quickemu Project/\"Quickemu Project\"}"
 
     if [ -z "${VM_PID}" ]; then
+        rm -f "${VMDIR}/${VMNAME}.sock"
         echo "${QEMU}" "${SHELL_ARGS}" "2>/dev/null" >> "${VMDIR}/${VMNAME}.sh"
         sed -i -e 's/ -/ \\\n    -/g' "${VMDIR}/${VMNAME}.sh"
         ${QEMU} "${args[@]}" &> "${VMDIR}/${VMNAME}.log" &
@@ -2164,6 +2165,45 @@ function vm_boot() {
     fi
 }
 
+function wait_for_spice() {
+    local mode="${1}"
+    local target="${2}"
+    local max_attempts="${SPICE_WAIT_ATTEMPTS:-50}"
+    local attempt=0
+
+    while true; do
+        if [ -n "${VM_PID}" ] && ! kill -0 "${VM_PID}" 2>/dev/null; then
+            return 2
+        fi
+
+        if [ "${mode}" == "unix" ]; then
+            if [ -S "${target}" ]; then
+                return 0
+            fi
+        elif [ "${mode}" == "tcp" ] && [[ "${target}" =~ ^[0-9]+$ ]]; then
+            if command -v ss >/dev/null 2>&1; then
+                if ss -Hlt "sport = :${target}" 2>/dev/null | grep -q .; then
+                    return 0
+                fi
+            elif command -v lsof >/dev/null 2>&1; then
+                if lsof -nP -iTCP:"${target}" -sTCP:LISTEN >/dev/null 2>&1; then
+                    return 0
+                fi
+            elif timeout 0.1s bash -c "exec 3<>/dev/tcp/127.0.0.1/${target}" >/dev/null 2>&1; then
+                return 0
+            fi
+        else
+            return 0
+        fi
+
+        if [ "${attempt}" -ge "${max_attempts}" ]; then
+            return 1
+        fi
+        sleep 0.1
+        attempt=$((attempt + 1))
+    done
+}
+
 function start_viewer {
     # Exit early if viewer is disabled or display is not SPICE
     if [ "${viewer}" == "none" ] || [ "${display}" != "spice" ]; then
@@ -2173,6 +2213,8 @@ function start_viewer {
     # Build viewer arguments based on connection mode (Unix socket or TCP)
     local viewer_args=()
     local viewer_uri=""
+    local spice_mode=""
+    local spice_target=""
     local errno=0
 
     # Determine connection mode from .spice file content
@@ -2186,6 +2228,8 @@ function start_viewer {
     if [[ "${spice_info}" == */* ]]; then
         # Unix socket mode (path contains /)
         local SPICE_SOCKET="${spice_info}"
+        spice_mode="unix"
+        spice_target="${SPICE_SOCKET}"
         if [ "${viewer}" == "spicy" ]; then
             viewer_args+=("--uri=spice+unix://${SPICE_SOCKET}")
         else
@@ -2193,6 +2237,8 @@ function start_viewer {
         fi
     elif [ -n "${spice_info}" ]; then
         # TCP mode (port number)
+        spice_mode="tcp"
+        spice_target="${spice_info}"
         if [ "${viewer}" == "spicy" ]; then
             viewer_args+=("--port" "${spice_info}")
         else
@@ -2203,6 +2249,8 @@ function start_viewer {
         if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
             # Unix socket mode
             local SPICE_SOCKET="${VMDIR}/${VMNAME}.sock"
+            spice_mode="unix"
+            spice_target="${SPICE_SOCKET}"
             if [ "${viewer}" == "spicy" ]; then
                 viewer_args+=("--uri=spice+unix://${SPICE_SOCKET}")
             else
@@ -2210,6 +2258,8 @@ function start_viewer {
             fi
         else
             # TCP mode for remote access
+            spice_mode="tcp"
+            spice_target="${spice_port}"
             if [ "${viewer}" == "spicy" ]; then
                 viewer_args+=("--port" "${spice_port}")
             else
@@ -2234,6 +2284,18 @@ function start_viewer {
     # Add URI for remote-viewer (spicy uses --uri= in the args already)
     if [ "${viewer}" == "remote-viewer" ] && [ -n "${viewer_uri}" ]; then
         viewer_args+=("${viewer_uri}")
+    fi
+
+    # Wait for QEMU to bind the SPICE socket or TCP port before launching the viewer
+    if [ -n "${spice_mode}" ] && [ -n "${spice_target}" ]; then
+        local wait_rc=0
+        wait_for_spice "${spice_mode}" "${spice_target}" || wait_rc=$?
+        if [ "${wait_rc}" -eq 2 ]; then
+            echo "WARNING! VM exited before SPICE became ready; skipping viewer (${viewer})."
+            return
+        elif [ "${wait_rc}" -ne 0 ]; then
+            echo "WARNING! SPICE (${spice_target}) was not ready within timeout; launching viewer (${viewer}) anyway."
+        fi
     fi
 
     # Launch the viewer
