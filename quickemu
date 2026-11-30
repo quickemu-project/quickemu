@@ -2169,6 +2169,13 @@ function wait_for_spice() {
     local mode="${1}"
     local target="${2}"
     local max_attempts="${SPICE_WAIT_ATTEMPTS:-50}"
+    if ! [[ "${max_attempts}" =~ ^[0-9]+$ ]]; then
+        max_attempts=50
+    fi
+    local probe_host="${SPICE_ADDR:-127.0.0.1}"
+    if [ "${probe_host}" == "0.0.0.0" ] || [ "${probe_host}" == "::" ]; then
+        probe_host="127.0.0.1"
+    fi
     local attempt=0
 
     while true; do
@@ -2189,8 +2196,11 @@ function wait_for_spice() {
                 if lsof -nP -iTCP:"${target}" -sTCP:LISTEN >/dev/null 2>&1; then
                     return 0
                 fi
-            elif timeout 0.1s bash -c "exec 3<>/dev/tcp/127.0.0.1/${target}" >/dev/null 2>&1; then
-                return 0
+            else
+                # shellcheck disable=SC2016
+                if timeout 0.1s bash -c 'exec 3<>"/dev/tcp/${1}/${2}"' _ "${probe_host}" "${target}" >/dev/null 2>&1; then
+                    return 0
+                fi
             fi
         else
             return 0
