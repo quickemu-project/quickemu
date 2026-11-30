@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="rgb(19, 22.5, 30.5)" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#fffbfd" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#121118" media="(prefers-color-scheme: dark)">
     <meta name="description" content="Quickly create and run optimised Windows, macOS and Linux virtual machines">
     <meta property="og:title" content="quickemu">
     <meta property="og:description" content="Quickly create and run optimised Windows, macOS and Linux virtual machines">
@@ -61,60 +61,216 @@
         <div class="hero-copy">
           <p class="eyebrow">QEMU virtual machine launcher</p>
           <h1 id="hero-title">Quickemu</h1>
-          <p class="lead">Quickly create and run optimised Windows, macOS and Linux virtual machines.</p>
+          <p class="lead">Quickly create and run optimised Windows, macOS, and Linux virtual machines.</p>
           <div class="site-hero-actions">
             <a class="primary-action" href="#install">Install Quickemu <span class="octicon inline-icon arrow-down" aria-hidden="true"></span></a>
             <a class="text-link" href="https://github.com/quickemu-project/quickemu/wiki">Read the wiki <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>
           </div>
+          <p class="hero-note">Runs on Linux and macOS hosts with no elevated permissions.</p>
         </div>
-        <div>
-          <h2>Does the right thing</h2>
-          <p><code>quickget</code> downloads the upstream OS and generates the configuration. <code>quickemu</code> detects your host hardware and launches QEMU with optimum defaults.</p>
-        </div>
+        <figure class="terminal">
+          <figcaption><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span> Two commands from image to desktop</figcaption>
+          <pre><code translate="no"><span class="terminal-comment"># Download image and create config</span>
+<span class="prompt">$ </span><span class="terminal-command">quickget</span> <span class="terminal-argument">ubuntu 24.04</span>
+
+<span class="terminal-comment"># Boot with tuned QEMU defaults</span>
+<span class="prompt">$ </span><span class="terminal-command">quickemu</span> <span class="terminal-argument">--vm ubuntu-24.04.conf</span>
+
+<span class="terminal-comment"># List all supported systems</span>
+<span class="prompt">$ </span><span class="terminal-command">quickget</span> <span class="terminal-argument">--list</span></code></pre>
+        </figure>
       </section>
+
+      <section id="workflow" class="workflow section-rule" aria-labelledby="workflow-title">
+        <div class="section-heading">
+          <p class="eyebrow">How it works</p>
+          <h2 id="workflow-title">From image to desktop in four steps</h2>
+          <p>Choose an operating system and let Quickemu build the QEMU command line for your hardware.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <code translate="no">quickget</code>
+            <h3>Download the image</h3>
+            <p>Fetch official ISO or recovery images from nearly 1,000 supported editions across Linux, Windows, macOS, and BSDs.</p>
+          </li>
+          <li>
+            <code translate="no">ubuntu-24.04.conf</code>
+            <h3>Keep a portable config</h3>
+            <p>Store each virtual machine and its short text configuration in your home directory or on USB storage without root access.</p>
+          </li>
+          <li>
+            <code translate="no">quickemu --vm</code>
+            <h3>Boot with tuned defaults</h3>
+            <p>Inspect host hardware and start QEMU with EFI, Secure Boot, TPM 2.0, VirGL 3D acceleration, and audio configured.</p>
+          </li>
+          <li>
+            <code translate="no">--display spice</code>
+            <h3>Share files and devices</h3>
+            <p>Use SPICE clipboard sharing, VirtIO-webdavd, VirtIO-9p, or Samba file sharing, plus USB pass-through and automatic SSH ports.</p>
+          </li>
+        </ol>
+        <p class="workflow-note"><strong>Need system checks?</strong> Quickemu includes <code translate="no">quickreport</code> for host diagnostics and <code translate="no">chunkcheck</code> for download verification.</p>
+      </section>
+
       <section id="features" class="features section-rule" aria-labelledby="features-title">
         <div>
           <p class="eyebrow">Features</p>
-          <h2 id="features-title">Zero-hassle desktop VMs</h2>
-          <p>Run virtual machines from your home directory or USB storage on Linux and macOS with no elevated permissions.</p>
+          <h2 id="features-title">Desktop virtual machines without manual QEMU flags</h2>
+          <p>Run unprivileged virtual machines on Linux and macOS hosts across x86_64 and ARM64 hardware.</p>
+          <a class="text-link" href="https://github.com/quickemu-project/quickemu/wiki/05-Advanced-quickemu-configuration">Explore configuration options <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>
         </div>
         <dl class="feature-list">
-          <div><dt><span class="feature-number" aria-hidden="true">01</span> Automated OS downloads</dt><dd><code>quickget</code> fetches official Linux, Windows, macOS, and BSD images and creates ready-to-boot configurations automatically.</dd></div>
-          <div><dt><span class="feature-number" aria-hidden="true">02</span> Hardware-tuned QEMU defaults</dt><dd>Automatic EFI/Secure Boot, TPM 2.0, VirGL 3D acceleration, SPICE clipboard and file sharing, USB pass-through, and audio.</dd></div>
-          <div><dt><span class="feature-number" aria-hidden="true">03</span> Portable configurations</dt><dd>Each VM uses a short, human-readable <code>.conf</code> file so images and configs can live anywhere without root privileges.</dd></div>
+          <div>
+            <dt><span class="feature-number" aria-hidden="true">01</span> Nearly 1,000 operating system editions</dt>
+            <dd>Download Ubuntu and all official Ubuntu flavours, hundreds of Linux distributions, Windows 10 and 11 with TPM 2.0, and Windows Server. Support also covers macOS from Mojave to Sequoia, BSDs, FreeDOS, Haiku, ReactOS, KolibriOS, and OpenIndiana.</dd>
+          </div>
+          <div>
+            <dt><span class="feature-number" aria-hidden="true">02</span> Linux and macOS hosts with ARM64 guests</dt>
+            <dd>Run Quickemu on x86_64 and ARM64 hosts running Linux or macOS. Boot <code translate="no">aarch64</code> guests natively on ARM hardware or under emulation on x86_64.</dd>
+          </div>
+          <div>
+            <dt><span class="feature-number" aria-hidden="true">03</span> Hardware and desktop integration defaults</dt>
+            <dd>Boot with EFI, Secure Boot, or Legacy BIOS, with TPM 2.0, VirGL 3D acceleration, full-duplex audio, and Braille support. Share clipboards, files, USB devices, smartcards, and network ports through SPICE, VirtIO-webdavd, VirtIO-9p, Samba, and the QEMU Guest Agent.</dd>
+          </div>
+          <div>
+            <dt><span class="feature-number" aria-hidden="true">04</span> Portable configs and companion tools</dt>
+            <dd>Each guest lives beside a readable <code translate="no">.conf</code> file with built-in snapshot and status-quo controls. Use <code translate="no">quickreport</code>, <code translate="no">chunkcheck</code>, or desktop frontends such as <a href="https://github.com/quickemu-project/quickgui">Quickgui</a>.</dd>
+          </div>
         </dl>
       </section>
+
+      <section id="guides" class="guides section-rule" aria-labelledby="guides-title">
+        <div class="section-heading">
+          <p class="eyebrow">Documentation</p>
+          <h2 id="guides-title">Platform and configuration guides</h2>
+          <p>Read the wiki for guest setup steps, hardware pass-through, and custom operating system definitions.</p>
+        </div>
+        <ul class="guide-grid">
+          <li>
+            <a class="guide-card" href="https://github.com/quickemu-project/quickemu/wiki/02-Create-Linux-virtual-machines">
+              <span class="guide-card-head">
+                <span class="guide-title">Create Linux virtual machines</span>
+                <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+              </span>
+              <span class="guide-summary">Automatic downloads, official Ubuntu flavours, daily-live images, and SPICE guest agents.</span>
+            </a>
+          </li>
+          <li>
+            <a class="guide-card" href="https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines">
+              <span class="guide-card-head">
+                <span class="guide-title">Create macOS virtual machines</span>
+                <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+              </span>
+              <span class="guide-summary">Recovery image downloads, APFS disk setup, and TRIM configuration for Mojave to Sequoia.</span>
+            </a>
+          </li>
+          <li>
+            <a class="guide-card" href="https://github.com/quickemu-project/quickemu/wiki/04-Create-Windows-virtual-machines">
+              <span class="guide-card-head">
+                <span class="guide-title">Create Windows virtual machines</span>
+                <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+              </span>
+              <span class="guide-summary">Unattended Windows 10 and 11 setup with TPM 2.0, VirtIO drivers, and Windows Server support.</span>
+            </a>
+          </li>
+          <li>
+            <a class="guide-card" href="https://github.com/quickemu-project/quickemu/wiki/05-Advanced-quickemu-configuration">
+              <span class="guide-card-head">
+                <span class="guide-title">Advanced quickemu configuration</span>
+                <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+              </span>
+              <span class="guide-summary">Display backends, snapshots, headless mode, port forwarding, and Braille output.</span>
+            </a>
+          </li>
+          <li>
+            <a class="guide-card" href="https://github.com/quickemu-project/quickemu/wiki/06-Advanced-quickget-features">
+              <span class="guide-card-head">
+                <span class="guide-title">Advanced quickget features</span>
+                <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+              </span>
+              <span class="guide-summary">Verify image URLs, export OS lists as CSV or JSON, and add new operating systems.</span>
+            </a>
+          </li>
+          <li>
+            <a class="guide-card" href="https://github.com/quickemu-project/quickemu/wiki/07-Alternative-frontends">
+              <span class="guide-card-head">
+                <span class="guide-title">Alternative frontends</span>
+                <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+              </span>
+              <span class="guide-summary">Create and manage Quickemu virtual machines from desktop applications such as Quickgui.</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
       <section id="install" class="install section-rule" aria-labelledby="install-title">
-        <div>
+        <div class="section-heading">
           <p class="eyebrow">Get started</p>
           <h2 id="install-title">Install Quickemu</h2>
-          <p>Install from the signed Linux package repositories or Nix.</p>
-          <div class="install-links">
-            <a class="text-link" href="https://github.com/quickemu-project/quickemu/wiki/01-Installation">Installation guide <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>
-            <a class="text-link" href="https://github.com/quickemu-project/quickemu/releases/latest">GitHub Releases <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>
-          </div>
+          <p>Choose your platform. Each repository is signed, and its page gives the setup steps and keeps Quickemu up to date.</p>
         </div>
-        <div class="accordion install-options">
-          <details open>
-            <summary>Debian &amp; Ubuntu (APT)</summary>
-            <p>Install from <a href="https://apt.wimpys.world/#quickemu">apt.wimpys.world/#quickemu</a>.</p>
-          </details>
-          <details>
-            <summary>Fedora &amp; RHEL (RPM)</summary>
-            <p>Install from <a href="https://rpm.wimpys.world/#quickemu">rpm.wimpys.world/#quickemu</a>.</p>
-          </details>
-          <details>
-            <summary>Arch Linux (pacman)</summary>
-            <p>Install from <a href="https://pkg.wimpys.world/#quickemu">pkg.wimpys.world/#quickemu</a>.</p>
-          </details>
-          <details>
-            <summary>Alpine Linux (APK)</summary>
-            <p>Install from <a href="https://apk.wimpys.world/#quickemu">apk.wimpys.world/#quickemu</a>.</p>
-          </details>
-          <details>
-            <summary>Nix</summary>
-            <p>Install from <a href="https://nix.wimpys.world/#quickemu">nix.wimpys.world/#quickemu</a>.</p>
-          </details>
+        <!-- Install tiles: one per package repository carrying Quickemu. -->
+        <ul class="install-grid">
+          <li class="install-top">
+            <a class="install-tile" data-repo="apt" href="https://apt.wimpys.world/#quickemu">
+              <img class="install-logo" src="https://apt.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
+              <span class="install-text">
+                <span class="install-platform">Linux</span>
+                <span class="install-name">Debian and Ubuntu</span>
+                <span class="install-host" translate="no">apt.wimpys.world</span>
+              </span>
+              <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li class="install-top">
+            <a class="install-tile" data-repo="rpm" href="https://rpm.wimpys.world/#quickemu">
+              <img class="install-logo" src="https://rpm.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
+              <span class="install-text">
+                <span class="install-platform">Linux</span>
+                <span class="install-name">Fedora and openSUSE</span>
+                <span class="install-host" translate="no">rpm.wimpys.world</span>
+              </span>
+              <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li class="install-top">
+            <a class="install-tile" data-repo="pkg" href="https://pkg.wimpys.world/#quickemu">
+              <img class="install-logo" src="https://pkg.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
+              <span class="install-text">
+                <span class="install-platform">Linux</span>
+                <span class="install-name">Arch Linux</span>
+                <span class="install-host" translate="no">pkg.wimpys.world</span>
+              </span>
+              <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li class="install-bottom">
+            <a class="install-tile" data-repo="apk" href="https://apk.wimpys.world/#quickemu">
+              <img class="install-logo" src="https://apk.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
+              <span class="install-text">
+                <span class="install-platform">Linux</span>
+                <span class="install-name">Alpine Linux</span>
+                <span class="install-host" translate="no">apk.wimpys.world</span>
+              </span>
+              <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li class="install-bottom install-nix">
+            <a class="install-tile" data-repo="nix" href="https://nix.wimpys.world/#quickemu">
+              <img class="install-logo" src="https://nix.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
+              <span class="install-text">
+                <span class="install-platform">Nix</span>
+                <span class="install-name">Nix and NixOS</span>
+                <span class="install-host" translate="no">nix.wimpys.world</span>
+              </span>
+              <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+            </a>
+          </li>
+        </ul>
+        <p class="install-note">Using macOS or installing from source? Follow the <a href="https://github.com/quickemu-project/quickemu/wiki/01-Installation">installation guide</a> for Homebrew, distribution packages, and manual requirements.</p>
+        <div class="install-links">
+          <a class="text-link" href="https://github.com/quickemu-project/quickemu/wiki/01-Installation">Installation guide <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>
+          <a class="text-link" href="https://github.com/quickemu-project/quickemu/releases/latest">GitHub Releases <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>
         </div>
       </section>
     </main>

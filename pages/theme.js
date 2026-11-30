@@ -3,7 +3,7 @@
   const root = document.documentElement;
   const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
   const themeColours = document.querySelectorAll('meta[name="theme-color"]');
-  const backgrounds = { light: "#fff", dark: "rgb(19, 22.5, 30.5)" };
+  const backgrounds = { light: "#fffbfd", dark: "#121118" };
   let preference = "system";
 
   try {
