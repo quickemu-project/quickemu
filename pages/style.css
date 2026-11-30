@@ -749,25 +749,16 @@ h3 {
   margin: 2rem 0 1.5rem;
   list-style: none;
 }
-/* Mid widths: four Linux tiles two to a row, then Nix spanning the bottom row. */
+/* Mid widths: six equal tiles arranged two to a row. */
 @media (min-width: 640px) {
   .install-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .install-grid > .install-nix {
-    grid-column: 1 / -1;
-  }
 }
-/* Wide: three tiles across the top row and two balanced tiles across the second row. */
+/* Wide: six equal tiles arranged three to a row. */
 @media (min-width: 1000px) {
   .install-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .install-grid > .install-top {
-    grid-column: span 2;
-  }
-  .install-grid > .install-bottom {
-    grid-column: span 3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 .install-grid > li {

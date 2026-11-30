@@ -68,7 +68,7 @@ jobs:
           tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/bin" nfpm
           "${RUNNER_TEMP}/bin/nfpm" --version
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
-      - name: "Build Linux packages 📦"
+      - name: "Build release packages 📦"
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
@@ -89,6 +89,23 @@ jobs:
           VERSION="${ARCH_VER}" nfpm package --config nfpm.yaml \
             --packager archlinux \
             --target "dist/quickemu-${ARCH_VER}-1-any.pkg.tar.zst"
+          BREW_STAGE_ROOT="${RUNNER_TEMP}/homebrew-staging"
+          BREW_STAGE="${BREW_STAGE_ROOT}/quickemu-${RAW_VER}"
+          rm -rf "${BREW_STAGE_ROOT}"
+          mkdir -p "${BREW_STAGE}/Formula" "${BREW_STAGE}/docs"
+          install -m 0644 Formula/quickemu.rb \
+            "${BREW_STAGE}/Formula/quickemu.rb"
+          install -m 0755 quickemu "${BREW_STAGE}/quickemu"
+          install -m 0755 quickget "${BREW_STAGE}/quickget"
+          install -m 0755 quickreport "${BREW_STAGE}/quickreport"
+          install -m 0755 chunkcheck "${BREW_STAGE}/chunkcheck"
+          install -m 0644 LICENSE "${BREW_STAGE}/LICENSE"
+          install -m 0644 docs/quickemu.1 "${BREW_STAGE}/docs/quickemu.1"
+          install -m 0644 docs/quickget.1 "${BREW_STAGE}/docs/quickget.1"
+          install -m 0644 docs/quickemu_conf.5 \
+            "${BREW_STAGE}/docs/quickemu_conf.5"
+          tar -czf "dist/quickemu-${RAW_VER}.homebrew.tar.gz" \
+            -C "${BREW_STAGE_ROOT}" "quickemu-${RAW_VER}"
           (
             cd dist
             sha256sum \
@@ -96,6 +113,7 @@ jobs:
               "quickemu-${DEB_RPM_VER}-1.noarch.rpm" \
               "quickemu_${APK_VER}_noarch.apk" \
               "quickemu-${ARCH_VER}-1-any.pkg.tar.zst" \
+              "quickemu-${RAW_VER}.homebrew.tar.gz" \
               > "quickemu_${RAW_VER}_checksums.txt"
           )
       - name: "Publish release 📤️"
@@ -120,12 +138,13 @@ jobs:
             "dist/quickemu-${DEB_RPM_VER}-1.noarch.rpm" \
             "dist/quickemu_${APK_VER}_noarch.apk" \
             "dist/quickemu-${ARCH_VER}-1-any.pkg.tar.zst" \
+            "dist/quickemu-${RAW_VER}.homebrew.tar.gz" \
             "dist/quickemu_${RAW_VER}_checksums.txt" \
             --clobber
           ASSET_COUNT=$(gh release view "${RELEASE_TAG}" \
             --json assets --template '{{len .assets}}')
-          if [[ "${ASSET_COUNT}" -lt 5 ]]; then
-            echo "ERROR! Expected 5 release assets, found ${ASSET_COUNT}."
+          if [[ "${ASSET_COUNT}" -lt 6 ]]; then
+            echo "ERROR! Expected 6 release assets, found ${ASSET_COUNT}."
             exit 1
           fi
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
@@ -140,6 +159,7 @@ jobs:
               echo "- Fedora and RHEL (RPM): https://rpm.wimpys.world/#quickemu"
               echo "- Arch Linux (pacman): https://pkg.wimpys.world/#quickemu"
               echo "- Alpine Linux (APK): https://apk.wimpys.world/#quickemu"
+              echo "- macOS (Homebrew): https://brew.wimpys.world/#quickemu"
               echo "- Nix: https://nix.wimpys.world/#quickemu"
             } >> "${NOTES_FILE}"
           fi

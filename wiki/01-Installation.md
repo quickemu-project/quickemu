@@ -1,11 +1,12 @@
 ## Official package repositories
 
-Signed Linux packages and Nix builds are published for every release:
+Signed Linux packages, macOS Homebrew formulae, and Nix builds are published for every release:
 
 - [Debian and Ubuntu (APT)](https://apt.wimpys.world/#quickemu)
 - [Fedora and RHEL (RPM)](https://rpm.wimpys.world/#quickemu)
 - [Arch Linux (pacman)](https://pkg.wimpys.world/#quickemu)
 - [Alpine Linux (APK)](https://apk.wimpys.world/#quickemu)
+- [macOS (Homebrew)](https://brew.wimpys.world/#quickemu)
 - [Nix](https://nix.wimpys.world/#quickemu)
 
 Quickemu is also available in the repositories of the following distros
@@ -66,18 +67,12 @@ sudo dnf install quickemu
 
 ## macOS / Homebrew
 
-``` shell
-brew tap quickemu-project/quickemu
-brew install quickemu
-```
-
-Or for the latest development build:
+Quickemu is published to the Homebrew tap at <https://brew.wimpys.world/#quickemu>.
 
 ``` shell
-brew install quickemu --HEAD
+brew tap wimpysworld/tap https://brew.wimpys.world/tap.git
+brew install wimpysworld/tap/quickemu
 ```
-
-The tap also works with [nix-homebrew](https://github.com/zhaofengli/nix-homebrew) for declarative Homebrew management on Nix.
 
 ## Nix & NixOS
 
@@ -207,7 +202,7 @@ sudo emerge --ask --noreplace app-emulation/qemu \
 Install the Quickemu requirements using brew:
 
 ``` shell
-brew install bash cdrtools coreutils gptfdisk jq mtools python3 qemu usbutils samba sha3sum socat swtpm zsync
+brew install bash cdrtools coreutils jq python3 qemu usbutils samba socat swtpm zsync
 ```
 
 Now clone the project:

@@ -207,11 +207,11 @@
         <div class="section-heading">
           <p class="eyebrow">Get started</p>
           <h2 id="install-title">Install Quickemu</h2>
-          <p>Choose your platform. Each repository is signed, and its page gives the setup steps and keeps Quickemu up to date.</p>
+          <p>Choose your platform across the signed Linux repositories, macOS (Homebrew), and Nix. Each page gives the setup steps and keeps Quickemu up to date.</p>
         </div>
         <!-- Install tiles: one per package repository carrying Quickemu. -->
         <ul class="install-grid">
-          <li class="install-top">
+          <li>
             <a class="install-tile" data-repo="apt" href="https://apt.wimpys.world/#quickemu">
               <img class="install-logo" src="https://apt.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
               <span class="install-text">
@@ -222,7 +222,7 @@
               <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
             </a>
           </li>
-          <li class="install-top">
+          <li>
             <a class="install-tile" data-repo="rpm" href="https://rpm.wimpys.world/#quickemu">
               <img class="install-logo" src="https://rpm.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
               <span class="install-text">
@@ -233,7 +233,7 @@
               <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
             </a>
           </li>
-          <li class="install-top">
+          <li>
             <a class="install-tile" data-repo="pkg" href="https://pkg.wimpys.world/#quickemu">
               <img class="install-logo" src="https://pkg.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
               <span class="install-text">
@@ -244,7 +244,7 @@
               <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
             </a>
           </li>
-          <li class="install-bottom">
+          <li>
             <a class="install-tile" data-repo="apk" href="https://apk.wimpys.world/#quickemu">
               <img class="install-logo" src="https://apk.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
               <span class="install-text">
@@ -255,7 +255,18 @@
               <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
             </a>
           </li>
-          <li class="install-bottom install-nix">
+          <li>
+            <a class="install-tile" data-repo="brew" href="https://brew.wimpys.world/#quickemu">
+              <img class="install-logo" src="https://brew.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
+              <span class="install-text">
+                <span class="install-platform">macOS</span>
+                <span class="install-name">Homebrew</span>
+                <span class="install-host" translate="no">brew.wimpys.world</span>
+              </span>
+              <span class="octicon inline-icon arrow-up-right" aria-hidden="true"></span>
+            </a>
+          </li>
+          <li>
             <a class="install-tile" data-repo="nix" href="https://nix.wimpys.world/#quickemu">
               <img class="install-logo" src="https://nix.wimpys.world/logo.svg" alt="" width="36" height="36" decoding="async">
               <span class="install-text">
@@ -267,7 +278,7 @@
             </a>
           </li>
         </ul>
-        <p class="install-note">Using macOS or installing from source? Follow the <a href="https://github.com/quickemu-project/quickemu/wiki/01-Installation">installation guide</a> for Homebrew, distribution packages, and manual requirements.</p>
+        <p class="install-note">Installing from a distribution repository or from source? Follow the <a href="https://github.com/quickemu-project/quickemu/wiki/01-Installation">installation guide</a> for distro packages and manual requirements.</p>
         <div class="install-links">
           <a class="text-link" href="https://github.com/quickemu-project/quickemu/wiki/01-Installation">Installation guide <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>
           <a class="text-link" href="https://github.com/quickemu-project/quickemu/releases/latest">GitHub Releases <span class="octicon inline-icon link-external" aria-hidden="true"></span></a>

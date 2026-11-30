@@ -70,7 +70,7 @@ required to run the virtual machines.
 
 ## Install
 
-Install Quickemu from the first-party, signed package repositories on `wimpys.world`. Each repository page gives the setup steps and keeps Quickemu up to date.
+Install Quickemu from the first-party signed Linux package repositories, macOS (Homebrew), and Nix on `wimpys.world`. Each repository page gives the setup steps and keeps Quickemu up to date.
 
 <!-- tailor:social-packages:start -->
 <p align="center">
@@ -79,11 +79,12 @@ Install Quickemu from the first-party, signed package repositories on `wimpys.wo
   <a href="https://pkg.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-pkg-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-pkg-light.svg" alt="Arch Linux"></picture></a>
   <br>
   <a href="https://apk.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-apk-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-apk-light.svg" alt="Alpine Linux"></picture></a>
+  <a href="https://brew.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-brew-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-brew-light.svg" alt="macOS (Homebrew)"></picture></a>
   <a href="https://nix.wimpys.world/#quickemu"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-nix-dark.svg"><img src="https://raw.githubusercontent.com/quickemu-project/quickemu/social-assets/pkg-nix-light.svg" alt="Nix and NixOS"></picture></a>
 </p>
 <!-- tailor:social-packages:end -->
 
-For macOS and manual installation instructions, see the [Installation guide](https://github.com/quickemu-project/quickemu/wiki/01-Installation).
+For distribution packages and installing from source, see the [Installation guide](https://github.com/quickemu-project/quickemu/wiki/01-Installation).
 
 <!-- tailor:social-sponsors:start -->
 <p align="center">
