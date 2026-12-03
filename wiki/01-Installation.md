@@ -71,6 +71,7 @@ Quickemu is published to the Homebrew tap at <https://brew.wimpys.world/#quickem
 
 ``` shell
 brew tap wimpysworld/tap https://brew.wimpys.world/tap.git
+brew trust wimpysworld/tap
 brew install wimpysworld/tap/quickemu
 ```
 
