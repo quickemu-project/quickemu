@@ -70,6 +70,7 @@ function os_info() {
         gnomeos)          INFO="GNOME OS|-|https://os.gnome.org/|Alpha nightly bleeding edge distro of GNOME";;
         guix)             INFO="Guix|-|https://guix.gnu.org/|Distribution of the GNU operating system developed by the GNU Project—which respects the freedom of computer users.";;
         haiku)            INFO="Haiku|-|https://www.haiku-os.org/|Specifically targets personal computing. Inspired by the BeOS, Haiku is fast, simple to use, easy to learn and yet very powerful.";;
+        horneroos)        INFO="HorneroOS|-|https://www.horneroos.com/|Arch-based Wayland workstation distribution featuring Hyprland, Niri, and Quickshell with Desktop, Studio, and Gaming editions.";;
         kali)             INFO="Kali|-|https://www.kali.org/|The most advanced Penetration Testing Distribution.";;
         kdeneon)          INFO="KDE Neon|-|https://neon.kde.org/|Latest and greatest of KDE community software packaged on a rock-solid base.";;
         kolibrios)        INFO="KolibriOS|-|https://kolibrios.org/en/|Tiny yet incredibly powerful and fast operating system.";;
@@ -499,6 +500,7 @@ function os_support() {
     gnomeos \
     guix \
     haiku \
+    horneroos \
     kali \
     kdeneon \
     kolibrios \
@@ -827,6 +829,10 @@ function releases_haiku() {
 
 function editions_haiku() {
     echo x86_64 x86_gcc2h
+}
+
+function releases_horneroos() {
+    echo latest
 }
 
 function releases_kali() {
@@ -1665,6 +1671,10 @@ EOF
                 echo "disk_size=\"64G\"" >> "${CONF_FILE}"
                 echo "ram=\"4G\"" >> "${CONF_FILE}"
                 ;;
+            horneroos)
+                echo "disk_size=\"32G\"" >> "${CONF_FILE}"
+                echo "ram=\"4G\"" >> "${CONF_FILE}"
+                ;;
             freedos)
                 echo "boot=\"legacy\"" >> "${CONF_FILE}"
                 echo "disk_size=\"4G\"" >> "${CONF_FILE}"
@@ -2211,6 +2221,16 @@ function get_haiku() {
     local URL="http://mirror.rit.edu/haiku/${RELEASE}"
     HASH=$(web_pipe "${URL}/${ISO}.sha256" | grep "${ISO}" | cut -d' ' -f4)
     echo "${URL}/${ISO} ${HASH}"
+}
+
+function get_horneroos() {
+    local HASH=""
+    local JSON=""
+    local URL=""
+    JSON="$(web_pipe "https://raw.githubusercontent.com/HorneroOS/website/main/src/data/download.json")"
+    URL="$(echo "${JSON}" | jq -r '.iso.url')"
+    HASH="$(echo "${JSON}" | jq -r '.iso.sha256')"
+    echo "${URL} ${HASH}"
 }
 
 function get_kali() {
