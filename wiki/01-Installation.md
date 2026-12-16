@@ -169,14 +169,14 @@ sudo dnf install bash coreutils curl edk2-tools gdisk genisoimage grep jq mesa-d
 
 ### Install requirements on Gentoo
 
-Please note that you may have to use `sys-firmware/edk2-ovmf` instead of `sys-firmware/edk2-ovmf-bin` - depending on how your system is configured.
+Please note that you may have to use `sys-firmware/edk2` instead of `sys-firmware/edk2-bin` - depending on how your system is configured.
 
 ``` shell
 sudo emerge --ask --noreplace app-emulation/qemu \
  app-shells/bash \
  sys-apps/coreutils \
  net-misc/curl \
- sys-firmware/edk2-ovmf \
+ sys-firmware/edk2 \
  sys-apps/gawk \
  sys-apps/grep \
  sys-apps/gptfdisk \
