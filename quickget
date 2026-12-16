@@ -937,10 +937,17 @@ function releases_openbsd() {
 }
 
 function releases_openindiana() {
-    #shellcheck disable=SC2046,SC2005
-    #echo $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep link | cut -d'/' -f 1 | cut -d '"' -f4 | sort -r | tail -n +2 | head -n 5)
-    echo $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep 'href="./2' | cut -d'/' -f 2 | sort -r |  head -n 5)
-
+    # Only return releases that have ISO files available
+    local RELEASES=""
+    local COUNT=0
+    for REL in $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep 'href="./2' | cut -d'/' -f 2 | sort -r); do
+        if web_pipe "https://dlc.openindiana.org/isos/hipster/${REL}/" | grep -q 'href="./OI-hipster-.*\.iso"'; then
+            RELEASES="${RELEASES} ${REL}"
+            COUNT=$((COUNT + 1))
+            [ "${COUNT}" -eq 5 ] && break
+        fi
+    done
+    echo "${RELEASES}"
 }
 
 function editions_openindiana() {
