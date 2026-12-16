@@ -3621,7 +3621,7 @@ function get_windows() {
     fi
 
     echo "Downloading VirtIO drivers..."
-    web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}"
+    web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}" "" --header "User-Agent: quickget"
 
     rm -f "${VM_PATH}/unattended.iso"
     case ${RELEASE} in
@@ -3766,7 +3766,7 @@ function create_config() {
                 echo "Creating unattended Windows installation files. To disable, pass --disable-unattended"
                 echo
                 echo "Downloading VirtIO drivers..."
-                web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}"
+                web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}" "" --header "User-Agent: quickget"
                 FIXED_ISO="virtio-win.iso"
                 rm -f "${VM_PATH}/unattended.iso"
                 unattended_windows "${VM_PATH}"
