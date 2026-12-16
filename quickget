@@ -1162,31 +1162,35 @@ function releases_tuxedo-os() {
     echo current
 }
 
+function ubuntu_supported_versions() {
+    # 14.04 and 16.04 are past ESM; Launchpad lists them as Supported for the Legacy add-on
+    web_pipe https://api.launchpad.net/devel/ubuntu/series | jq -r '.entries[] | select((.status=="Supported" or .status=="Current Stable Release") and (.version | split(".")[0] | tonumber) >= 18) | .version' | sort
+}
+
 function releases_ubuntu() {
-    local VERSION_DATA=""
     local SUPPORTED_VERSIONS=()
-    VERSION_DATA="$(IFS=$'\n' web_pipe https://api.launchpad.net/devel/ubuntu/series | jq -r '.entries[]')"
     # shellcheck disable=SC2207
-    SUPPORTED_VERSIONS=($(IFS=$'\n' jq -r 'select(.status=="Supported" or .status=="Current Stable Release") | .version' <<<"${VERSION_DATA}" | sort))
+    SUPPORTED_VERSIONS=($(ubuntu_supported_versions))
     case "${OS}" in
-        ubuntu)
-            echo "${SUPPORTED_VERSIONS[@]}" daily-live;;
-        kubuntu|lubuntu|ubuntukylin|ubuntu-mate|ubuntustudio|xubuntu)
-            # after 16.04
-            echo "${SUPPORTED_VERSIONS[@]:1}" daily-live;;
-        ubuntu-budgie)
-            # after 18.04
-            echo "${SUPPORTED_VERSIONS[@]:2}" daily-live;;
         edubuntu|ubuntu-unity|ubuntucinnamon)
-            # after 23.10
-            echo "${SUPPORTED_VERSIONS[@]:5}" daily-live;;
+            # first released as official flavours in 24.04
+            for VERSION in "${SUPPORTED_VERSIONS[@]}"; do
+                if [ "${VERSION%%.*}" -ge 24 ]; then
+                    echo -n "${VERSION} "
+                fi
+            done
+            echo daily-live;;
+        *)
+            echo "${SUPPORTED_VERSIONS[@]}" daily-live;;
     esac
 }
 
 function releases_ubuntu-server() {
     local ALL_VERSIONS=()
+    local SUPPORTED=""
+    SUPPORTED=$(ubuntu_supported_versions)
     # shellcheck disable=SC2207
-    ALL_VERSIONS=($(IFS=$'\n' web_pipe http://releases.ubuntu.com/streams/v1/com.ubuntu.releases:ubuntu-server.json | jq -r '.products[] | select(.arch=="amd64") | .version' | sort -rV))
+    ALL_VERSIONS=($(IFS=$'\n' web_pipe http://releases.ubuntu.com/streams/v1/com.ubuntu.releases:ubuntu-server.json | jq -r '.products[] | select(.arch=="amd64") | .version' | grep -x -F "${SUPPORTED}" | sort -urV))
     echo daily-live "${ALL_VERSIONS[@]}"
 }
 
