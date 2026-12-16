@@ -2433,7 +2433,7 @@ function get_manjaro() {
     if [ "${RELEASE}" == "sway" ]; then
         ISO="$(web_pipe https://sway.manjaro.download/iso/ | grep -oE '/iso/[0-9]+/manjaro-sway-[^"]+[.]iso' | sort | tail -1)"
         URL="https://sway.manjaro.download${ISO}"
-        HASH=$(web_pipe "${URL%/*}/SHA256SUMS" | cut -d' ' -f1)
+        HASH=$(web_pipe "${URL%/*}/SHA256SUMS" | grep -F "${URL##*/}" | cut -d' ' -f1)
     else
         URL="$(web_pipe https://manjaro.org/products/download/x86/_payload.json | grep -oE "https://download[.]manjaro[.]org/${RELEASE/plasma/kde}/[^\"]+[.]iso")"
         if [ "${EDITION}" == "minimal" ]; then
