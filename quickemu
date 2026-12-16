@@ -1100,10 +1100,8 @@ function configure_os_quirks() {
     case ${guest_os} in
         windows-server) NET_DEVICE="e1000";;
         *bsd|linux*|windows) NET_DEVICE="virtio-net-pci";;
-        freedos) sound_card="sb16"
-                 NET_DEVICE="pcnet";;
-        *solaris) usb_controller="xhci"
-                  sound_card="ac97";;
+        freedos) NET_DEVICE="pcnet";;
+        *solaris) usb_controller="xhci";;
         reactos) NET_DEVICE="e1000"
                  keyboard="ps2";;
         macos)
@@ -1115,23 +1113,18 @@ function configure_os_quirks() {
             #   * VirtIO RNG is supported since Big Sur, but exposed to all guests by default.
             case ${macos_release} in
                 monterey|ventura|sonoma|sequoia|tahoe)
-                    # macOS 12+ (Monterey onwards) supports virtio-sound-pci natively
                     BALLOON="-device virtio-balloon"
                     MAC_DISK_DEV="virtio-blk-pci"
                     NET_DEVICE="virtio-net-pci"
                     USB_HOST_PASSTHROUGH_CONTROLLER="nec-usb-xhci"
                     GUEST_TWEAKS+=" -global nec-usb-xhci.msi=off"
-                    sound_card="virtio-sound-pci"
                     usb_controller="xhci";;
                 big-sur)
-                    # Big Sur uses VirtIO but usb-audio/VoodooHDA don't work reliably
-                    # Fall back to ich9-intel-hda which may work with VoodooHDA
                     BALLOON="-device virtio-balloon"
                     MAC_DISK_DEV="virtio-blk-pci"
                     NET_DEVICE="virtio-net-pci"
                     USB_HOST_PASSTHROUGH_CONTROLLER="nec-usb-xhci"
                     GUEST_TWEAKS+=" -global nec-usb-xhci.msi=off"
-                    sound_card="ich9-intel-hda"
                     usb_controller="xhci";;
                 *)
                     # Backwards compatibility if no macos_release is specified.
@@ -1281,10 +1274,17 @@ function configure_display() {
     local AUDIO_DRIVER="alsa"
     local pw_socket="${PIPEWIRE_REMOTE:-${XDG_RUNTIME_DIR}/pipewire-0}"
     local pa_socket="${PULSE_SERVER:-${XDG_RUNTIME_DIR}/pulse/native}"
+    local qemu_audiodevs=""
 
-    if [ "${QEMU_VER_SHORT}" -ge 81 ] && [ -S "${pw_socket}" ]; then
-        # QEMU's pipewire audio backend was added in version 8.1
-        AUDIO_DRIVER="pipewire"
+    if [ "${QEMU_VER_SHORT}" -ge 72 ] && qemu_audiodevs="$("${QEMU}" -audiodev help 2>&1)" && grep -qx "Available audio drivers:" <<< "${qemu_audiodevs}"; then
+        if [ "${QEMU_VER_SHORT}" -ge 81 ] && [ -S "${pw_socket}" ] && grep -qx "pipewire" <<< "${qemu_audiodevs}"; then
+            # QEMU's pipewire audio backend was added in version 8.1
+            AUDIO_DRIVER="pipewire"
+        elif [ -S "${pa_socket}" ] && grep -qx "pa" <<< "${qemu_audiodevs}"; then
+            AUDIO_DRIVER="pa"
+        elif ! grep -qx "alsa" <<< "${qemu_audiodevs}" && grep -qx "none" <<< "${qemu_audiodevs}"; then
+            AUDIO_DRIVER="none"
+        fi
     elif [ -S "${pa_socket}" ]; then
         AUDIO_DRIVER="pa"
     fi
@@ -2173,6 +2173,7 @@ function vm_boot() {
     SHELL_ARGS="${SHELL_ARGS//Quickemu Project/\"Quickemu Project\"}"
 
     if [ -z "${VM_PID}" ]; then
+        rm -f "${VMDIR}/${VMNAME}.sock"
         echo "${QEMU}" "${SHELL_ARGS}" "2>/dev/null" >> "${VMDIR}/${VMNAME}.sh"
         sed -i -e 's/ -/ \\\n    -/g' "${VMDIR}/${VMNAME}.sh"
         ${QEMU} "${args[@]}" &> "${VMDIR}/${VMNAME}.log" &
@@ -2192,6 +2193,55 @@ function vm_boot() {
     fi
 }
 
+function wait_for_spice() {
+    local mode="${1}"
+    local target="${2}"
+    local max_attempts="${SPICE_WAIT_ATTEMPTS:-50}"
+    if ! [[ "${max_attempts}" =~ ^[0-9]+$ ]]; then
+        max_attempts=50
+    fi
+    local probe_host="${SPICE_ADDR:-127.0.0.1}"
+    if [ "${probe_host}" == "0.0.0.0" ] || [ "${probe_host}" == "::" ]; then
+        probe_host="127.0.0.1"
+    fi
+    local attempt=0
+
+    while true; do
+        if [ -n "${VM_PID}" ] && ! kill -0 "${VM_PID}" 2>/dev/null; then
+            return 2
+        fi
+
+        if [ "${mode}" == "unix" ]; then
+            if [ -S "${target}" ]; then
+                return 0
+            fi
+        elif [ "${mode}" == "tcp" ] && [[ "${target}" =~ ^[0-9]+$ ]]; then
+            if command -v ss >/dev/null 2>&1; then
+                if ss -Hlt "sport = :${target}" 2>/dev/null | grep -q .; then
+                    return 0
+                fi
+            elif command -v lsof >/dev/null 2>&1; then
+                if lsof -nP -iTCP:"${target}" -sTCP:LISTEN >/dev/null 2>&1; then
+                    return 0
+                fi
+            else
+                # shellcheck disable=SC2016
+                if timeout 0.1s bash -c 'exec 3<>"/dev/tcp/${1}/${2}"' _ "${probe_host}" "${target}" >/dev/null 2>&1; then
+                    return 0
+                fi
+            fi
+        else
+            return 0
+        fi
+
+        if [ "${attempt}" -ge "${max_attempts}" ]; then
+            return 1
+        fi
+        sleep 0.1
+        attempt=$((attempt + 1))
+    done
+}
+
 function start_viewer {
     # Exit early if viewer is disabled or display is not SPICE
     if [ "${viewer}" == "none" ] || [ "${display}" != "spice" ]; then
@@ -2201,6 +2251,8 @@ function start_viewer {
     # Build viewer arguments based on connection mode (Unix socket or TCP)
     local viewer_args=()
     local viewer_uri=""
+    local spice_mode=""
+    local spice_target=""
     local errno=0
 
     # Determine connection mode from .spice file content
@@ -2214,6 +2266,8 @@ function start_viewer {
     if [[ "${spice_info}" == */* ]]; then
         # Unix socket mode (path contains /)
         local SPICE_SOCKET="${spice_info}"
+        spice_mode="unix"
+        spice_target="${SPICE_SOCKET}"
         if [ "${viewer}" == "spicy" ]; then
             viewer_args+=("--uri=spice+unix://${SPICE_SOCKET}")
         else
@@ -2221,6 +2275,8 @@ function start_viewer {
         fi
     elif [ -n "${spice_info}" ]; then
         # TCP mode (port number)
+        spice_mode="tcp"
+        spice_target="${spice_info}"
         if [ "${viewer}" == "spicy" ]; then
             viewer_args+=("--port" "${spice_info}")
         else
@@ -2231,6 +2287,8 @@ function start_viewer {
         if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
             # Unix socket mode
             local SPICE_SOCKET="${VMDIR}/${VMNAME}.sock"
+            spice_mode="unix"
+            spice_target="${SPICE_SOCKET}"
             if [ "${viewer}" == "spicy" ]; then
                 viewer_args+=("--uri=spice+unix://${SPICE_SOCKET}")
             else
@@ -2238,6 +2296,8 @@ function start_viewer {
             fi
         else
             # TCP mode for remote access
+            spice_mode="tcp"
+            spice_target="${spice_port}"
             if [ "${viewer}" == "spicy" ]; then
                 viewer_args+=("--port" "${spice_port}")
             else
@@ -2262,6 +2322,24 @@ function start_viewer {
     # Add URI for remote-viewer (spicy uses --uri= in the args already)
     if [ "${viewer}" == "remote-viewer" ] && [ -n "${viewer_uri}" ]; then
         viewer_args+=("${viewer_uri}")
+    fi
+
+    # Add extra arguments
+    if [ -n "${viewer_extra_args}" ]; then
+        # shellcheck disable=SC2206
+        viewer_args+=(${viewer_extra_args})
+    fi
+
+    # Wait for QEMU to bind the SPICE socket or TCP port before launching the viewer
+    if [ -n "${spice_mode}" ] && [ -n "${spice_target}" ]; then
+        local wait_rc=0
+        wait_for_spice "${spice_mode}" "${spice_target}" || wait_rc=$?
+        if [ "${wait_rc}" -eq 2 ]; then
+            echo "WARNING! VM exited before SPICE became ready; skipping viewer (${viewer})."
+            return
+        elif [ "${wait_rc}" -ne 0 ]; then
+            echo "WARNING! SPICE (${spice_target}) was not ready within timeout; launching viewer (${viewer}) anyway."
+        fi
     fi
 
     # Launch the viewer
@@ -2328,7 +2406,7 @@ function usage() {
     echo "  --snapshot delete <tag>           : Delete a snapshot."
     echo "  --snapshot info                   : Show disk/snapshot info."
     echo "  --status-quo                      : Do not commit any changes to disk/snapshot."
-    echo "  --viewer <viewer>                 : Choose an alternative viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'"
+    echo "  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'"
     echo "  --width <width>                   : Set VM screen width; requires '--height'"
     echo "  --height <height>                 : Set VM screen height; requires '--width'"
     echo "  --ssh-port <port>                 : Set SSH port manually"
@@ -2486,7 +2564,26 @@ function fileshare_param_check() {
             echo " - WARNING! Public directory: '${PUBLIC}' doesn't exist!"
             PUBLIC=""
         else
-            PUBLIC_TAG="Public-${USER,,}"
+            local tag_user="${USER:-$(id -un 2>/dev/null)}"
+            # Keep mount_tag pure ASCII and free of QEMU -device or shell delimiters
+            tag_user=$(LC_ALL=C tr '[:upper:]' '[:lower:]' <<< "${tag_user}" | LC_ALL=C sed -E 's/[^a-z0-9._@-]+/-/g; s/^-+//; s/-+$//')
+            if [ -z "${tag_user}" ]; then
+                PUBLIC_TAG="Public"
+            else
+                PUBLIC_TAG="Public-${tag_user}"
+                # QEMU virtio-9p-pci enforces a 31-byte mount_tag limit (MAX_TAG_LEN - 1)
+                if (( ${#PUBLIC_TAG} > 31 )); then
+                    tag_user="${tag_user%%@*}"
+                    tag_user="${tag_user%-}"
+                    if [ -z "${tag_user}" ]; then
+                        PUBLIC_TAG="Public"
+                    else
+                        PUBLIC_TAG="Public-${tag_user}"
+                        PUBLIC_TAG="${PUBLIC_TAG:0:31}"
+                        PUBLIC_TAG="${PUBLIC_TAG%[.-]}"
+                    fi
+                fi
+            fi
             PUBLIC_PERMS=$(${STAT}  -c "%A" "${PUBLIC}")
         fi
     fi
@@ -2571,6 +2668,7 @@ secureboot="off"
 tpm="off"
 usb_devices=()
 viewer="${viewer:-spicy}"
+viewer_extra_args="${viewer_extra_args:-}"
 width="${width:-}"
 height="${height:-}"
 ssh_port="${ssh_port:-}"
@@ -2587,12 +2685,15 @@ usb_controller="${usb_controller:-ehci}"
 keyboard="${keyboard:-usb}"
 keyboard_layout="${keyboard_layout:-en-us}"
 mouse="${mouse:-tablet}"
-sound_card="${sound_card:-intel-hda}"
+# Sound card default is set later based on guest_os (after config is sourced)
+sound_card="${sound_card:-}"
 sound_duplex="${sound_duplex:-hda-micro}"
 
 ACCESS=""
 ACTIONS=()
 BRAILLE=""
+CLI_SOUND_CARD=""
+CLI_SOUND_CARD_SET=0
 IGNORE_TSC_WARNING=""
 CPU_PINNING=""
 FULLSCREEN=""
@@ -2618,7 +2719,7 @@ declare -A CPU_FLAG_MAP
 # shellcheck disable=SC2155
 readonly LAUNCHER=$(basename "${0}")
 readonly DISK_MIN_SIZE=$((197632 * 8))
-readonly VERSION="4.9.9"
+readonly VERSION="4.9.10"
 
 # Default architecture is x86_64, can be overridden by config file (arch="aarch64")
 arch="${arch:-x86_64}"
@@ -2798,7 +2899,13 @@ else
                 extra_args+="${2}"
                 shift 2;;
             -sound-card|--sound-card)
+                if [ $# -lt 2 ]; then
+                    echo "ERROR! '${1}' requires a sound card value."
+                    exit 1
+                fi
                 SHORTCUT_OPTIONS+="--sound-card ${2} "
+                CLI_SOUND_CARD="${2}"
+                CLI_SOUND_CARD_SET=1
                 sound_card="${2}"
                 shift 2;;
             -sound-duplex|--sound-duplex)
@@ -2850,6 +2957,43 @@ if [ -n "${VM}" ] && [ -e "${VM}" ]; then
                 ;;
             *)
                 serial="socket"
+                ;;
+        esac
+    fi
+
+    # Re-apply CLI --sound-card override so it takes precedence over .conf
+    if [ "${CLI_SOUND_CARD_SET}" -eq 1 ]; then
+        sound_card="${CLI_SOUND_CARD}"
+    fi
+
+    # Set sound_card default based on guest_os if not explicitly configured.
+    # Users can still override in the VM .conf file or with --sound-card.
+    if [ "${CLI_SOUND_CARD_SET}" -eq 0 ] && [ -z "${sound_card}" ]; then
+        case "${guest_os,,}" in
+            freedos)
+                sound_card="sb16"
+                ;;
+            *solaris)
+                sound_card="ac97"
+                ;;
+            macos)
+                case "${macos_release,,}" in
+                    monterey|ventura|sonoma|sequoia|tahoe)
+                        # macOS 12+ (Monterey onwards) supports virtio-sound-pci natively
+                        sound_card="virtio-sound-pci"
+                        ;;
+                    big-sur)
+                        # Big Sur uses VirtIO but usb-audio/VoodooHDA don't work reliably
+                        # Fall back to ich9-intel-hda which may work with VoodooHDA
+                        sound_card="ich9-intel-hda"
+                        ;;
+                    *)
+                        sound_card="intel-hda"
+                        ;;
+                esac
+                ;;
+            *)
+                sound_card="intel-hda"
                 ;;
         esac
     fi
