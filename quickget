@@ -2453,7 +2453,7 @@ function get_macos() {
 function get_mageia() {
     local HASH=""
     local ISO=""
-    ISO=$(web_pipe https://www.mageia.org/en/downloads/get/?q="Mageia-${RELEASE}-Live-${EDITION}-x86_64.iso" | grep 'click here'| grep -o 'href=.*\.iso'|cut -d\" -f2)
+    ISO="https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/iso/${RELEASE}/Mageia-${RELEASE}-Live-${EDITION}-x86_64/Mageia-${RELEASE}-Live-${EDITION}-x86_64.iso"
     HASH=$(web_pipe "${ISO}.sha512" | cut -d' ' -f1)
     echo "${ISO} ${HASH}"
 }
