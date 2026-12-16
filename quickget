@@ -890,7 +890,7 @@ function editions_manjaro() {
 }
 
 function releases_manjaro() {
-    echo xfce gnome plasma cinnamon i3 sway
+    echo xfce gnome plasma cinnamon sway
 }
 
 function releases_mxlinux() {
@@ -2424,30 +2424,20 @@ function get_mageia() {
 function get_manjaro() {
     local HASH=""
     local ISO=""
-    local MANIFEST=""
     local URL=""
-    local TYPE="official"
-    MANIFEST="$(web_pipe https://gitlab.manjaro.org/web/iso-info/-/raw/master/file-info.json)"
-    case "${RELEASE}" in
-        sway)
-            MANIFEST="$(web_pipe https://mirror.manjaro-sway.download/manjaro-sway/release.json)"
-            TYPE="sway"
-            ;;
-        cinnamon|i3) TYPE="community";;
-    esac
-
-    if [ "${EDITION}" == "minimal" ] && [ "${TYPE}" != "sway" ]; then
-        EDITION=".minimal"
-    else
-        EDITION=""
-    fi
-
     if [ "${RELEASE}" == "sway" ]; then
-        URL=$(echo "${MANIFEST}" | jq -r '.[] | select(.name|test("^manjaro-sway-.*[.]iso$")) | .url')
+        ISO="$(web_pipe https://sway.manjaro.download/iso/ | grep -oE '/iso/[0-9]+/manjaro-sway-[^"]+[.]iso' | sort | tail -1)"
+        URL="https://sway.manjaro.download${ISO}"
+        HASH=$(web_pipe "${URL%/*}/SHA256SUMS" | cut -d' ' -f1)
     else
-        URL="$(echo "${MANIFEST}" | jq -r ."${TYPE}.${RELEASE}${EDITION}".image)"
+        URL="$(web_pipe https://manjaro.org/products/download/x86/_payload.json | grep -oE "https://download[.]manjaro[.]org/${RELEASE/plasma/kde}/[^\"]+[.]iso")"
+        if [ "${EDITION}" == "minimal" ]; then
+            URL="$(grep -m1 -e "-minimal-" <<< "${URL}")"
+        else
+            URL="$(grep -m1 -v -e "-minimal-" <<< "${URL}")"
+        fi
+        HASH=$(web_pipe "${URL}.sha512" | cut -d' ' -f1)
     fi
-    HASH=$(web_pipe "${URL}.sha512" | cut -d' ' -f1)
     echo "${URL} ${HASH}"
 }
 
