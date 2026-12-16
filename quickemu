@@ -1268,6 +1268,55 @@ function check_cocoa_gl_es_support() {
     return 1
 }
 
+# DRM render node selected for egl-headless / VirGL (empty if none)
+RENDER_NODE=""
+
+function check_egl_support() {
+    # OpenGL/VirGL acceleration needs EGL (mesa) and a usable DRM render
+    # node. Without them QEMU reports "EGL is not supported on this platform".
+    [ "${OS_KERNEL}" != "Linux" ] && return 0
+
+    # Pick a render node the user can actually open; egl-headless must be
+    # given the same node we validated here.
+    RENDER_NODE=""
+    local node
+    for node in /dev/dri/renderD*; do
+        [ -e "${node}" ] || continue
+        if [ -r "${node}" ] && [ -w "${node}" ]; then
+            RENDER_NODE="${node}"
+            break
+        fi
+    done
+    if [ -z "${RENDER_NODE}" ]; then
+        return 1
+    fi
+
+    if command -v ldconfig >/dev/null 2>&1 && ldconfig -p 2>/dev/null | grep -q 'libEGL\.so'; then
+        return 0
+    fi
+
+    # Also look next to QEMU (Nix) and in common multiarch paths
+    local qemu_real qemu_prefix lib
+    qemu_real=$(realpath "${QEMU}" 2>/dev/null || readlink -f "${QEMU}" 2>/dev/null || echo "${QEMU}")
+    qemu_prefix="$(dirname "${qemu_real}")"
+    qemu_prefix="${qemu_prefix%/bin}"
+
+    for lib in \
+        "${qemu_prefix}/lib/libEGL.so.1" \
+        "${qemu_prefix}/lib64/libEGL.so.1" \
+        /usr/lib/libEGL.so.1 \
+        /usr/lib64/libEGL.so.1 \
+        /usr/lib/x86_64-linux-gnu/libEGL.so.1 \
+        /usr/lib/aarch64-linux-gnu/libEGL.so.1 \
+        /lib/libEGL.so.1 \
+        /lib64/libEGL.so.1
+    do
+        [ -f "${lib}" ] && return 0
+    done
+
+    return 1
+}
+
 function configure_display() {
     # Determine which audio driver to use: PipeWire, PulseAudio, or ALSA
     # Socket detection is more reliable than process detection on headless servers
@@ -1357,7 +1406,7 @@ function configure_display() {
             # for VirGL. Don't use gl=on in SPICE itself as it blocks the main loop.
             if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
                 if [ "${gl}" == "on" ]; then
-                    DISPLAY_RENDER="egl-headless,rendernode=/dev/dri/renderD128"
+                    DISPLAY_RENDER="egl-headless,rendernode=${RENDER_NODE:-/dev/dri/renderD128}"
                 else
                     DISPLAY_RENDER="none"
                 fi
@@ -2477,6 +2526,13 @@ function display_param_check() {
         else
             gl="on"
         fi
+    fi
+
+    # Fall back when EGL or a DRM render node is missing so guests still
+    # start on hosts without mesa libEGL.
+    if [ "${gl}" != "off" ] && ! check_egl_support; then
+        echo " - NOTE: EGL is not available, falling back to gl=off"
+        gl="off"
     fi
 
     # Enable grab-on-hover for SDL: https://github.com/quickemu-project/quickemu/issues/541
