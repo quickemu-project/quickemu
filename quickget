@@ -1050,8 +1050,16 @@ function releases_siduction() {
 
 function editions_siduction() {
     #shellcheck disable=SC2046,SC2005
-    NAME=$(web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/" | grep folder | cut -d'"' -f8 | tr -d '/')
-    web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/${NAME}/" | grep folder | cut -d'"' -f8 | tr -d '/' | sort -u
+    local EDITION=""
+    local NAME=""
+    local URL="https://mirror.math.princeton.edu/pub/siduction/iso"
+    NAME=$(web_pipe "${URL}/" | grep folder | cut -d'"' -f8 | tr -d '/')
+    # Edition folders can hold an image from an earlier release; skip those.
+    for EDITION in $(web_pipe "${URL}/${NAME}/" | grep folder | cut -d'"' -f8 | tr -d '/' | sort -u); do
+        if web_pipe "${URL}/${NAME}/${EDITION}/" | grep -q -- "-${NAME}-${EDITION}-amd64-[0-9]*\.iso\""; then
+            echo "${EDITION}"
+        fi
+    done
 }
 
 function releases_slackware() {
@@ -2676,16 +2684,13 @@ function get_rockylinux() {
 
 function get_siduction() {
     local HASH=""
-    local DATE=""
     local ISO=""
     local NAME=""
     local URL=""
     NAME=$(web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/" | grep folder | cut -d'"' -f8 | tr -d '/')
     URL="https://mirrors.dotsrc.org/siduction/iso/${NAME}/${EDITION}"
-    DATE=$(web_pipe "${URL}"| grep .iso.md5 | cut -d'-' -f6 | cut -d'.' -f1)
-    HASH=$(web_pipe "${URL}/${ISO}.md5" | cut -d' ' -f1)
-    VERSION=$(web_pipe "${URL}"| grep .iso.md5 | cut -d'-' -f2)
-    ISO="siduction-${VERSION}-${NAME}-${EDITION}-amd64-${DATE}.iso"
+    ISO=$(web_pipe "${URL}/" | grep -o "siduction-[^\"]*-${NAME}-${EDITION}-amd64-[0-9]*\.iso\"" | tr -d '"' | sort -u | tail -1)
+    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
