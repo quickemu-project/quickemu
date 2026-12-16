@@ -10,7 +10,7 @@ function ignore_msrs_always() {
     # Make sure the host has /etc/modprobe.d
     if [ -d /etc/modprobe.d ]; then
         # Skip if ignore_msrs is already enabled, assumes initramfs has been rebuilt
-        if grep -lq 'ignore_msrs=Y' /etc/modprobe.d/kvm-quickemu.conf >/dev/null 2>&1; then
+        if ! grep -lq 'ignore_msrs=Y' /etc/modprobe.d/kvm-quickemu.conf >/dev/null 2>&1; then
             echo "options kvm ignore_msrs=Y" | sudo tee /etc/modprobe.d/kvm-quickemu.conf
             sudo update-initramfs -k all -u
         fi
@@ -36,6 +36,94 @@ function ignore_msrs_alert() {
             echo "             You can make this change permanent by running: 'quickemu --ignore-msrs-always'"
         fi
     fi
+}
+
+# Check for TSC instability that can cause macOS Ventura+ to freeze on AMD Ryzen mobile CPUs.
+# Returns 0 if check passes or user acknowledges warning, exits with 1 if user aborts.
+# Reference: https://github.com/quickemu-project/quickemu/issues/1273
+function check_macos_tsc_stability() {
+  # Gate 1: Only on Linux hosts
+  if [ "${OS_KERNEL}" != "Linux" ]; then
+    return 0
+  fi
+
+  # Gate 2: Only for AMD CPUs
+  if [ "${HOST_CPU_VENDOR}" != "AuthenticAMD" ]; then
+    return 0
+  fi
+
+  # Gate 3: Only for macOS guests
+  if [ "${guest_os}" != "macos" ]; then
+    return 0
+  fi
+
+  # Gate 4: Only for macOS Ventura (13) and newer
+  case ${macos_release} in
+    ventura|sonoma|sequoia|tahoe) ;;
+    *) return 0 ;;
+  esac
+
+  # Gate 5: Skip if user has already set tsc=reliable in kernel cmdline
+  local cmdline=""
+  if [ -r /proc/cmdline ]; then
+    cmdline=$(cat /proc/cmdline)
+    if [[ "${cmdline}" == *"tsc=reliable"* ]]; then
+      return 0
+    fi
+  fi
+
+  # Gate 6: Check if TSC is the current clocksource (indicates stable TSC)
+  local clocksource_path="/sys/devices/system/clocksource/clocksource0/current_clocksource"
+  local current_clocksource=""
+  if [ -r "${clocksource_path}" ]; then
+    current_clocksource=$(cat "${clocksource_path}")
+    if [ "${current_clocksource}" == "tsc" ]; then
+      return 0
+    fi
+  else
+    # Cannot determine clocksource - assume OK and let user discover issues
+    return 0
+  fi
+
+  # All gates failed - this system is at risk
+  # Check if warning should be skipped
+  if [ "${IGNORE_TSC_WARNING}" == "1" ]; then
+    echo " - TSC:      WARNING! Unstable TSC detected (clocksource: ${current_clocksource})"
+    echo "             Proceeding anyway due to --ignore-tsc-warning flag."
+    return 0
+  fi
+
+  # Display warning and prompt user
+  echo " - TSC:      WARNING! Unstable TSC detected (clocksource: ${current_clocksource})"
+  echo "             macOS ${macos_release^} may freeze on AMD Ryzen mobile CPUs."
+  echo
+  echo "             Fix: Add 'tsc=reliable' to kernel boot parameters and reboot."
+  echo "             Or:  Use macOS Big Sur (11) or Monterey (12) instead."
+  echo "             See: https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#tsc-instability-on-amd-ryzen-mobile-cpus"
+  echo
+
+  # Log the warning
+  echo "TSC_WARNING: clocksource=${current_clocksource} macos_release=${macos_release} cpu_vendor=${HOST_CPU_VENDOR}" >> "${VMDIR}/${VMNAME}.log"
+
+  # Interactive prompt - check if stdin is a terminal
+  if [ -t 0 ]; then
+    echo -n "Do you want to continue anyway? [y/N] "
+    read -r response
+    case "${response}" in
+      [yY]|[yY][eE][sS])
+        echo " - TSC:      Proceeding despite unstable TSC warning."
+        return 0
+        ;;
+      *)
+        echo " - TSC:      Aborting. Please apply one of the solutions above."
+        exit 1
+        ;;
+    esac
+  else
+    # Non-interactive mode - abort by default for safety
+    echo "ERROR! Non-interactive mode detected. Use --ignore-tsc-warning to bypass this check."
+    exit 1
+  fi
 }
 
 function delete_shortcut() {
@@ -77,10 +165,14 @@ function kill_vm() {
     if [ -z "${VM_PID}" ]; then
         echo " - ${VMNAME} is not running."
         rm -f "${VMDIR}/${VMNAME}.pid"
+        rm -f "${VMDIR}/${VMNAME}.spice"
+        rm -f "${VMDIR}/${VMNAME}.sock"
     elif [ -n "${VM_PID}" ]; then
         if kill -9 "${VM_PID}" > /dev/null 2>&1; then
             echo " - ${VMNAME} (${VM_PID}) killed."
             rm -f "${VMDIR}/${VMNAME}.pid"
+            rm -f "${VMDIR}/${VMNAME}.spice"
+            rm -f "${VMDIR}/${VMNAME}.sock"
         else
             echo " - ${VMNAME} (${VM_PID}) was not killed."
         fi
@@ -226,7 +318,7 @@ function get_cpu_info() {
             sysctl -n machdep.cpu.brand_string
         elif [ "Socket" == "${INFO_NAME}" ]; then
             sysctl -n hw.packages
-        elif [ "Vendor" == "${INFO_NAME}" ]; then
+        elif [ "^Vendor ID" == "${INFO_NAME}" ]; then
             if [ "${ARCH_HOST}" == "arm64" ]; then
                 sysctl -n machdep.cpu.brand_string | cut -d' ' -f1
             else
@@ -296,6 +388,12 @@ function check_cpu_flag() {
       if lscpu | grep -o "^Flags\b.*: .*\b${HOST_CPU_FLAG}\b" > /dev/null; then
           return 0
       else
+          # AMD CPUs report invtsc as constant_tsc; check for equivalence
+          if [ "${HOST_CPU_FLAG}" == "invtsc" ] && [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ]; then
+              if lscpu | grep -o "^Flags\b.*: .*\bconstant_tsc\b" > /dev/null; then
+                  return 0
+              fi
+          fi
           return 1
       fi
     fi
@@ -317,11 +415,81 @@ function efi_vars() {
     fi
 }
 
+# Reset CPU flags tracking (call when initialising new CPU string)
+function reset_cpu_flags() {
+  CPU_FLAG_MAP=()
+}
+
+# Add a CPU flag with deduplication and conflict detection
+# Usage: add_cpu_flag "+vmx" or add_cpu_flag ",+vmx"
+function add_cpu_flag() {
+  local flag="${1#,}"  # Strip leading comma if present
+
+  # Skip empty flags
+  [[ -z "${flag}" ]] && return 0
+
+  # Validate flag format: must be [+-]?name or name=value
+  if [[ ! "${flag}" =~ ^[+-]?[a-zA-Z][a-zA-Z0-9._-]*(=.+)?$ ]]; then
+    echo "WARNING: Invalid CPU flag format: '${flag}' - skipping"
+    return 1
+  fi
+
+  # Extract base flag name (without +/- prefix and =value suffix)
+  local prefix=""
+  local base="${flag}"
+  if [[ "${flag}" == [+-]* ]]; then
+    prefix="${flag:0:1}"
+    base="${flag:1}"
+  fi
+  base="${base%%=*}"
+
+  # Check for exact duplicate
+  if [[ -n "${CPU_FLAG_MAP[${flag}]:-}" ]]; then
+    return 0  # Silently skip duplicates
+  fi
+
+  # Check for conflicts (opposite prefix)
+  local opposite=""
+  if [[ "${prefix}" == "+" ]]; then
+    opposite="-${base}"
+  elif [[ "${prefix}" == "-" ]]; then
+    opposite="+${base}"
+  fi
+
+  if [[ -n "${opposite}" ]] && [[ -n "${CPU_FLAG_MAP[${opposite}]:-}" ]]; then
+    echo "WARNING: Conflicting CPU flag '${flag}' ignored (${opposite} already set)"
+    return 1
+  fi
+
+  # Check for value conflicts (e.g., flag=on vs flag=off)
+  if [[ "${flag}" == *=* ]]; then
+    for existing in "${!CPU_FLAG_MAP[@]}"; do
+      if [[ "${existing%%=*}" == "${base}" ]] && [[ "${existing}" == *=* ]]; then
+        echo "WARNING: Conflicting CPU flag '${flag}' ignored (${existing} already set)"
+        return 1
+      fi
+    done
+  fi
+
+  # Add to tracking map and append to CPU string
+  CPU_FLAG_MAP["${flag}"]=1
+  CPU+=",${flag}"
+  return 0
+}
+
 function configure_cpu() {
     HOST_CPU_CORES=$(get_nproc)
     HOST_CPU_MODEL=$(get_cpu_info '^Model name:')
     HOST_CPU_SOCKETS=$(get_cpu_info 'Socket')
-    HOST_CPU_VENDOR=$(get_cpu_info 'Vendor')
+    if [ "${OS_KERNEL}" == "Darwin" ]; then
+        HOST_CPU_VENDOR=$(get_cpu_info 'Vendor')
+    else
+        HOST_CPU_VENDOR=$(get_cpu_info '^Vendor ID')
+    fi
+
+    if [ "${HOST_CPU_SOCKETS}" = "-" ]; then
+        HOST_CPU_SOCKETS=1
+    fi
 
     CPU_MODEL="host"
     QEMU_ACCEL="tcg"
@@ -341,24 +509,47 @@ function configure_cpu() {
         QEMU_ACCEL="kvm"
     fi
 
-    if [ "${ARCH_VM}" == "aarch64"  ]; then
-        # Support to run aarch64 VMs (best guess; untested)
+    if [ "${ARCH_VM}" == "aarch64" ]; then
+        # ARM64 guest support
         # https://qemu-project.gitlab.io/qemu/system/arm/virt.html
+        # highmem=on allows aarch64 guests on the "virt" machine type to access guest RAM
+        # above the 4GB boundary. This is required for VMs configured with >3GB RAM and is
+        # generally more compatible on modern aarch64 systems.
+        # pflash0/pflash1 reference the blockdev nodes for AAVMF firmware
+        MACHINE_TYPE="virt,highmem=on,pflash0=rom,pflash1=efivars"
         case ${ARCH_HOST} in
-            arm64|aarch64) CPU_MODEL="max"
-                           MACHINE_TYPE="virt,highmem=off";;
+            arm64|aarch64)
+                # Native ARM64 host running ARM64 guest - use hardware acceleration
+                CPU_MODEL="max";;
+            *)
+                # Cross-architecture emulation (e.g., x86_64 host running ARM64 guest)
+                CPU_MODEL="max"
+                QEMU_ACCEL="tcg";;
         esac
     elif [ "${ARCH_VM}" != "${ARCH_HOST}" ]; then
         # If the architecture of the VM is different from the host, disable acceleration
+        # and use TCG (Tiny Code Generator) software emulation. TCG emulates the target
+        # architecture in software, allowing cross-architecture virtualisation (e.g.,
+        # running x86_64 VMs on ARM hosts).
+        #
+        # Users can manually force TCG mode by adding this to their VM .conf file:
+        #   cpu_model="qemu64"
+        #   extra_args="-accel tcg"
+        # or by exporting QEMU_ACCEL in the shell environment:
+        #   export QEMU_ACCEL="tcg"
+        #
+        # TCG is useful for:
+        # - Cross-architecture virtualisation (x86 on ARM, ARM on x86)
+        # - Testing VMs on hosts without hardware virtualisation support
+        # - Emulating CPU features in software (e.g., running macOS x86_64 VMs on ARM Macs)
         CPU_MODEL="qemu64"
         CPU_KVM_UNHALT=""
         QEMU_ACCEL="tcg"
     fi
 
-    # TODO: More robust detection of running in a VM
-    # - macOS check for CPU flag: vmx
-    # - Linux AMD check for CPU flag: svm
-    # - Linux Intel check for CPU flag: vmx
+    # Detect if running inside a VM based on manufacturer detection
+    # Note: Checking CPU flags (vmx/svm) indicates hardware virtualisation SUPPORT,
+    # not whether we're inside a VM. Nested virtualisation may expose these flags.
     case ${MANUFACTURER,,} in
         qemu|virtualbox) CPU_MODEL="qemu64"
                          QEMU_ACCEL="tcg"
@@ -373,15 +564,29 @@ function configure_cpu() {
                 echo "ERROR! Intel VT-x support is required."
                 exit 1
             fi
-        elif [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ]; then
+        elif [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ] || [ "${HOST_CPU_VENDOR}" == "HygonGenuine" ]; then
+            # HygonGenuine is Chinese AMD-compatible CPUs (Hygon Dhyana)
             if ! check_cpu_flag svm; then
                 echo "ERROR! AMD SVM support is required."
                 exit 1
             fi
+        elif [ "${ARCH_HOST}" == "aarch64" ] || [ "${ARCH_HOST}" == "arm64" ]; then
+            # ARM hosts running native ARM guests with hardware acceleration (HVF on macOS, KVM on Linux)
+            # ARM processors don't have x86-specific virtualisation flags (VT-x/SVM) to check.
+            # We use architecture detection here instead of vendor detection (used for x86)
+            # because ARM CPUs don't have standardised vendor strings like x86 (GenuineIntel/AuthenticAMD).
+            # Cross-architecture guests (x86 on ARM) use TCG and skip this validation block entirely.
+            # No validation needed here - ARM virtualisation support is handled by the hypervisor
+            true
+        else
+            # Unknown CPU vendor - could be future/custom CPUs
+            echo "WARNING! Unknown CPU vendor '${HOST_CPU_VENDOR}' - cannot verify virtualisation support."
+            echo "         If virtualisation fails, check your CPU supports hardware virtualisation and it's enabled in firmware."
         fi
     fi
 
     CPU="-cpu ${CPU_MODEL}"
+    reset_cpu_flags
 
     # Make any OS specific adjustments
     if [ "${guest_os}" == "freedos" ] || [ "${guest_os}" == "windows" ] || [ "${guest_os}" == "windows-server" ]; then
@@ -391,70 +596,99 @@ function configure_cpu() {
         fi
     fi
 
+    # SMM is also required for Linux guests when Secure Boot is enabled
+    if [ "${secureboot}" == "on" ]; then
+        if [ "${guest_os}" == "linux" ]; then
+        # SMM is not available on QEMU for macOS via Homebrew
+            if [ "${OS_KERNEL}" == "Linux" ]; then
+                SMM="on"
+            fi
+        fi
+    fi
+
     case ${guest_os} in
         batocera|freedos|haiku|solaris) MACHINE_TYPE="pc";;
         kolibrios|reactos)
             CPU="-cpu qemu32"
+            reset_cpu_flags
             MACHINE_TYPE="pc";;
         macos)
             # If the host has an Intel CPU, passes the host CPU model features, model, stepping, exactly to the guest.
             # Disable huge pages (,-pdpe1gb) on macOS to prevent crashes
             # - https://stackoverflow.com/questions/60231203/qemu-qcow2-mmu-gva-to-gpa-crash-in-mac-os-x
+            # vmware-cpuid-freq=on enables VMware TSC frequency reporting for macOS timing
             if [ "${HOST_CPU_VENDOR}" == "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
                 CPU_MODEL="host"
-                CPU="-cpu ${CPU_MODEL},-pdpe1gb,+hypervisor"
+                CPU="-cpu ${CPU_MODEL},-pdpe1gb,+hypervisor,vmware-cpuid-freq=on"
+                reset_cpu_flags
             else
                 CPU_MODEL="Haswell-v2"
                 CPU="-cpu ${CPU_MODEL},vendor=GenuineIntel,-pdpe1gb,+avx,+sse,+sse2,+ssse3,vmware-cpuid-freq=on"
+                reset_cpu_flags
             fi
             # A CPU with fma is required for Metal support
             # A CPU with invtsc is required for macOS to boot
-            case ${macos_release} in
-                ventura|sonoma)
-                    # A CPU with AVX2 support is required for >= macOS Ventura
-                    if check_cpu_flag sse4_2 && check_cpu_flag avx2; then
-                        if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
-                            CPU+=",+avx2,+sse4.2"
-                        fi
-                    else
-                        echo "ERROR! macOS ${macos_release} requires a CPU with SSE 4.2 and AVX2 support."
-                        echo "       Try macOS Monterey or Big Sur."
-                        exit 1
-                    fi;;
-                catalina|big-sur|monterey)
-                    # A CPU with SSE4.2 support is required for >= macOS Catalina
-                    if check_cpu_flag sse4_2; then
-                        if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
-                            CPU+=",+sse4.2"
-                        fi
-                    else
-                        echo "ERROR! macOS ${macos_release} requires a CPU with SSE 4.2 support."
-                        exit 1
-                    fi;;
-                *)
-                    # A CPU with SSE4.1 support is required for >= macOS Sierra
-                    if check_cpu_flag sse4_1; then
-                        if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
-                            CPU+=",+sse4.1"
-                        fi
-                    else
-                        echo "ERROR! macOS ${macos_release} requires a CPU with SSE 4.1 support."
-                        exit 1
-                    fi;;
-            esac
+            # Skip CPU feature checks when using TCG emulation (cross-architecture)
+            # as TCG will emulate the required x86 features in software. This enables
+            # running macOS x86_64 VMs on ARM Macs through software emulation.
+            if [ "${QEMU_ACCEL}" != "tcg" ]; then
+                case ${macos_release} in
+                    ventura|sonoma|sequoia|tahoe)
+                        # A CPU with AVX2 support is required for >= macOS Ventura
+                        if check_cpu_flag sse4_2 && check_cpu_flag avx2; then
+                            if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
+                                add_cpu_flag "+avx2"
+                                add_cpu_flag "+sse4.2"
+                            fi
+                        else
+                            echo "ERROR! macOS ${macos_release} requires a CPU with SSE 4.2 and AVX2 support."
+                            echo "       Try macOS Monterey or Big Sur."
+                            exit 1
+                        fi;;
+                    catalina|big-sur|monterey)
+                        # A CPU with SSE4.2 support is required for >= macOS Catalina
+                        if check_cpu_flag sse4_2; then
+                            if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
+                                add_cpu_flag "+sse4.2"
+                            fi
+                        else
+                            echo "ERROR! macOS ${macos_release} requires a CPU with SSE 4.2 support."
+                            exit 1
+                        fi;;
+                    *)
+                        # A CPU with SSE4.1 support is required for >= macOS Sierra
+                        if check_cpu_flag sse4_1; then
+                            if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
+                                add_cpu_flag "+sse4.1"
+                            fi
+                        else
+                            echo "ERROR! macOS ${macos_release} requires a CPU with SSE 4.1 support."
+                            exit 1
+                        fi;;
+                esac
 
-            if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
-                for FLAG in abm adx aes amd-ssbd apic arat bmi1 bmi2 clflush cmov cx8 cx16 de \
-                            eist erms f16c fma fp87 fsgsbase fxsr invpcid invtsc lahf_lm lm \
-                            mca mce mmx movbe mpx msr mtrr nx pae pat pcid pge pse popcnt pse36 \
-                            rdrand rdtscp sep smep syscall tsc tsc_adjust vaes vbmi2 vmx vpclmulqdq \
-                            x2apic xgetbv1 xsave xsaveopt; do
-                    CPU+=$(configure_cpu_flag "${FLAG}")
-                done
+                if [ "${HOST_CPU_VENDOR}" != "GenuineIntel" ] && [ -z "${HYPERVISOR}" ]; then
+                    for FLAG in abm adx aes amd-ssbd apic arat bmi1 bmi2 clflush cmov cx8 cx16 de \
+                                eist erms f16c fma fp87 fsgsbase fxsr invpcid invtsc lahf_lm lm \
+                                mca mce mmx movbe mpx msr mtrr nx pae pat pcid pge pse popcnt pse36 \
+                                rdrand rdtscp sep smep syscall tsc tsc_adjust vaes vbmi2 vmx vpclmulqdq \
+                                x2apic xgetbv1 xsave xsaveopt; do
+                        local cpu_flag
+                        cpu_flag=$(configure_cpu_flag "${FLAG}")
+                        [[ -n "${cpu_flag}" ]] && add_cpu_flag "${cpu_flag#,}"
+                    done
+                    # AMD CPUs with constant_tsc need explicit TSC flags for macOS stability
+                    # constant_tsc is AMD's equivalent of Intel's invtsc
+                    if [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ] && check_cpu_flag invtsc; then
+                        add_cpu_flag "+tsc"
+                        add_cpu_flag "+tsc-deadline"
+                    fi
+                fi
             fi
 
             # Disable S3 support in the VM to prevent macOS suspending during install
-            GUEST_TWEAKS+=" -global ICH9-LPC.disable_s3=1 -device isa-applesmc,osk=$(echo "bheuneqjbexolgurfrjbeqfthneqrqcyrnfrqbagfgrny(p)NccyrPbzchgreVap" | tr 'A-Za-z' 'N-ZA-Mn-za-m')"
+            # Disable ACPI PCI hotplug to prevent issues with macOS (required for QEMU 6.1+)
+            GUEST_TWEAKS+=" -global ICH9-LPC.disable_s3=1 -global ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off -device isa-applesmc,osk=$(echo "bheuneqjbexolgurfrjbeqfthneqrqcyrnfrqbagfgrny(p)NccyrPbzchgreVap" | tr 'A-Za-z' 'N-ZA-Mn-za-m')"
 
             # Disable High Precision Timer
             if [ "${QEMU_VER_SHORT}" -ge 70 ]; then
@@ -464,13 +698,31 @@ function configure_cpu() {
             fi
             ;;
         windows|windows-server)
-            if [ "${QEMU_VER_SHORT}" -gt 60 ]; then
-                CPU="-cpu ${CPU_MODEL},+hypervisor,+invtsc,l3-cache=on,migratable=no,hv_passthrough"
-            else
-                CPU="-cpu ${CPU_MODEL},+hypervisor,+invtsc,l3-cache=on,migratable=no,hv_frequencies${CPU_KVM_UNHALT},hv_reenlightenment,hv_relaxed,hv_spinlocks=8191,hv_stimer,hv_synic,hv_time,hv_vapic,hv_vendor_id=1234567890ab,hv_vpindex"
+            # Base CPU flags that work with all accelerators (KVM, HVF, TCG)
+            CPU="-cpu ${CPU_MODEL},+hypervisor,+invtsc,l3-cache=on"
+            reset_cpu_flags
+            # KVM-specific flags: migratable and Hyper-V enlightenments
+            if [ "${QEMU_ACCEL}" == "kvm" ]; then
+                if [ "${QEMU_VER_SHORT}" -gt 60 ]; then
+                    add_cpu_flag "migratable=no"
+                    add_cpu_flag "hv_passthrough"
+                else
+                    add_cpu_flag "migratable=no"
+                    add_cpu_flag "hv_frequencies"
+                    [[ -n "${CPU_KVM_UNHALT}" ]] && add_cpu_flag "${CPU_KVM_UNHALT#,}"
+                    add_cpu_flag "hv_reenlightenment"
+                    add_cpu_flag "hv_relaxed"
+                    add_cpu_flag "hv_spinlocks=8191"
+                    add_cpu_flag "hv_stimer"
+                    add_cpu_flag "hv_synic"
+                    add_cpu_flag "hv_time"
+                    add_cpu_flag "hv_vapic"
+                    add_cpu_flag "hv_vendor_id=1234567890ab"
+                    add_cpu_flag "hv_vpindex"
+                fi
             fi
             # Disable S3 support in the VM to ensure Windows can boot with SecureBoot enabled
-            #  - https://wiki.archlinux.org/title/QEMU#VM_does_not_boot_when_using_a_Secure_Boot_enabled_OVMF
+            #  - https://wiki.archlinux.org/title/QEMU/Troubleshooting#Virtual_machine_not_booting_when_using_a_Secure_Boot_enabled_OVMF
             GUEST_TWEAKS+=" -global ICH9-LPC.disable_s3=1"
 
             # Disable High Precision Timer
@@ -482,8 +734,8 @@ function configure_cpu() {
             ;;
     esac
 
-    if [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ] && [ "${guest_os}" != "macos" ]; then
-        CPU+=",topoext"
+    if [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ] && [ "${guest_os}" != "macos" ] && [ "${ARCH_VM}" == "x86_64" ]; then
+        add_cpu_flag "topoext"
     fi
 
     if [ -z "${cpu_cores}" ]; then
@@ -500,6 +752,15 @@ function configure_cpu() {
         fi
     else
         GUEST_CPU_CORES="${cpu_cores}"
+    fi
+
+    # Windows 11 requires a minimum of 2 CPU cores to install
+    # https://github.com/quickemu-project/quickemu/issues/1423
+    if [ "${guest_os}" == "windows" ] && [[ "${VMNAME}" == *"windows-11"* || "${VMNAME}" == *"win11"* ]]; then
+        if [ "${GUEST_CPU_CORES}" -lt 2 ]; then
+            echo " - CPU:      Adjusting CPU cores from ${GUEST_CPU_CORES} to 2 (Windows 11 minimum requirement)"
+            GUEST_CPU_CORES="2"
+        fi
     fi
 
     # macOS guests cannot boot with most core counts not powers of 2.
@@ -600,6 +861,53 @@ function configure_ram() {
     fi
 }
 
+function is_firmware_qcow2() {
+    # Check for the magic bytes that indicate the firmware is in qcow2 format,
+    # otherwise default to assuming firmware files are in raw format.
+    # Use od to read bytes as hex to avoid null byte warnings in command substitution.
+    local magic
+    magic=$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' ')
+    [ "$magic" = "514649fb" ] && echo "true" || echo "false"
+}
+
+# Derive QEMU share path from binary location
+# Handles Nix, Homebrew, MacPorts, system packages, custom builds
+function get_qemu_share_path() {
+  local qemu_bin="${QEMU}"
+  local qemu_real qemu_prefix share_path
+
+  # Resolve the actual binary path (handles symlinks, Nix store paths)
+  if command -v realpath &>/dev/null; then
+    qemu_real=$(realpath "${qemu_bin}" 2>/dev/null) || qemu_real="${qemu_bin}"
+  else
+    # macOS fallback: follow symlink chain manually
+    qemu_real="${qemu_bin}"
+    while [ -L "${qemu_real}" ]; do
+      local link_target
+      link_target=$(readlink "${qemu_real}")
+      # Handle relative symlinks
+      if [[ "${link_target}" != /* ]]; then
+        qemu_real="$(dirname "${qemu_real}")/${link_target}"
+      else
+        qemu_real="${link_target}"
+      fi
+    done
+  fi
+
+  # /path/to/bin/qemu-system-x86_64 -> /path/to/share
+  qemu_prefix="$(dirname "$(dirname "${qemu_real}")")"
+  share_path="${qemu_prefix}/share"
+
+  # Validate: must contain qemu firmware directory
+  if [ -d "${share_path}/qemu" ]; then
+    echo "${share_path}"
+    return 0
+  fi
+
+  # Fallback for system installations
+  echo "/usr/share"
+}
+
 function configure_bios() {
     # Always Boot macOS using EFI
     if [ "${guest_os}" == "macos" ]; then
@@ -614,6 +922,7 @@ function configure_bios() {
             MAC_MISSING="Firmware"
         fi
 
+        # Check for OpenCore bootloader
         if [ -e "${VMDIR}/OpenCore.qcow2" ]; then
             MAC_BOOTLOADER="${VMDIR}/OpenCore.qcow2"
         elif [ -e "${VMDIR}/ESP.qcow2" ]; then
@@ -646,38 +955,51 @@ function configure_bios() {
         # OVMF_CODE.secboot.fd is like OVMF_CODE_4M.fd, but will abort if QEMU
         # does not support SMM.
 
-        local SHARE_PATH="/usr/share"
-        if [ "${OS_KERNEL}" == "Darwin" ]; then
-            # Do not assume brew; quickemu could have been installed via Nix
-            if command -v brew &>/dev/null; then
-                SHARE_PATH="$(brew --prefix qemu)/share"
-            fi
-        fi
+        local SHARE_PATH
+        SHARE_PATH=$(get_qemu_share_path)
 
         # https://bugzilla.redhat.com/show_bug.cgi?id=1929357#c5
         # TODO: Check if macOS should use 'edk2-i386-vars.fd'
-        if [ -n "${EFI_CODE}" ] || [ ! -e "${EFI_CODE}" ]; then
-            case ${secureboot} in
-                on) # shellcheck disable=SC2054,SC2140
-                    ovmfs=("${SHARE_PATH}/OVMF/OVMF_CODE_4M.secboot.fd","${SHARE_PATH}/OVMF/OVMF_VARS_4M.fd" \
-                        "${SHARE_PATH}/edk2/ovmf/OVMF_CODE.secboot.fd","${SHARE_PATH}/edk2/ovmf/OVMF_VARS.fd" \
-                        "${SHARE_PATH}/OVMF/x64/OVMF_CODE.secboot.fd","${SHARE_PATH}/OVMF/x64/OVMF_VARS.fd" \
-                        "${SHARE_PATH}/edk2-ovmf/OVMF_CODE.secboot.fd","${SHARE_PATH}/edk2-ovmf/OVMF_VARS.fd" \
-                        "${SHARE_PATH}/qemu/ovmf-x86_64-smm-ms-code.bin","${SHARE_PATH}/qemu/ovmf-x86_64-smm-ms-vars.bin" \
-                        "${SHARE_PATH}/qemu/edk2-x86_64-secure-code.fd","${SHARE_PATH}/qemu/edk2-x86_64-code.fd" \
-                        "${SHARE_PATH}/edk2-ovmf/x64/OVMF_CODE.secboot.fd","${SHARE_PATH}/edk2-ovmf/x64/OVMF_VARS.fd"
-                    );;
-                *)  # shellcheck disable=SC2054,SC2140
-                    ovmfs=("${SHARE_PATH}/OVMF/OVMF_CODE_4M.fd","${SHARE_PATH}/OVMF/OVMF_VARS_4M.fd" \
-                        "${SHARE_PATH}/edk2/ovmf/OVMF_CODE.fd","${SHARE_PATH}/edk2/ovmf/OVMF_VARS.fd" \
-                        "${SHARE_PATH}/OVMF/OVMF_CODE.fd","${SHARE_PATH}/OVMF/OVMF_VARS.fd" \
-                        "${SHARE_PATH}/OVMF/x64/OVMF_CODE.fd","${SHARE_PATH}/OVMF/x64/OVMF_VARS.fd" \
-                        "${SHARE_PATH}/edk2-ovmf/OVMF_CODE.fd","${SHARE_PATH}/edk2-ovmf/OVMF_VARS.fd" \
-                        "${SHARE_PATH}/qemu/ovmf-x86_64-4m-code.bin","${SHARE_PATH}/qemu/ovmf-x86_64-4m-vars.bin" \
-                        "${SHARE_PATH}/qemu/edk2-x86_64-code.fd","${SHARE_PATH}/qemu/edk2-x86_64-code.fd" \
-                        "${SHARE_PATH}/edk2-ovmf/x64/OVMF_CODE.fd","${SHARE_PATH}/edk2-ovmf/x64/OVMF_VARS.fd"
-                    );;
-            esac
+        # Search for firmware if EFI_CODE is not set or the specified file doesn't exist
+        if [ -z "${EFI_CODE}" ] || [ ! -e "${EFI_CODE}" ]; then
+            if [ "${ARCH_VM}" == "aarch64" ]; then
+                # AAVMF firmware paths for ARM64 guests
+                # SecureBoot is not commonly supported on ARM64, use standard firmware
+                # shellcheck disable=SC2054,SC2140
+                ovmfs=("/usr/share/AAVMF/AAVMF_CODE.fd","/usr/share/AAVMF/AAVMF_VARS.fd" \
+                    "${SHARE_PATH}/edk2/aarch64/QEMU_CODE.fd","${SHARE_PATH}/edk2/aarch64/QEMU_VARS.fd" \
+                    "${SHARE_PATH}/edk2/aarch64/QEMU_EFI-pflash.raw","${SHARE_PATH}/edk2/aarch64/vars-template-pflash.raw" \
+                    "${SHARE_PATH}/qemu/edk2-aarch64-code.fd","${SHARE_PATH}/qemu/edk2-arm-vars.fd" \
+                    "${SHARE_PATH}/AAVMF/AAVMF_CODE.fd","${SHARE_PATH}/AAVMF/AAVMF_VARS.fd"
+                )
+            else
+                # x86_64 OVMF firmware paths
+                case ${secureboot} in
+                    on) # shellcheck disable=SC2054,SC2140
+                        ovmfs=("${SHARE_PATH}/OVMF/OVMF_CODE_4M.secboot.fd","${SHARE_PATH}/OVMF/OVMF_VARS_4M.ms.fd" \
+                            "${SHARE_PATH}/edk2/ovmf/OVMF_CODE.secboot.fd","${SHARE_PATH}/edk2/ovmf/OVMF_VARS.secboot.fd" \
+                            "${SHARE_PATH}/OVMF/x64/OVMF_CODE.secboot.fd","${SHARE_PATH}/OVMF/x64/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/edk2-ovmf/OVMF_CODE.secboot.fd","${SHARE_PATH}/edk2-ovmf/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/qemu/ovmf-x86_64-smm-ms-code.bin","${SHARE_PATH}/qemu/ovmf-x86_64-smm-ms-vars.bin" \
+                            "${SHARE_PATH}/qemu/edk2-x86_64-secure-code.fd","${SHARE_PATH}/qemu/edk2-x86_64-code.fd" \
+                            "${SHARE_PATH}/edk2-ovmf/x64/OVMF_CODE.secboot.fd","${SHARE_PATH}/edk2-ovmf/x64/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/edk2/x64/OVMF_CODE.secboot.4m.fd","${SHARE_PATH}/edk2/x64/OVMF_VARS.4m.fd" \
+                            "${SHARE_PATH}/edk2/ovmf/OVMF_CODE_4M.secboot.qcow2","${SHARE_PATH}/edk2/ovmf/OVMF_VARS_4M.secboot.qcow2"
+                        );;
+                    *)  # shellcheck disable=SC2054,SC2140
+                        ovmfs=("${SHARE_PATH}/OVMF/OVMF_CODE_4M.fd","${SHARE_PATH}/OVMF/OVMF_VARS_4M.fd" \
+                            "${SHARE_PATH}/edk2/ovmf/OVMF_CODE.fd","${SHARE_PATH}/edk2/ovmf/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/OVMF/OVMF_CODE.fd","${SHARE_PATH}/OVMF/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/OVMF/x64/OVMF_CODE.fd","${SHARE_PATH}/OVMF/x64/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/edk2-ovmf/OVMF_CODE.fd","${SHARE_PATH}/edk2-ovmf/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/qemu/ovmf-x86_64-4m-code.bin","${SHARE_PATH}/qemu/ovmf-x86_64-4m-vars.bin" \
+                            "${SHARE_PATH}/qemu/edk2-x86_64-code.fd","${SHARE_PATH}/qemu/edk2-x86_64-code.fd" \
+                            "${SHARE_PATH}/edk2-ovmf/x64/OVMF_CODE.fd","${SHARE_PATH}/edk2-ovmf/x64/OVMF_VARS.fd" \
+                            "${SHARE_PATH}/edk2/x64/OVMF_CODE.4m.fd","${SHARE_PATH}/edk2/x64/OVMF_VARS.4m.fd" \
+                            "${SHARE_PATH}/edk2/ovmf/OVMF_CODE_4M.qcow2","${SHARE_PATH}/edk2/ovmf/OVMF_VARS_4M.qcow2"
+                        );;
+                esac
+            fi
             # Attempt each EFI_CODE file one by one, selecting the corresponding code and vars
             # when an existing file is found.
             _IFS=$IFS
@@ -706,6 +1028,14 @@ function configure_bios() {
                 echo " - EFI:      ERROR! EFI_EXTRA_VARS file ${EFI_EXTRA_VARS} does not exist."
                 exit 1
             fi
+            # Write destination vars file with correct extension
+            # based on source format of the EFI_EXTRA_VARS file
+            QCOW2VARS=$(is_firmware_qcow2 "${EFI_EXTRA_VARS}")
+            if [ "${QCOW2VARS}" = "true" ]; then
+                EFI_VARS="${VMDIR}/OVMF_VARS.qcow2"
+            else
+                EFI_VARS="${VMDIR}/OVMF_VARS.fd"
+            fi
             efi_vars "${EFI_EXTRA_VARS}" "${EFI_VARS}"
         fi
 
@@ -724,11 +1054,13 @@ function configure_bios() {
             EFI_CODE=$(realpath "${EFI_CODE}")
             echo "${EFI_CODE}"
         fi
-        BOOT_STATUS="EFI (${guest_os^}), OVMF (${EFI_CODE}), SecureBoot (${secureboot})."
+        BOOT_STATUS="EFI (${guest_os^}), OVMF (${EFI_CODE}), EFI Vars (${EFI_VARS}), SecureBoot (${secureboot})."
     else
         BOOT_STATUS="Legacy BIOS (${guest_os^})"
         boot="legacy"
         secureboot="off"
+        # Legacy BIOS boot requires the i440fx/PIIX3 chipset (pc), not Q35
+        MACHINE_TYPE="pc"
     fi
 
     echo " - BOOT:     ${BOOT_STATUS}"
@@ -736,7 +1068,7 @@ function configure_bios() {
 
 function configure_os_quirks() {
 
-    if [ "${guest_os}" == "batocera" ] || [ "${guest_os}" == "freedos" ] || [ "${guest_os}" == "haiku" ] || [ "${guest_os}" == "kolibrios" ]; then
+    if [ "${guest_os}" == "batocera" ] || [ "${guest_os}" == "haiku" ] || [ "${guest_os}" == "kolibrios" ]; then
         NET_DEVICE="rtl8139"
     fi
 
@@ -746,10 +1078,9 @@ function configure_os_quirks() {
 
     case ${guest_os} in
         windows-server) NET_DEVICE="e1000";;
-        *bsd|linux*|windows) NET_DEVICE="virtio-net";;
-        freedos) sound_card="sb16";;
-        *solaris) usb_controller="xhci"
-                  sound_card="ac97";;
+        *bsd|linux*|windows) NET_DEVICE="virtio-net-pci";;
+        freedos) NET_DEVICE="pcnet";;
+        *solaris) usb_controller="xhci";;
         reactos) NET_DEVICE="e1000"
                  keyboard="ps2";;
         macos)
@@ -760,13 +1091,19 @@ function configure_os_quirks() {
             #   * VirtIO Memory Balloning is supported since Big Sur (https://pmhahn.github.io/virtio-balloon/)
             #   * VirtIO RNG is supported since Big Sur, but exposed to all guests by default.
             case ${macos_release} in
-                big-sur|monterey|ventura|sonoma)
+                monterey|ventura|sonoma|sequoia|tahoe)
                     BALLOON="-device virtio-balloon"
                     MAC_DISK_DEV="virtio-blk-pci"
-                    NET_DEVICE="virtio-net"
+                    NET_DEVICE="virtio-net-pci"
                     USB_HOST_PASSTHROUGH_CONTROLLER="nec-usb-xhci"
                     GUEST_TWEAKS+=" -global nec-usb-xhci.msi=off"
-                    sound_card="${sound_card:-usb-audio}"
+                    usb_controller="xhci";;
+                big-sur)
+                    BALLOON="-device virtio-balloon"
+                    MAC_DISK_DEV="virtio-blk-pci"
+                    NET_DEVICE="virtio-net-pci"
+                    USB_HOST_PASSTHROUGH_CONTROLLER="nec-usb-xhci"
+                    GUEST_TWEAKS+=" -global nec-usb-xhci.msi=off"
                     usb_controller="xhci";;
                 *)
                     # Backwards compatibility if no macos_release is specified.
@@ -873,13 +1210,70 @@ function configure_storage() {
     fi
 }
 
+function check_cocoa_gl_es_support() {
+    [ "${OS_KERNEL}" != "Darwin" ] && return 1
+
+    # Test QEMU directly for gl=es support - most reliable method
+    # This catches both missing OpenGL build support and missing ANGLE libraries
+    if "${QEMU}" -display cocoa,gl=es -M none 2>&1 | grep -Eqi "OpenGL support was not enabled|does not accept"; then
+        return 1
+    fi
+
+    # Fallback: check for ANGLE libraries if QEMU test is inconclusive
+    # Resolve QEMU's real path (follows Nix symlinks)
+    local qemu_real qemu_dir qemu_prefix
+    qemu_real=$(realpath "${QEMU}" 2>/dev/null || readlink -f "${QEMU}" 2>/dev/null || echo "${QEMU}")
+    qemu_dir=$(dirname "${qemu_real}")
+    qemu_prefix="${qemu_dir%/bin}"
+
+    local angle_libs=(
+        "${qemu_prefix}/lib/libEGL.dylib"
+        "/opt/homebrew/lib/libEGL.dylib"
+        "/usr/local/lib/libEGL.dylib"
+    )
+
+    # Also check DYLD paths if set (covers additional Nix scenarios)
+    if [ -n "${DYLD_LIBRARY_PATH:-}" ]; then
+        local IFS=':'
+        for path in ${DYLD_LIBRARY_PATH}; do
+            angle_libs+=("${path}/libEGL.dylib")
+        done
+    fi
+
+    for lib in "${angle_libs[@]}"; do
+        [ -f "$lib" ] && return 0
+    done
+
+    return 1
+}
+
 function configure_display() {
+    # Determine which audio driver to use: PipeWire, PulseAudio, or ALSA
+    # Socket detection is more reliable than process detection on headless servers
+    local AUDIO_DRIVER="alsa"
+    local pw_socket="${PIPEWIRE_REMOTE:-${XDG_RUNTIME_DIR}/pipewire-0}"
+    local pa_socket="${PULSE_SERVER:-${XDG_RUNTIME_DIR}/pulse/native}"
+    local qemu_audiodevs=""
+
+    if [ "${QEMU_VER_SHORT}" -ge 72 ] && qemu_audiodevs="$("${QEMU}" -audiodev help 2>&1)" && grep -qx "Available audio drivers:" <<< "${qemu_audiodevs}"; then
+        if [ "${QEMU_VER_SHORT}" -ge 81 ] && [ -S "${pw_socket}" ] && grep -qx "pipewire" <<< "${qemu_audiodevs}"; then
+            # QEMU's pipewire audio backend was added in version 8.1
+            AUDIO_DRIVER="pipewire"
+        elif [ -S "${pa_socket}" ] && grep -qx "pa" <<< "${qemu_audiodevs}"; then
+            AUDIO_DRIVER="pa"
+        elif ! grep -qx "alsa" <<< "${qemu_audiodevs}" && grep -qx "none" <<< "${qemu_audiodevs}"; then
+            AUDIO_DRIVER="none"
+        fi
+    elif [ -S "${pa_socket}" ]; then
+        AUDIO_DRIVER="pa"
+    fi
+
     # Setup the appropriate audio device based on the display output
     # https://www.kraxel.org/blog/2020/01/qemu-sound-audiodev/
     case ${display} in
         cocoa) AUDIO_DEV="coreaudio,id=audio0";;
         none|spice|spice-app) AUDIO_DEV="spice,id=audio0";;
-        *) AUDIO_DEV="pa,id=audio0";;
+        *) AUDIO_DEV="${AUDIO_DRIVER},id=audio0";;
     esac
 
     # Determine a sane resolution for Linux guests.
@@ -895,51 +1289,100 @@ function configure_display() {
         *bsd) DISPLAY_DEVICE="VGA";;
         linux_old|solaris) DISPLAY_DEVICE="vmware-svga";;
         linux)
-            case ${display} in
-                none|spice|spice-app) DISPLAY_DEVICE="virtio-gpu";;
-                *) DISPLAY_DEVICE="virtio-vga";;
-            esac;;
+            # ARM64 does not have VGA hardware - use virtio-gpu-pci instead of virtio-vga
+            if [ "${ARCH_VM}" == "aarch64" ]; then
+                DISPLAY_DEVICE="virtio-gpu-pci"
+            else
+                case ${display} in
+                    none|spice|spice-app) DISPLAY_DEVICE="virtio-gpu";;
+                    *) DISPLAY_DEVICE="virtio-vga";;
+                esac
+            fi;;
         macos)
-            # qxl-vga and VGA supports seamless mouse and sane resolutions if only
-            # one scanout is used. '-vga none' is added to the QEMU command line
-            # to avoid having two scanouts.
-            DISPLAY_DEVICE="VGA";;
+            # macOS has native VMware display driver support; aligns with OSX-KVM
+            DISPLAY_DEVICE="vmware-svga";;
         windows|windows-server)
-            # virtio-gpu "works" with gtk but is limited to 1024x1024 and exhibits other issues
-            # https://kevinlocke.name/bits/2021/12/10/windows-11-guest-virtio-libvirt/#video
             case ${display} in
-                gtk|none|spice) DISPLAY_DEVICE="qxl-vga";;
-                cocoa|sdl|spice-app)  DISPLAY_DEVICE="virtio-vga";;
+                none|spice) DISPLAY_DEVICE="qxl-vga";;
+                cocoa|gtk|sdl|spice-app) DISPLAY_DEVICE="virtio-vga";;
             esac;;
         *) DISPLAY_DEVICE="qxl-vga";;
     esac
 
     # Map Quickemu $display to QEMU -display
     case ${display} in
+        cocoa)
+            # macOS: prefer OpenGL ES (via ANGLE) for stability and performance
+            # ANGLE provides OpenGL ES on macOS through Metal, which is more stable
+            # than the deprecated native OpenGL implementation
+            # Reference: https://gist.github.com/akihikodaki/87df4149e7ca87f18dc56807ec5a1bc5
+            if [ "${gl}" == "on" ] && check_cocoa_gl_es_support; then
+                DISPLAY_RENDER="${display},gl=es"
+                gl="es"
+            else
+                DISPLAY_RENDER="${display}"
+                [ "${gl}" == "on" ] && gl="off"
+            fi;;
         gtk)        DISPLAY_RENDER="${display},grab-on-hover=on,zoom-to-fit=off,gl=${gl}";;
-        none|spice) DISPLAY_RENDER="none";;
+        none)       DISPLAY_RENDER="none"
+                    gl="off";;  # No display backend means no GL context
+        spice)
+            # For local SPICE with GL, use egl-headless to provide the GL context
+            # for VirGL. Don't use gl=on in SPICE itself as it blocks the main loop.
+            if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
+                if [ "${gl}" == "on" ]; then
+                    DISPLAY_RENDER="egl-headless,rendernode=/dev/dri/renderD128"
+                else
+                    DISPLAY_RENDER="none"
+                fi
+            else
+                # Remote access cannot use GL
+                DISPLAY_RENDER="none"
+                gl="off"
+            fi;;
         sdl)        DISPLAY_RENDER="${display},gl=${gl}";;
         spice-app)  DISPLAY_RENDER="${display},gl=${gl}";;
         *)          DISPLAY_RENDER="${display}";;
     esac
 
     # https://www.kraxel.org/blog/2021/05/virtio-gpu-qemu-graphics-update/
-    if [ "${gl}" == "on" ] && [ "${DISPLAY_DEVICE}" == "virtio-vga" ]; then
-        if [ "${QEMU_VER_SHORT}" -ge 61 ]; then
-            DISPLAY_DEVICE="${DISPLAY_DEVICE}-gl"
-        else
-            DISPLAY_DEVICE="${DISPLAY_DEVICE},virgl=on"
+    # For GL-enabled displays, check if dedicated GL device variants are available.
+    # Note: virtio-gpu-pci becomes virtio-gpu-gl-pci (not virtio-gpu-pci-gl)
+    if [ "${gl}" != "off" ] && [[ "${DISPLAY_DEVICE}" =~ ^virtio-(vga|gpu|gpu-pci)$ ]]; then
+        local GL_DEVICE=""
+        case "${DISPLAY_DEVICE}" in
+            virtio-gpu-pci) GL_DEVICE="virtio-gpu-gl-pci";;
+            virtio-gpu)     GL_DEVICE="virtio-gpu-gl";;
+            virtio-vga)     GL_DEVICE="virtio-vga-gl";;
+        esac
+
+        if "${QEMU}" -device help 2>&1 | grep -q "\"${GL_DEVICE}\""; then
+            DISPLAY_DEVICE="${GL_DEVICE}"
         fi
         echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE}, GL (${gl}), VirGL (on)"
     else
         echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE}, GL (${gl}), VirGL (off)"
     fi
 
-    # Build the video configuration
-    VIDEO="-device ${DISPLAY_DEVICE}"
+    # Disable default VGA for SPICE modes to prevent duplicate scanouts
+    # SPICE creates its own display output; the default VGA would create a second one
+    case ${display} in
+      none|spice|spice-app) VGA="-vga none";;
+      *) VGA="";;
+    esac
 
-    # Try and coerce the display resolution for Linux guests only.
-    if [ "${DISPLAY_DEVICE}" != "vmware-svga" ]; then
+    # Build the video configuration
+    VIDEO="${VGA:+${VGA} }-device ${DISPLAY_DEVICE}"
+
+    # ARM64 needs ramfb for UEFI boot display before virtio-gpu driver loads
+    if [ "${ARCH_VM}" == "aarch64" ]; then
+        VIDEO="-device ramfb ${VIDEO}"
+    fi
+
+    # Set display resolution for devices that support xres/yres parameters
+    # Use (,|$) anchor to match device names with or without comma-separated parameters
+    # Pattern ordered most-specific to least-specific for clarity (vga-gl before vga, etc.)
+    if [[ "${DISPLAY_DEVICE}" =~ ^(virtio-(vga|vga-gl|gpu|gpu-gl|gpu-pci|gpu-gl-pci)|qxl|qxl-vga|bochs-display)(,|$) ]]; then
         VIDEO="${VIDEO},xres=${X_RES},yres=${Y_RES}"
         echo " @ (${X_RES} x ${Y_RES})"
     else
@@ -947,6 +1390,9 @@ function configure_display() {
     fi
 
     # Allocate VRAM to VGA devices
+    # Note: virtio devices (virtio-vga, virtio-gpu-pci, and their -gl variants) use
+    # dynamic memory management and don't require explicit VRAM allocation via parameters.
+    # They use QEMU's default max_hostmem setting (256 MiB) which is sufficient for most use cases.
     case ${DISPLAY_DEVICE} in
         bochs-display) VIDEO="${VIDEO},vgamem=67108864";;
         qxl|qxl-vga) VIDEO="${VIDEO},ram_size=65536,vram_size=65536,vgamem_mb=64";;
@@ -958,15 +1404,8 @@ function configure_display() {
         VIDEO="${VIDEO},max_outputs=${max_outputs}"
     fi
 
-    # Run QEMU with '-vga none' to avoid having two scanouts, one for VGA and
-    # another for virtio-vga-gl. This works around a GTK assertion failure and
-    # allows seamless mouse in macOS when using the qxl-vga device.
-    # https://www.collabora.com/news-and-blog/blog/2021/11/26/venus-on-qemu-enabling-new-virtual-vulkan-driver/
-    # https://github.com/quickemu-project/quickemu/issues/222
-    VGA="-vga none"
-
     # Add fullscreen options
-    VIDEO="${VGA} ${VIDEO} ${FULLSCREEN}"
+    VIDEO="${VIDEO} ${FULLSCREEN}"
 }
 
 function configure_audio() {
@@ -974,6 +1413,7 @@ function configure_audio() {
     case ${sound_card} in
         ich9-intel-hda|intel-hda) SOUND="-device ${sound_card} -device ${sound_duplex},audiodev=audio0";;
         usb-audio) SOUND="-device ${sound_card},audiodev=audio0";;
+        virtio-sound-pci) SOUND="-device ${sound_card},audiodev=audio0";;
         ac97|es1370|sb16) SOUND="-device ${sound_card},audiodev=audio0";;
         none) SOUND="";;
     esac
@@ -982,6 +1422,8 @@ function configure_audio() {
 
 function configure_ports() {
     echo -n "" > "${VMDIR}/${VMNAME}.ports"
+    rm -f "${VMDIR}/${VMNAME}.spice"
+    rm -f "${VMDIR}/${VMNAME}.sock"
 
     if [ -z "${ssh_port}" ]; then
         # Find a free port to expose ssh to the guest
@@ -1010,48 +1452,81 @@ function configure_ports() {
 
     if [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; then
         SPICE="disable-ticketing=on"
-        # gl=on can be use with 'spice' too, but only over local connections (not tcp ports)
+
         if [ "${display}" == "spice-app" ]; then
+            # spice-app uses QEMU's built-in viewer with GL support
             SPICE+=",gl=${gl}"
-        fi
+            echo " - SPICE:    Enabled"
+        elif [ "${display}" == "spice" ]; then
+            # For spice display, use Unix socket for local or TCP for remote
+            if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
+                # Unix socket mode for local access
+                # GL context is provided by egl-headless display, not SPICE
+                SPICE+=",unix=on,addr=${VMDIR}/${VMNAME}.sock"
+                echo "unix,${VMDIR}/${VMNAME}.sock" >> "${VMDIR}/${VMNAME}.ports"
+                echo "${VMDIR}/${VMNAME}.sock" > "${VMDIR}/${VMNAME}.spice"
+                echo -n " - SPICE:    On host:  spicy --uri=\"spice+unix://${VMDIR}/${VMNAME}.sock\" --title \"${VMNAME}\""
+                if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
+                    echo -n " --spice-shared-dir ${PUBLIC}"
+                fi
+                echo "${FULLSCREEN}"
+            else
+                # TCP mode for remote access (no GL support)
+                if [ -z "${spice_port}" ]; then
+                    spice_port=$(get_port 5930 9)
+                fi
 
-        # TODO: Don't use ports so local-only connections can be used with gl=on
-        if [ -z "${spice_port}" ]; then
-            # Find a free port for spice
-            spice_port=$(get_port 5930 9)
-        fi
+                if [ "${ACCESS}" == "remote" ]; then
+                    SPICE_ADDR=""
+                else
+                    SPICE_ADDR="${ACCESS}"
+                fi
 
-        # ALLOW REMOTE ACCESS TO SPICE OVER LAN RATHER THAN JUST LOCALHOST
-        if [ -z "${ACCESS}" ]; then
-            SPICE_ADDR="127.0.0.1"
-        else
-            if [ "${ACCESS}" == "remote" ]; then
+                if [ -z "${spice_port}" ]; then
+                    echo " - SPICE:    All SPICE ports have been exhausted."
+                    echo "             ERROR! Requested SPICE display, but no SPICE ports are free."
+                    exit 1
+                fi
+
+                SPICE+=",port=${spice_port},addr=${SPICE_ADDR}"
+                echo "spice,${spice_port}" >> "${VMDIR}/${VMNAME}.ports"
+                echo "${spice_port}" > "${VMDIR}/${VMNAME}.spice"
+                echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\" --port ${spice_port}"
+                if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
+                    echo -n " --spice-shared-dir ${PUBLIC}"
+                fi
+                echo "${FULLSCREEN}"
+            fi
+        elif [ "${display}" == "none" ]; then
+            # display=none with SPICE for headless VMs - use TCP for remote access
+            if [ -z "${spice_port}" ]; then
+                spice_port=$(get_port 5930 9)
+            fi
+
+            if [ -z "${ACCESS}" ]; then
+                SPICE_ADDR="127.0.0.1"
+            elif [ "${ACCESS}" == "remote" ]; then
                 SPICE_ADDR=""
             elif [ "${ACCESS}" == "local" ]; then
                 SPICE_ADDR="127.0.0.1"
             else
                 SPICE_ADDR="${ACCESS}"
             fi
-        fi
 
-        if [ -z "${spice_port}" ]; then
-            echo " - SPICE:    All SPICE ports have been exhausted."
-            if [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; then
+            if [ -z "${spice_port}" ]; then
+                echo " - SPICE:    All SPICE ports have been exhausted."
                 echo "             ERROR! Requested SPICE display, but no SPICE ports are free."
                 exit 1
             fi
-        else
-            if [ "${display}" == "spice-app" ]; then
-                echo " - SPICE:    Enabled"
-            else
-                echo "spice,${spice_port}" >> "${VMDIR}/${VMNAME}.ports"
-                echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\" --port ${spice_port}"
-                if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
-                    echo -n " --spice-shared-dir ${PUBLIC}"
-                fi
-                echo "${FULLSCREEN}"
-                SPICE="${SPICE},port=${spice_port},addr=${SPICE_ADDR}"
+
+            SPICE+=",port=${spice_port},addr=${SPICE_ADDR}"
+            echo "spice,${spice_port}" >> "${VMDIR}/${VMNAME}.ports"
+            echo "${spice_port}" > "${VMDIR}/${VMNAME}.spice"
+            echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\" --port ${spice_port}"
+            if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
+                echo -n " --spice-shared-dir ${PUBLIC}"
             fi
+            echo "${FULLSCREEN}"
         fi
     fi
 }
@@ -1086,7 +1561,9 @@ function configure_file_sharing() {
         fi
 
         # SMB
-        if [ -x "$(command -v smbd)" ]; then
+        # We need to search in NixOS compatible paths as well as the standard location
+        # since /usr/sbin/smbd may not be in the PATH.
+        if [ -x "$(command -v smbd)" ] || [ -x "/usr/sbin/smbd" ]; then
             NET+=",smb=${PUBLIC}"
             echo " - smbd:     On guest: smb://10.0.2.4/qemu"
         fi
@@ -1110,11 +1587,41 @@ function configure_tpm() {
     fi
 }
 
+function configure_cpu_pinning() {
+    if [ -z "${CORE_MAPPING}" ]; then
+        return
+    fi
+
+    GUEST_CPUS=""
+    idx=0
+    for tid_dir in /proc/"${VM_PID}"/task/*; do
+        tid=$(basename "$tid_dir")
+        name=$(cat "$tid_dir/comm")
+
+        if [[ "$name" == CPU* ]]; then
+            # Map per core, if threads are specified pin them to the same core
+            core_idx=$(( idx / GUEST_CPU_THREADS ))
+            host_cpu=${CORE_MAPPING[$core_idx]}
+
+            if (( idx % GUEST_CPU_THREADS == 0 )); then
+                [[ -n "$GUEST_CPUS" ]] && GUEST_CPUS+=","
+                GUEST_CPUS+="$core_idx"
+            fi
+
+            taskset -cp "$host_cpu" "$tid" &>/dev/null
+            idx=$((idx + 1))
+        fi
+    done
+
+    echo " - CPU Pinning: Bind guest cores to host cores (${GUEST_CPUS} -> ${CPU_PINNING})"
+}
+
 function vm_boot() {
     AUDIO_DEV=""
     BALLOON="-device virtio-balloon"
     BOOT_STATUS=""
     CPU=""
+    CORE_MAPPING=""
     DISK_USED=""
     DISPLAY_DEVICE=""
     DISPLAY_RENDER=""
@@ -1136,13 +1643,12 @@ function vm_boot() {
     MAC_BOOTLOADER=""
     MAC_MISSING=""
     MAC_DISK_DEV="${MAC_DISK_DEV:-ide-hd,bus=ahci.2}"
-    NET_DEVICE="${NET_DEVICE:-virtio-net}"
+    NET_DEVICE="${NET_DEVICE:-virtio-net-pci}"
     SOUND=""
     SPICE=""
     SMM="${SMM:-off}"
     local TEMP_PORT=""
     USB_HOST_PASSTHROUGH_CONTROLLER="qemu-xhci"
-    VGA=""
     VIDEO=""
 
     KERNEL_NAME="$(uname -s)"
@@ -1168,8 +1674,11 @@ function vm_boot() {
     # Set the hostname of the VM
     NET="user,hostname=${VMNAME}"
 
+    echo "#!/usr/bin/env bash" > "${VMDIR}/${VMNAME}.sh"
+
     configure_cpu
     configure_ram
+    check_macos_tsc_stability
     configure_bios
     configure_os_quirks
     configure_storage
@@ -1180,19 +1689,77 @@ function vm_boot() {
     configure_usb
     configure_tpm
 
-    echo "#!/usr/bin/env bash" > "${VMDIR}/${VMNAME}.sh"
-
     # Changing process name is not supported on macOS
     if [ "${OS_KERNEL}" == "Linux" ]; then
         # shellcheck disable=SC2054,SC2206,SC2140
-        args+=(-name ${VMNAME},process=${VMNAME})
+        args+=(-name ${VMNAME},process=${VMNAME},debug-threads=on)
     fi
-    # shellcheck disable=SC2054,SC2206,SC2140
-    args+=(-machine ${MACHINE_TYPE},smm=${SMM},vmport=off,accel=${QEMU_ACCEL} ${GUEST_TWEAKS}
-        ${CPU} ${SMP}
-        -m ${RAM_VM} ${BALLOON}
-        -rtc base=localtime,clock=host,driftfix=slew
-        -pidfile "${VMDIR}/${VMNAME}.pid")
+
+    # Build machine arguments - SMM and vmport are x86-only options
+    # SMM (System Management Mode) is an x86-specific CPU mode used for firmware operations
+    # and is required for Secure Boot. ARM64 uses different mechanisms for firmware security.
+    # vmport emulates VMware's I/O port for guest tools, which is also x86-specific.
+    #
+    # TCG-specific optimisations for cross-architecture emulation:
+    # - Use -accel tcg,... to specify tb-size and thread options
+    # - QEMU does not allow both -machine accel= and -accel simultaneously
+    # - For KVM/HVF, continue using -machine accel= (simpler, no extra options needed)
+    if [ "${QEMU_ACCEL}" == "tcg" ]; then
+        local HOST_RAM_GB=0
+        if [ "${OS_KERNEL}" == "Darwin" ]; then
+            HOST_RAM_GB=$(($(sysctl -n hw.memsize) / (1024*1024*1024)))
+        else
+            HOST_RAM_GB=$(awk '/MemTotal/ {printf "%.0f", $2/1024/1024}' /proc/meminfo)
+        fi
+        # Use larger translation cache on hosts with 16GB+ RAM
+        local TCG_TB_SIZE=256
+        if [ "${HOST_RAM_GB}" -ge 16 ]; then
+            TCG_TB_SIZE=512
+        fi
+        # shellcheck disable=SC2054,SC2206
+        args+=(-accel tcg,tb-size=${TCG_TB_SIZE},thread=multi)
+
+        if [ "${ARCH_VM}" == "aarch64" ]; then
+            # ARM64 uses 'virt' machine type without x86-specific options
+            # shellcheck disable=SC2054,SC2206,SC2140
+            args+=(-machine ${MACHINE_TYPE} ${GUEST_TWEAKS}
+                ${CPU} ${SMP}
+                -m ${RAM_VM} ${BALLOON}
+                -pidfile "${VMDIR}/${VMNAME}.pid")
+        else
+            # x86_64 includes SMM (System Management Mode) and vmport options
+            # shellcheck disable=SC2054,SC2206,SC2140
+            args+=(-machine ${MACHINE_TYPE},smm=${SMM},vmport=off ${GUEST_TWEAKS}
+                ${CPU} ${SMP}
+                -m ${RAM_VM} ${BALLOON}
+                -pidfile "${VMDIR}/${VMNAME}.pid")
+        fi
+    else
+        # KVM/HVF: use -machine accel= (no extra options needed)
+        if [ "${ARCH_VM}" == "aarch64" ]; then
+            # ARM64 uses 'virt' machine type without x86-specific options
+            # shellcheck disable=SC2054,SC2206,SC2140
+            args+=(-machine ${MACHINE_TYPE},accel=${QEMU_ACCEL} ${GUEST_TWEAKS}
+                ${CPU} ${SMP}
+                -m ${RAM_VM} ${BALLOON}
+                -pidfile "${VMDIR}/${VMNAME}.pid")
+        else
+            # x86_64 includes SMM (System Management Mode) and vmport options
+            # shellcheck disable=SC2054,SC2206,SC2140
+            args+=(-machine ${MACHINE_TYPE},smm=${SMM},vmport=off,accel=${QEMU_ACCEL} ${GUEST_TWEAKS}
+                ${CPU} ${SMP}
+                -m ${RAM_VM} ${BALLOON}
+                -pidfile "${VMDIR}/${VMNAME}.pid")
+        fi
+    fi
+
+    if [ "${guest_os}" == "windows" ] || [ "${guest_os}" == "windows-server" ] || [ "${guest_os}" == "reactos" ] || [ "${guest_os}" == "freedos" ]; then
+        # shellcheck disable=SC2054
+        args+=(-rtc base=localtime,clock=host,driftfix=slew)
+    else
+        # shellcheck disable=SC2054
+        args+=(-rtc base=utc,clock=host)
+    fi
 
     # shellcheck disable=SC2206
     args+=(${VIDEO} -display ${DISPLAY_RENDER})
@@ -1281,6 +1848,22 @@ function vm_boot() {
         fi
     fi
 
+    # Validate input of the CPU_PINNING, pinning is not supported on macOS
+    if [ -n "${CPU_PINNING}" ] && [ "${OS_KERNEL}" == "Linux" ]; then
+        if ! [[ "${CPU_PINNING}" =~ ^[0-9]+(,[0-9]+)*$ ]]; then
+            echo " - ERROR!  Couldn't parse CPU pinning: '${CPU_PINNING}', only comma-separated list is supported"
+            exit 1
+        fi
+
+        IFS=',' read -r -a CORE_MAPPING <<< "$CPU_PINNING"
+
+        NUM_CORE_MAPPING=${#CORE_MAPPING[@]}
+        if [ "$NUM_CORE_MAPPING" -ne "$GUEST_CPU_LOGICAL_CORES" ]; then
+            echo " - ERROR!  Number of host cores for pinning should be equal to VM core count ($NUM_CORE_MAPPING != $GUEST_CPU_LOGICAL_CORES)"
+            exit 1
+        fi
+    fi
+
     # setup mouse
     # @INFO: must be set after usb-controller
     if [ "${mouse}" == "usb" ]; then
@@ -1328,7 +1911,7 @@ function vm_boot() {
         fi
 
         # shellcheck disable=SC2054,SC2206
-        args+=(-nic bridge,br=${network},helper=$(type -p qemu-bridge-helper),model=virtio-net-pci${MAC})
+        args+=(-nic bridge,br=${network},helper=$(type -p qemu-bridge-helper),model=${NET_DEVICE}${MAC})
     else
         echo " - Network:  User (${NET_DEVICE})"
         # shellcheck disable=SC2054,SC2206
@@ -1337,11 +1920,29 @@ function vm_boot() {
 
     # Add the disks
     # - https://turlucode.com/qemu-disk-io-performance-comparison-native-or-threads-windows-10-version/
+    # Optimise disk I/O: enable TRIM/discard, zero detection for thin provisioning,
+    # writeback caching and threaded async I/O
+    DRIVE_OPTIMISATIONS="discard=unmap,detect-zeroes=unmap,cache=writeback,aio=threads"
+
     if [[ "${boot}" == *"efi"* ]]; then
-        # shellcheck disable=SC2054
-        args+=(-global driver=cfi.pflash01,property=secure,value=on
-            -drive if=pflash,format=raw,unit=0,file="${EFI_CODE}",readonly=on
-            -drive if=pflash,format=raw,unit=1,file="${EFI_VARS}")
+        QCOW2CODE=$(is_firmware_qcow2 "${EFI_CODE}")
+        QCOW2VARS=$(is_firmware_qcow2 "${EFI_VARS}")
+        if [ "${QCOW2CODE}" = "true" ]; then EFI_CODE_FORMAT="qcow2"; else EFI_CODE_FORMAT="raw"; fi
+        if [ "${QCOW2VARS}" = "true" ]; then EFI_VARS_FORMAT="qcow2"; else EFI_VARS_FORMAT="raw"; fi
+
+        if [ "${ARCH_VM}" == "aarch64" ]; then
+            # ARM64 uses blockdev with named nodes referenced by machine pflash parameters
+            # Do NOT use -global cfi.pflash01 secure property - that's x86 SMM-specific
+            # shellcheck disable=SC2054
+            args+=(-blockdev node-name=rom,driver=file,filename="${EFI_CODE}",read-only=true
+                -blockdev node-name=efivars,driver=file,filename="${EFI_VARS}")
+        else
+          # x86 uses traditional pflash drives with secure boot support
+          # shellcheck disable=SC2054
+          args+=(-global driver=cfi.pflash01,property=secure,value=on
+              -drive if=pflash,format="${EFI_CODE_FORMAT}",unit=0,file="${EFI_CODE}",readonly=on
+              -drive if=pflash,format="${EFI_VARS_FORMAT}",unit=1,file="${EFI_VARS}")
+        fi
     fi
 
     if [ -n "${iso}" ] && [ "${guest_os}" == "freedos" ]; then
@@ -1370,14 +1971,35 @@ function vm_boot() {
         args+=(-drive if=floppy,format=raw,file="${floppy}")
     fi
 
-    if [ -n "${iso}" ]; then
+    # ARM64: create virtio-scsi controller if any CD-ROM ISOs are present
+    # (virt machine has no IDE controller)
+    if [ "${ARCH_VM}" == "aarch64" ] && { [ -n "${iso}" ] || [ -n "${fixed_iso}" ]; }; then
         # shellcheck disable=SC2054
-        args+=(-drive media=cdrom,index=0,file="${iso}")
+        args+=(-device virtio-scsi-pci,id=scsi0)
+    fi
+
+    if [ -n "${iso}" ]; then
+        if [ "${ARCH_VM}" == "aarch64" ]; then
+            # ARM64: bootindex=1 ensures UEFI boots from CD-ROM first during installation
+            # shellcheck disable=SC2054
+            args+=(-device scsi-cd,drive=cd0,bus=scsi0.0,bootindex=1
+                -drive id=cd0,if=none,format=raw,media=cdrom,readonly=on,file="${iso}")
+        else
+            # shellcheck disable=SC2054
+            args+=(-drive media=cdrom,index=0,file="${iso}")
+        fi
     fi
 
     if [ -n "${fixed_iso}" ]; then
-        # shellcheck disable=SC2054
-        args+=(-drive media=cdrom,index=1,file="${fixed_iso}")
+        if [ "${ARCH_VM}" == "aarch64" ]; then
+            # ARM64: attach second ISO to virtio-scsi controller
+            # shellcheck disable=SC2054
+            args+=(-device scsi-cd,drive=cd1,bus=scsi0.0,bootindex=3
+                -drive id=cd1,if=none,format=raw,media=cdrom,readonly=on,file="${fixed_iso}")
+        else
+            # shellcheck disable=SC2054
+            args+=(-drive media=cdrom,index=1,file="${fixed_iso}")
+        fi
     fi
 
     if [ "${guest_os}" == "macos" ]; then
@@ -1394,19 +2016,19 @@ function vm_boot() {
 
         # shellcheck disable=SC2054,SC2206
         args+=(-device ${MAC_DISK_DEV},drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}" ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
     elif [ "${guest_os}" == "kolibrios" ]; then
         # shellcheck disable=SC2054,SC2206
         args+=(-device ahci,id=ahci
             -device ide-hd,bus=ahci.0,drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}" ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
 
     elif [ "${guest_os}" == "batocera" ] ; then
         # shellcheck disable=SC2054,SC2206
         args+=(-device virtio-blk-pci,drive=BootDisk
             -drive id=BootDisk,if=none,format=raw,file="${img}"
             -device virtio-blk-pci,drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}" ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
 
     elif [ "${guest_os}" == "reactos" ]; then
         # https://reactos.org/wiki/QEMU
@@ -1416,12 +2038,19 @@ function vm_boot() {
     elif [ "${guest_os}" == "windows-server" ]; then
         # shellcheck disable=SC2054,SC2206
         args+=(-device ide-hd,drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}" ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
 
     else
-        # shellcheck disable=SC2054,SC2206
-        args+=(-device virtio-blk-pci,drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}" ${STATUS_QUO})
+        if [ "${ARCH_VM}" == "aarch64" ]; then
+            # ARM64: bootindex=2 ensures disk boots after CD-ROM (bootindex=1) during installation
+            # shellcheck disable=SC2054,SC2206
+            args+=(-device virtio-blk-pci,drive=SystemDisk,bootindex=2
+                -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
+        else
+            # shellcheck disable=SC2054,SC2206
+            args+=(-device virtio-blk-pci,drive=SystemDisk
+                -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
+        fi
     fi
 
     # https://wiki.qemu.org/Documentation/9psetup
@@ -1440,9 +2069,16 @@ function vm_boot() {
 
     if [ "${tpm}" == "on" ] && [ -S "${VMDIR}/${VMNAME}.swtpm-sock" ]; then
         # shellcheck disable=SC2054
-        args+=(-chardev socket,id=chrtpm,path="${VMDIR}/${VMNAME}.swtpm-sock"
-            -tpmdev emulator,id=tpm0,chardev=chrtpm
-            -device tpm-tis,tpmdev=tpm0)
+        if [ "${ARCH_VM}" == "aarch64" ]; then
+            # ARM64 uses tpm-tis-device (system bus) instead of tpm-tis (ISA/LPC bus)
+            args+=(-chardev socket,id=chrtpm,path="${VMDIR}/${VMNAME}.swtpm-sock"
+                -tpmdev emulator,id=tpm0,chardev=chrtpm
+                -device tpm-tis-device,tpmdev=tpm0)
+        else
+            args+=(-chardev socket,id=chrtpm,path="${VMDIR}/${VMNAME}.swtpm-sock"
+                -tpmdev emulator,id=tpm0,chardev=chrtpm
+                -device tpm-tis,tpmdev=tpm0)
+        fi
     fi
 
     if [ "${monitor}" == "none" ]; then
@@ -1475,7 +2111,8 @@ function vm_boot() {
 
     if [ "${serial}" == "none" ]; then
         args+=(-serial none)
-        echo " - Serial:   (off)"
+        # No log output when serial is disabled - it's the default for macOS/Windows
+        # and provides no useful information to the user
     elif [ "${serial}" == "telnet" ]; then
         # Find a free port to expose serial-telnet to the guest
         TEMP_PORT="$(get_port "${serial_telnet_port}" 9)"
@@ -1515,6 +2152,7 @@ function vm_boot() {
     SHELL_ARGS="${SHELL_ARGS//Quickemu Project/\"Quickemu Project\"}"
 
     if [ -z "${VM_PID}" ]; then
+        rm -f "${VMDIR}/${VMNAME}.sock"
         echo "${QEMU}" "${SHELL_ARGS}" "2>/dev/null" >> "${VMDIR}/${VMNAME}.sh"
         sed -i -e 's/ -/ \\\n    -/g' "${VMDIR}/${VMNAME}.sh"
         ${QEMU} "${args[@]}" &> "${VMDIR}/${VMNAME}.log" &
@@ -1522,47 +2160,168 @@ function vm_boot() {
         sleep 0.25
         if kill -0 "${VM_PID}" 2>/dev/null; then
             echo " - Process:  Started ${VM} as ${VMNAME} (${VM_PID})"
+            configure_cpu_pinning
         else
             echo " - Process:  ERROR! Failed to start ${VM} as ${VMNAME}"
             rm -f "${VMDIR}/${VMNAME}.pid"
+            rm -f "${VMDIR}/${VMNAME}.spice"
+            rm -f "${VMDIR}/${VMNAME}.sock"
             echo && cat "${VMDIR}/${VMNAME}.log"
             exit 1
         fi
     fi
 }
 
-function start_viewer {
-    errno=0
-    if [ "${viewer}" != "none" ]; then
-        # If output is 'none' then SPICE was requested.
-        if [ "${display}" == "spice" ]; then
-            if [ "${viewer}" == "remote-viewer" ]; then
-                # show via viewer: remote-viewer
-                if [ -n "${PUBLIC}" ]; then
-                    echo " - Viewer:   ${viewer} --title \"${VMNAME}\" --spice-shared-dir \"${PUBLIC}\" ${FULLSCREEN} \"spice://localhost:${spice_port}\" >/dev/null 2>&1 &"
-                    ${viewer} --title "${VMNAME}" --spice-shared-dir "${PUBLIC}" ${FULLSCREEN} "spice://localhost:${spice_port}" >/dev/null 2>&1 &
-                    errno=$?
-                else
-                    echo " - Viewer:   ${viewer} --title \"${VMNAME}\" ${FULLSCREEN} \"spice://localhost:${spice_port}\" >/dev/null 2>&1 &"
-                    ${viewer} --title "${VMNAME}" ${FULLSCREEN} "spice://localhost:${spice_port}" >/dev/null 2>&1 &
-                    errno=$?
+function wait_for_spice() {
+    local mode="${1}"
+    local target="${2}"
+    local max_attempts="${SPICE_WAIT_ATTEMPTS:-50}"
+    if ! [[ "${max_attempts}" =~ ^[0-9]+$ ]]; then
+        max_attempts=50
+    fi
+    local probe_host="${SPICE_ADDR:-127.0.0.1}"
+    if [ "${probe_host}" == "0.0.0.0" ] || [ "${probe_host}" == "::" ]; then
+        probe_host="127.0.0.1"
+    fi
+    local attempt=0
+
+    while true; do
+        if [ -n "${VM_PID}" ] && ! kill -0 "${VM_PID}" 2>/dev/null; then
+            return 2
+        fi
+
+        if [ "${mode}" == "unix" ]; then
+            if [ -S "${target}" ]; then
+                return 0
+            fi
+        elif [ "${mode}" == "tcp" ] && [[ "${target}" =~ ^[0-9]+$ ]]; then
+            if command -v ss >/dev/null 2>&1; then
+                if ss -Hlt "sport = :${target}" 2>/dev/null | grep -q .; then
+                    return 0
                 fi
-            elif [ "${viewer}" == "spicy" ]; then
-                # show via viewer: spicy
-                if [ -n "${PUBLIC}" ]; then
-                    echo " - Viewer:   ${viewer} --title \"${VMNAME}\" --port \"${spice_port}\" --spice-shared-dir \"${PUBLIC}\" \"${FULLSCREEN}\" >/dev/null 2>&1 &"
-                    ${viewer} --title "${VMNAME}" --port "${spice_port}" --spice-shared-dir "${PUBLIC}" "${FULLSCREEN}" >/dev/null 2>&1 &
-                    errno=$?
-                else
-                    echo " - Viewer:   ${viewer} --title \"${VMNAME}\" --port \"${spice_port}\" \"${FULLSCREEN}\" >/dev/null 2>&1 &"
-                    ${viewer} --title "${VMNAME}" --port "${spice_port}" "${FULLSCREEN}" >/dev/null 2>&1 &
-                    errno=$?
+            elif command -v lsof >/dev/null 2>&1; then
+                if lsof -nP -iTCP:"${target}" -sTCP:LISTEN >/dev/null 2>&1; then
+                    return 0
+                fi
+            else
+                # shellcheck disable=SC2016
+                if timeout 0.1s bash -c 'exec 3<>"/dev/tcp/${1}/${2}"' _ "${probe_host}" "${target}" >/dev/null 2>&1; then
+                    return 0
                 fi
             fi
-            if [ ${errno} -ne 0 ]; then
-                echo "WARNING! Could not start viewer (${viewer}) Err: ${errno}"
+        else
+            return 0
+        fi
+
+        if [ "${attempt}" -ge "${max_attempts}" ]; then
+            return 1
+        fi
+        sleep 0.1
+        attempt=$((attempt + 1))
+    done
+}
+
+function start_viewer {
+    # Exit early if viewer is disabled or display is not SPICE
+    if [ "${viewer}" == "none" ] || [ "${display}" != "spice" ]; then
+        return
+    fi
+
+    # Build viewer arguments based on connection mode (Unix socket or TCP)
+    local viewer_args=()
+    local viewer_uri=""
+    local spice_mode=""
+    local spice_target=""
+    local errno=0
+
+    # Determine connection mode from .spice file content
+    # - Unix socket mode: file contains a path (with /)
+    # - TCP mode: file contains just a port number
+    local spice_info=""
+    if [ -r "${VMDIR}/${VMNAME}.spice" ]; then
+        spice_info=$(cat "${VMDIR}/${VMNAME}.spice")
+    fi
+
+    if [[ "${spice_info}" == */* ]]; then
+        # Unix socket mode (path contains /)
+        local SPICE_SOCKET="${spice_info}"
+        spice_mode="unix"
+        spice_target="${SPICE_SOCKET}"
+        if [ "${viewer}" == "spicy" ]; then
+            viewer_args+=("--uri=spice+unix://${SPICE_SOCKET}")
+        else
+            viewer_uri="spice+unix://${SPICE_SOCKET}"
+        fi
+    elif [ -n "${spice_info}" ]; then
+        # TCP mode (port number)
+        spice_mode="tcp"
+        spice_target="${spice_info}"
+        if [ "${viewer}" == "spicy" ]; then
+            viewer_args+=("--port" "${spice_info}")
+        else
+            viewer_uri="spice://localhost:${spice_info}"
+        fi
+    else
+        # Fallback: no .spice file, use ACCESS variable to determine mode
+        if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
+            # Unix socket mode
+            local SPICE_SOCKET="${VMDIR}/${VMNAME}.sock"
+            spice_mode="unix"
+            spice_target="${SPICE_SOCKET}"
+            if [ "${viewer}" == "spicy" ]; then
+                viewer_args+=("--uri=spice+unix://${SPICE_SOCKET}")
+            else
+                viewer_uri="spice+unix://${SPICE_SOCKET}"
+            fi
+        else
+            # TCP mode for remote access
+            spice_mode="tcp"
+            spice_target="${spice_port}"
+            if [ "${viewer}" == "spicy" ]; then
+                viewer_args+=("--port" "${spice_port}")
+            else
+                viewer_uri="spice://localhost:${spice_port}"
             fi
         fi
+    fi
+
+    # Add common arguments
+    viewer_args+=("--title" "${VMNAME}")
+
+    # Add shared directory if configured (not for macOS guests)
+    if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
+        viewer_args+=("--spice-shared-dir" "${PUBLIC}")
+    fi
+
+    # Add fullscreen if requested
+    if [ -n "${FULLSCREEN}" ]; then
+        viewer_args+=("${FULLSCREEN}")
+    fi
+
+    # Add URI for remote-viewer (spicy uses --uri= in the args already)
+    if [ "${viewer}" == "remote-viewer" ] && [ -n "${viewer_uri}" ]; then
+        viewer_args+=("${viewer_uri}")
+    fi
+
+    # Wait for QEMU to bind the SPICE socket or TCP port before launching the viewer
+    if [ -n "${spice_mode}" ] && [ -n "${spice_target}" ]; then
+        local wait_rc=0
+        wait_for_spice "${spice_mode}" "${spice_target}" || wait_rc=$?
+        if [ "${wait_rc}" -eq 2 ]; then
+            echo "WARNING! VM exited before SPICE became ready; skipping viewer (${viewer})."
+            return
+        elif [ "${wait_rc}" -ne 0 ]; then
+            echo "WARNING! SPICE (${spice_target}) was not ready within timeout; launching viewer (${viewer}) anyway."
+        fi
+    fi
+
+    # Launch the viewer
+    echo " - Viewer:   ${viewer} ${viewer_args[*]} >/dev/null 2>&1 &"
+    "${viewer}" "${viewer_args[@]}" >/dev/null 2>&1 &
+    errno=$?
+
+    if [ ${errno} -ne 0 ]; then
+        echo "WARNING! Could not start viewer (${viewer}) Err: ${errno}"
     fi
 }
 
@@ -1605,11 +2364,13 @@ function usage() {
     echo "Arguments"
     echo "  --access                          : Enable remote spice access support. 'local' (default), 'remote', 'clientipaddress'"
     echo "  --braille                         : Enable braille support. Requires SDL."
+    echo "  --cpu-pinning                     : Choose which host cores correspond to which guest cores."
     echo "  --delete-disk                     : Delete the disk image and EFI variables"
     echo "  --delete-vm                       : Delete the entire VM and its configuration"
-    echo "  --display                         : Select display backend. 'sdl' (default), 'cocoa', 'gtk', 'none', 'spice' or 'spice-app'"
+    echo "  --display                         : Select display backend. 'gtk' (default), 'sdl', 'cocoa', 'none', 'spice' or 'spice-app'"
     echo "  --fullscreen                      : Starts VM in full screen mode (Ctl+Alt+f to exit)"
     echo "  --ignore-msrs-always              : Configure KVM to always ignore unhandled machine-specific registers"
+    echo "  --ignore-tsc-warning              : Skip TSC stability warning for macOS VMs on AMD"
     echo "  --kill                            : Kill the VM process if it is running"
     echo "  --offline                         : Override all network settings and start the VM offline"
     echo "  --shortcut                        : Create a desktop shortcut"
@@ -1635,7 +2396,7 @@ function usage() {
     echo "  --keyboard_layout <layout>        : Set keyboard layout: 'en-us' (default)"
     echo "  --mouse <type>                    : Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'"
     echo "  --usb-controller <type>           : Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'"
-    echo "  --sound-card <type>               : Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370', 'sb16', 'usb-audio', 'none'"
+    echo "  --sound-card <type>               : Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370', 'sb16', 'usb-audio', 'virtio-sound-pci', 'none'"
     echo "  --sound-duplex <type>             : Set sound card duplex. @Options: 'hda-micro' (default: speaker/mic), 'hda-duplex' (line-in/line-out), 'hda-output' (output-only)"
     echo "  --extra_args <arguments>          : Pass additional arguments to qemu"
     echo "  --version                         : Print version"
@@ -1645,6 +2406,16 @@ function display_param_check() {
     # Braille support requires SDL. Override $display if braille was requested.
     if [ -n "${BRAILLE}" ]; then
         display="sdl"
+        # XHCI supports USB 1.1/2.0/3.0; required for full-speed braille devices
+        usb_controller="xhci"
+    fi
+
+    # Fallback to SDL if GTK display is not available
+    if [ "${display}" == "gtk" ]; then
+        if ! "${QEMU}" -display help 2>&1 | grep -q "^gtk$"; then
+            echo " - NOTE: GTK display not available, falling back to SDL"
+            display="sdl"
+        fi
     fi
 
     if [ "${OS_KERNEL}" == "Darwin" ]; then
@@ -1672,10 +2443,8 @@ function display_param_check() {
         fi
     fi
 
-    # Disable GL for cocoa
     # Enable grab-on-hover for SDL: https://github.com/quickemu-project/quickemu/issues/541
     case "${display}" in
-        cocoa) gl="off";;
         sdl) export SDL_MOUSE_FOCUS_CLICKTHROUGH=1;;
     esac
 }
@@ -1703,7 +2472,7 @@ function ports_param_check() {
 }
 
 function sound_card_param_check() {
-    if [ "${sound_card}" != "ac97" ] && [ "${sound_card}" != "es1370" ] && [ "${sound_card}" != "ich9-intel-hda" ] && [ "${sound_card}" != "intel-hda" ] && [ "${sound_card}" != "sb16" ] && [ "${sound_card}" != "usb-audio" ] && [ "${sound_card}" != "none" ]; then
+    if [ "${sound_card}" != "ac97" ] && [ "${sound_card}" != "es1370" ] && [ "${sound_card}" != "ich9-intel-hda" ] && [ "${sound_card}" != "intel-hda" ] && [ "${sound_card}" != "sb16" ] && [ "${sound_card}" != "usb-audio" ] && [ "${sound_card}" != "virtio-sound-pci" ] && [ "${sound_card}" != "none" ]; then
         echo "ERROR! Requested sound card '${sound_card}' is not recognised."
         exit 1
     fi
@@ -1766,8 +2535,28 @@ function fileshare_param_check() {
 
         if [ ! -d "${PUBLIC}" ]; then
             echo " - WARNING! Public directory: '${PUBLIC}' doesn't exist!"
+            PUBLIC=""
         else
-            PUBLIC_TAG="Public-${USER,,}"
+            local tag_user="${USER:-$(id -un 2>/dev/null)}"
+            # Keep mount_tag pure ASCII and free of QEMU -device or shell delimiters
+            tag_user=$(LC_ALL=C tr '[:upper:]' '[:lower:]' <<< "${tag_user}" | LC_ALL=C sed -E 's/[^a-z0-9._@-]+/-/g; s/^-+//; s/-+$//')
+            if [ -z "${tag_user}" ]; then
+                PUBLIC_TAG="Public"
+            else
+                PUBLIC_TAG="Public-${tag_user}"
+                # QEMU virtio-9p-pci enforces a 31-byte mount_tag limit (MAX_TAG_LEN - 1)
+                if (( ${#PUBLIC_TAG} > 31 )); then
+                    tag_user="${tag_user%%@*}"
+                    tag_user="${tag_user%-}"
+                    if [ -z "${tag_user}" ]; then
+                        PUBLIC_TAG="Public"
+                    else
+                        PUBLIC_TAG="Public-${tag_user}"
+                        PUBLIC_TAG="${PUBLIC_TAG:0:31}"
+                        PUBLIC_TAG="${PUBLIC_TAG%[.-]}"
+                    fi
+                fi
+            fi
             PUBLIC_PERMS=$(${STAT}  -c "%A" "${PUBLIC}")
         fi
     fi
@@ -1835,7 +2624,7 @@ cpu_cores=""
 disk_format="${disk_format:-qcow2}"
 disk_img="${disk_img:-}"
 disk_size="${disk_size:-16G}"
-display="${display:-sdl}"
+display="${display:-gtk}"
 extra_args="${extra_args:-}"
 fixed_iso=""
 floppy=""
@@ -1859,7 +2648,8 @@ spice_port="${spice_port:-}"
 monitor="${monitor:-socket}"
 monitor_telnet_port="${monitor_telnet_port:-4440}"
 monitor_telnet_host="${monitor_telnet_host:-localhost}"
-serial="${serial:-socket}"
+# Serial default is set later based on guest_os (after config is sourced)
+serial="${serial:-}"
 serial_telnet_port="${serial_telnet_port:-6660}"
 serial_telnet_host="${serial_telnet_host:-localhost}"
 # options: ehci (USB2.0), xhci (USB3.0)
@@ -1867,12 +2657,17 @@ usb_controller="${usb_controller:-ehci}"
 keyboard="${keyboard:-usb}"
 keyboard_layout="${keyboard_layout:-en-us}"
 mouse="${mouse:-tablet}"
-sound_card="${sound_card:-intel-hda}"
+# Sound card default is set later based on guest_os (after config is sourced)
+sound_card="${sound_card:-}"
 sound_duplex="${sound_duplex:-hda-micro}"
 
 ACCESS=""
 ACTIONS=()
 BRAILLE=""
+CLI_SOUND_CARD=""
+CLI_SOUND_CARD_SET=0
+IGNORE_TSC_WARNING=""
+CPU_PINNING=""
 FULLSCREEN=""
 MONITOR_CMD=""
 PUBLIC=""
@@ -1890,15 +2685,19 @@ VMDIR=""
 VMNAME=""
 VMPATH=""
 
+# CPU flag tracking map for deduplication and conflict detection
+declare -A CPU_FLAG_MAP
+
 # shellcheck disable=SC2155
 readonly LAUNCHER=$(basename "${0}")
 readonly DISK_MIN_SIZE=$((197632 * 8))
-readonly VERSION="4.9.6"
+readonly VERSION="4.9.10"
 
-# TODO: Make this run the native architecture binary
-ARCH_VM="x86_64"
+# Default architecture is x86_64, can be overridden by config file (arch="aarch64")
+arch="${arch:-x86_64}"
+ARCH_VM="${arch}"
 ARCH_HOST=$(uname -m)
-QEMU=$(command -v qemu-system-${ARCH_VM})
+QEMU=$(command -v "qemu-system-${ARCH_VM}")
 QEMU_IMG=$(command -v qemu-img)
 if [ ! -x "${QEMU}" ] || [ ! -x "${QEMU_IMG}" ]; then
     echo "ERROR! QEMU not found. Please make sure 'qemu-system-${ARCH_VM}' and 'qemu-img' are installed."
@@ -1917,9 +2716,13 @@ if [ "${OS_KERNEL}" == "Darwin" ]; then
 fi
 
 QEMU_VER_LONG=$(${QEMU_IMG} --version | head -n 1 | awk '{print $3}')
-QEMU_VER_SHORT=$(echo "${QEMU_VER_LONG//./}" | cut -c1-2)
-if [ "${QEMU_VER_SHORT}" -lt 60 ]; then
-    echo "ERROR! QEMU 6.0.0 or newer is required, detected ${QEMU_VER_LONG}."
+# strip patch version and remove dots. 6.0.0 => 60 / 10.0.0 => 100
+
+QEMU_VER_SHORT="${QEMU_VER_LONG%.*}"
+QEMU_VER_SHORT="${QEMU_VER_SHORT/./}"
+
+if [ "${QEMU_VER_SHORT}" -lt 61 ]; then
+    echo "ERROR! QEMU 6.1.0 or newer is required, detected ${QEMU_VER_LONG}."
     exit 1
 fi
 
@@ -1938,6 +2741,10 @@ else
                 SHORTCUT_OPTIONS+="--braille "
                 BRAILLE="on"
                 shift;;
+            -cpu-pinning|--cpu-pinning)
+                SHORTCUT_OPTIONS+="--cpu-pinning ${2} "
+                CPU_PINNING=${2}
+                shift 2;;
             -delete|--delete|-delete-disk|--delete-disk)
                 ACTIONS+=(delete_disk)
                 shift;;
@@ -1956,6 +2763,9 @@ else
             -ignore-msrs-always|--ignore-msrs-always)
                 ignore_msrs_always
                 exit;;
+            -ignore-tsc-warning|--ignore-tsc-warning)
+                IGNORE_TSC_WARNING="1"
+                shift;;
             -kill|--kill)
                 ACTIONS+=(kill_vm)
                 shift;;
@@ -2061,7 +2871,13 @@ else
                 extra_args+="${2}"
                 shift 2;;
             -sound-card|--sound-card)
+                if [ $# -lt 2 ]; then
+                    echo "ERROR! '${1}' requires a sound card value."
+                    exit 1
+                fi
                 SHORTCUT_OPTIONS+="--sound-card ${2} "
+                CLI_SOUND_CARD="${2}"
+                CLI_SOUND_CARD_SET=1
                 sound_card="${2}"
                 shift 2;;
             -sound-duplex|--sound-duplex)
@@ -2085,12 +2901,74 @@ fi
 if [ -n "${VM}" ] && [ -e "${VM}" ]; then
     # shellcheck source=/dev/null
     source "${VM}"
+    PUBLIC="${public_dir:-${PUBLIC}}"
+
+    # Re-detect architecture and QEMU binary after sourcing config
+    # Config file can set arch="aarch64" to override the default
+    ARCH_VM="${arch:-x86_64}"
+    QEMU=$(command -v "qemu-system-${ARCH_VM}")
+    if [ ! -x "${QEMU}" ]; then
+        echo "ERROR! qemu-system-${ARCH_VM} not found."
+        echo "       Please install QEMU for ${ARCH_VM} architecture."
+        exit 1
+    fi
 
     VMDIR=$(dirname "${disk_img}")          # directory the VM disk and state files are stored
     VMNAME=$(basename "${VM}" .conf)        # name of the VM
     VMPATH=$(realpath "$(dirname "${VM}")") # path to the top-level VM directory
     SOCKET_MONITOR="${VMDIR}/${VMNAME}-monitor.socket"
     SOCKET_SERIAL="${VMDIR}/${VMNAME}-serial.socket"
+
+    # Set serial default based on guest_os if not explicitly configured.
+    # macOS and Windows guests don't output anything useful to serial by default,
+    # so disable it to reduce clutter. Users can still override with --serial.
+    if [ -z "${serial}" ]; then
+        case "${guest_os}" in
+            macos|windows|windows-server)
+                serial="none"
+                ;;
+            *)
+                serial="socket"
+                ;;
+        esac
+    fi
+
+    # Re-apply CLI --sound-card override so it takes precedence over .conf
+    if [ "${CLI_SOUND_CARD_SET}" -eq 1 ]; then
+        sound_card="${CLI_SOUND_CARD}"
+    fi
+
+    # Set sound_card default based on guest_os if not explicitly configured.
+    # Users can still override in the VM .conf file or with --sound-card.
+    if [ "${CLI_SOUND_CARD_SET}" -eq 0 ] && [ -z "${sound_card}" ]; then
+        case "${guest_os,,}" in
+            freedos)
+                sound_card="sb16"
+                ;;
+            *solaris)
+                sound_card="ac97"
+                ;;
+            macos)
+                case "${macos_release,,}" in
+                    monterey|ventura|sonoma|sequoia|tahoe)
+                        # macOS 12+ (Monterey onwards) supports virtio-sound-pci natively
+                        sound_card="virtio-sound-pci"
+                        ;;
+                    big-sur)
+                        # Big Sur uses VirtIO but usb-audio/VoodooHDA don't work reliably
+                        # Fall back to ich9-intel-hda which may work with VoodooHDA
+                        sound_card="ich9-intel-hda"
+                        ;;
+                    *)
+                        sound_card="intel-hda"
+                        ;;
+                esac
+                ;;
+            *)
+                sound_card="intel-hda"
+                ;;
+        esac
+    fi
 
     # if disk_img is not configured, do the right thing.
     if [ -z "${disk_img}" ]; then
@@ -2111,6 +2989,8 @@ if [ -n "${VM}" ] && [ -e "${VM}" ]; then
             #VM is not running, cleaning up.
             VM_PID=""
             rm -f "${VMDIR}/${VMNAME}.pid"
+            rm -f "${VMDIR}/${VMNAME}.spice"
+            rm -f "${VMDIR}/${VMNAME}.sock"
         fi
     fi
 
@@ -2174,6 +3054,13 @@ else
     echo "${VMNAME}"
     echo " - Process:  Already running ${VM} as ${VMNAME} (${VM_PID})"
     parse_ports_from_file
+    # Auto-detect SPICE if .spice file exists and display is a default GUI type
+    if [ -r "${VMDIR}/${VMNAME}.spice" ]; then
+        if [ "${display}" == "sdl" ] || [ "${display}" == "cocoa" ] || [ "${display}" == "gtk" ]; then
+            display="spice"
+            spice_port=$(cat "${VMDIR}/${VMNAME}.spice")
+        fi
+    fi
     start_viewer
 fi
 
