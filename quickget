@@ -2567,16 +2567,16 @@ function get_parrotsec() {
 }
 
 function get_pclinuxos() {
-    local URL="https://ftp.fau.de/pclinuxos/pclinuxos/iso"
+    local URL="https://ftp.fau.de/pclinuxos/iso"
     local HASH=""
     local ISO=""
-    # Find the latest ISO for this edition dynamically
-    ISO=$(web_pipe "${URL}/" | grep -o "pclinuxos64-${EDITION}-[0-9.]\+\.iso" | sort -Vr | head -n 1)
+    # Find the latest ISO for this edition dynamically; upstream uses MATE and XFCE in upper case
+    ISO=$(web_pipe "${URL}/" | grep -oi "pclinuxos64-${EDITION}-[0-9.]\+\.iso" | sort -Vr | head -n 1)
     if [ -z "${ISO}" ]; then
         echo ""
         return
     fi
-    HASH=$(web_pipe "${URL}/${ISO}.md5sum" | head -c 32)
+    HASH=$(web_pipe "${URL}/${ISO%.iso}.md5sum" | head -c 32)
     echo "${URL}/${ISO} ${HASH}"
 }
 
