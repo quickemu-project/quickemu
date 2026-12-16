@@ -1941,7 +1941,7 @@ function vm_boot() {
         BRIDGE_HELPER=$(command -v qemu-bridge-helper)
 
         # shellcheck disable=SC2054,SC2206
-        args+=(-nic bridge,br=${network}${BRIDGE_HELPER:+,helper=${BRIDGE_HELPER}},model=${NET_DEVICE}${MAC})
+        args+=(-nic "bridge,br=${network}${BRIDGE_HELPER:+,helper=${BRIDGE_HELPER}},model=${NET_DEVICE}${MAC}")
     else
         echo " - Network:  User (${NET_DEVICE})"
         # shellcheck disable=SC2054,SC2206
