@@ -2,16 +2,25 @@ name: "Test quickget 🧪"
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
   push:
     branches:
       - master
     paths:
       - quickget
+      - .github/workflows/test-quickget.yml
+      - .github/scripts/changed-distros
   pull_request:
     branches:
       - '**'
     paths:
       - quickget
+      - .github/workflows/test-quickget.yml
+      - .github/scripts/changed-distros
+
+permissions:
+  contents: read
 
 jobs:
   detect-distros:
@@ -21,19 +30,35 @@ jobs:
       distros: ${{ steps.get-distros.outputs.distros }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: "Extract unique distros 📋"
         id: get-distros
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           # Get unique distros, excluding windows variants
           DISTROS=$(./quickget --list | tail -n +2 | cut -d' ' -f1 | sort -u | grep -v '^windows$' | grep -v '^windows-server$')
+          # Pull requests and pushes test only the distros they change
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = push ]; then
+            if ! CHANGED=$(.github/scripts/changed-distros "$BASE" HEAD); then
+              echo "::warning::Could not detect changed distros, testing all"
+              CHANGED=all
+            fi
+            if [ "$CHANGED" != all ]; then
+              DISTROS=$(grep -xF -f <(echo "$CHANGED") <<< "$DISTROS" || true)
+            fi
+          fi
           # Convert to JSON array
           JSON=$(echo "$DISTROS" | jq -R -s -c 'split("\n") | map(select(length > 0))')
           echo "distros=${JSON}" >> "$GITHUB_OUTPUT"
-          echo "Found $(echo "$DISTROS" | wc -l | tr -d ' ') distros to test"
+          echo "Found $(echo "$JSON" | jq length) distros to test"
 
   test-distro:
     name: "Test ${{ matrix.distro }} 🧪"
     needs: detect-distros
+    if: needs.detect-distros.outputs.distros != '[]'
     runs-on: ubuntu-22.04
     continue-on-error: true
     strategy:
@@ -96,16 +121,26 @@ jobs:
 
   report-results:
     name: "Report results 📊"
-    needs: test-distro
+    needs: [detect-distros, test-distro]
     runs-on: ubuntu-22.04
     if: always()
     steps:
+      - name: "Fail if distro detection failed ❌"
+        if: needs.detect-distros.result != 'success'
+        run: |
+          echo "::error::Distro detection failed"
+          exit 1
+      - name: "Report no distros to test ⏭️"
+        if: needs.test-distro.result == 'skipped'
+        run: echo "No changed distros to test." >> "$GITHUB_STEP_SUMMARY"
       - name: "Download all result artifacts 📥"
+        if: needs.test-distro.result != 'skipped'
         uses: actions/download-artifact@v8
         with:
           pattern: result-*
           path: results
       - name: "Generate summary report 📈"
+        if: needs.test-distro.result != 'skipped'
         run: |
           # Aggregate all results
           TOTAL_PASSED=0
