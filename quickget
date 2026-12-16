@@ -2819,7 +2819,10 @@ function get_ubuntu-server() {
     local URL=""
 
     if [[ "${RELEASE}" == "daily"* ]]; then
-        URL="https://cdimage.ubuntu.com/${OS}/${RELEASE}/current"
+        # Daily images are published per development series
+        local SERIES=""
+        SERIES=$(web_pipe https://api.launchpad.net/devel/ubuntu | jq -r '.current_series_link | split("/") | last')
+        URL="https://cdimage.ubuntu.com/${OS}/${SERIES}/${RELEASE}/current"
     elif [ "${UBUNTU_ARCH}" == "arm64" ]; then
         # ARM64 ISOs are hosted on cdimage.ubuntu.com
         URL="https://cdimage.ubuntu.com/releases/${RELEASE}/release"
