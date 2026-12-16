@@ -2415,7 +2415,7 @@ function usage() {
     echo "  --snapshot delete <tag>           : Delete a snapshot."
     echo "  --snapshot info                   : Show disk/snapshot info."
     echo "  --status-quo                      : Do not commit any changes to disk/snapshot."
-    echo "  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'"
+    echo "  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy', 'remote-viewer', 'none' (default: first installed, else 'none')"
     echo "  --width <width>                   : Set VM screen width; requires '--height'"
     echo "  --height <height>                 : Set VM screen height; requires '--width'"
     echo "  --ssh-port <port>                 : Set SSH port manually"
@@ -2546,12 +2546,14 @@ function viewer_param_check() {
         echo "ERROR! Requested viewer '${viewer}' is not recognised."
         exit 1
     fi
+    # Fall back instead of aborting: spice-gtk / virt-viewer are optional
+    # and often missing on minimal hosts.
     if [ "${viewer}" == "spicy" ] && ! command -v spicy &>/dev/null; then
-        echo "ERROR! Requested 'spicy' as viewer, but 'spicy' is not installed."
-        exit 1
+        echo " - NOTE: 'spicy' is not installed, falling back to viewer 'none'"
+        viewer="none"
     elif [ "${viewer}" == "remote-viewer" ] && ! command -v remote-viewer &>/dev/null; then
-        echo "ERROR! Requested 'remote-viewer' as viewer, but 'remote-viewer' is not installed."
-        exit 1
+        echo " - NOTE: 'remote-viewer' is not installed, falling back to viewer 'none'"
+        viewer="none"
     fi
 }
 
@@ -2676,7 +2678,16 @@ ram=""
 secureboot="off"
 tpm="off"
 usb_devices=()
-viewer="${viewer:-spicy}"
+# Prefer a SPICE viewer that is actually installed (spice-gtk is optional)
+if [ -z "${viewer}" ]; then
+    if command -v spicy &>/dev/null; then
+        viewer="spicy"
+    elif command -v remote-viewer &>/dev/null; then
+        viewer="remote-viewer"
+    else
+        viewer="none"
+    fi
+fi
 viewer_extra_args="${viewer_extra_args:-}"
 width="${width:-}"
 height="${height:-}"
