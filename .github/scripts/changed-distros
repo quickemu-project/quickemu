@@ -12,7 +12,7 @@ fi
 BASE=$(git merge-base "$1" "$2")
 HEAD=$(git rev-parse --verify "$2^{commit}")
 
-if git diff --name-only "$BASE" "$HEAD" | grep -qxE '\.github/(workflows/test-quickget\.yml|scripts/changed-distros)'; then
+if grep -qxE '\.github/(workflows/test-quickget\.yml|scripts/changed-distros)' < <(git diff --name-only "$BASE" "$HEAD"); then
     echo all
     exit 0
 fi
