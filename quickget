@@ -1044,7 +1044,8 @@ function releases_rebornos() {
 
 function releases_rockylinux() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "http://dl.rockylinux.org/vault/rocky/" | grep "class=\"link" | grep -v -e 'full' -e  'RC' -e  'ISO' -e 'Parent' | cut -d'"' -f4 | tr -d / | sort -ru)
+    # Only the latest minor release of each major version is supported
+    echo $(web_pipe "https://dl.rockylinux.org/pub/rocky/" | grep -o 'href="[0-9]*\.[0-9]*/"' | cut -d'"' -f2 | tr -d / | sort -rV | awk -F. '!seen[$1]++')
 }
 
 function editions_rockylinux() {
@@ -2668,7 +2669,7 @@ function get_rockylinux() {
     fi
     local HASH=""
     local ISO="Rocky-${RELEASE}-x86_64-${EDITION}.iso"
-    local URL="https://dl.rockylinux.org/vault/rocky/${RELEASE}/isos/x86_64"
+    local URL="https://dl.rockylinux.org/pub/rocky/${RELEASE}/isos/x86_64"
     HASH=$(web_pipe "${URL}/CHECKSUM" | grep "SHA256" | grep "${ISO})" | cut -d' ' -f4)
     echo "${URL}/${ISO} ${HASH}"
 }
