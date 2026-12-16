@@ -3103,7 +3103,7 @@ function monitor_send_cmd {
 }
 
 # Allowlisted VM configuration keys (see docs/quickemu_conf.5)
-VM_CONFIG_KEYS="arch boot bridge cpu_cores cpu_model disk_format disk_img disk_size display extra_args fixed_iso floppy gl guest_os height img iso keyboard keyboard_layout macaddr macos_release monitor monitor_cmd monitor_telnet_host monitor_telnet_port mouse network port_forwards preallocation public_dir ram secureboot serial serial_telnet_host serial_telnet_port sound_card sound_duplex spice_port ssh_port tpm usb_controller usb_devices viewer viewer_extra_args width"
+VM_CONFIG_KEYS="arch boot bridge cpu_cores cpu_model disk_format disk_img disk_size display extra_args fixed_iso floppy gl guest_os height img iso keyboard keyboard_layout macaddr macos_mlb macos_release macos_serial macos_uuid macos_verbose max_outputs monitor monitor_cmd monitor_telnet_host monitor_telnet_port mouse network port_forwards preallocation public_dir ram secureboot serial serial_telnet_host serial_telnet_port sound_card sound_duplex spice_port ssh_port tpm usb_controller usb_devices viewer viewer_extra_args width"
 VM_CONFIG_ARRAY_KEYS="port_forwards usb_devices"
 
 function vm_config_error() {
@@ -3157,6 +3157,11 @@ function parse_vm_config() {
     local APPEND=0 LINE_NO=0 FORM=""
     local -a ELEMENTS=()
     local -a TOKENS=()
+
+    if [ ! -r "${VM_CONFIG_FILE}" ]; then
+        echo "ERROR! Cannot read VM configuration '${VM_CONFIG_FILE}'."
+        exit 1
+    fi
 
     while IFS= read -r LINE || [ -n "${LINE}" ]; do
         LINE_NO=$((LINE_NO + 1))
@@ -3272,6 +3277,9 @@ function parse_vm_config() {
                     usb_devices+=("${ELEMENTS[@]}");;
             esac
         else
+            if vm_config_array_key "${KEY}"; then
+                vm_config_error "${LINE_NO}" "'${KEY}' requires list syntax"
+            fi
             if [ "${APPEND}" -eq 1 ]; then
                 printf -v "${KEY}" '%s%s' "${!KEY}" "${VALUE}"
             else
@@ -3584,7 +3592,7 @@ fi
 
 if [ -n "${VM}" ] && [ -e "${VM}" ]; then
     # Parse the VM configuration strictly; never `source` it (code execution)
-    parse_vm_config "${VM}"
+    parse_vm_config "${VM}" || exit 1
     PUBLIC="${public_dir:-${PUBLIC}}"
 
     # Re-detect architecture and QEMU binary after sourcing config
