@@ -101,7 +101,6 @@ function os_info() {
         proxmox-ve)       INFO="Proxmox VE|-|https://proxmox.com/en/proxmox-virtual-environment/|Proxmox Virtual Environment is a complete, open-source server management platform for enterprise virtualization.";;
         pureos)           INFO="PureOS|-|https://www.pureos.net/|A fully free/libre and open source GNU/Linux operating system, endorsed by the Free Software Foundation.";;
         reactos)          INFO="ReactOS|-|https://reactos.org/|Imagine running your favorite Windows applications and drivers in an open-source environment you can trust.";;
-        rebornos)         INFO="RebornOS|-|https://rebornos.org/|Aiming to make Arch Linux as user friendly as possible by providing interface solutions to things you normally have to do in a terminal.";;
         rockylinux)       INFO="Rocky Linux|-|https://rockylinux.org/|Open-source enterprise operating system designed to be 100% bug-for-bug compatible with Red Hat Enterprise Linux®.";;
         siduction)        INFO="Siduction|-|https://siduction.org/|Operating system based on the Linux kernel and the GNU project. In addition, there are applications and libraries from Debian.";;
         slackware)        INFO="Slackware|-|http://www.slackware.com/|Advanced Linux operating system, designed with the twin goals of ease of use and stability as top priorities.";;
@@ -530,7 +529,6 @@ function os_support() {
     proxmox-ve \
     pureos \
     reactos \
-    rebornos \
     rockylinux \
     siduction \
     slackware \
@@ -1035,10 +1033,6 @@ function editions_pureos() {
 }
 
 function releases_reactos() {
-    echo latest
-}
-
-function releases_rebornos() {
     echo latest
 }
 
@@ -2656,14 +2650,6 @@ function get_reactos() {
     local URL=""
     URL="$(web_redirect "https://sourceforge.net/projects/reactos/files/latest/download")"
     echo "${URL} ${HASH}"
-}
-
-function get_rebornos() {
-    local HASH=""
-    local ISO=""
-    ISO=$(web_pipe "https://meta.cdn.soulharsh007.dev/RebornOS-ISO?format=json" | jq -r ".url")
-    HASH=$(web_pipe "https://meta.cdn.soulharsh007.dev/RebornOS-ISO?format=json" | jq -r ".md5")
-    echo "${ISO} ${HASH}"
 }
 
 function get_rockylinux() {
