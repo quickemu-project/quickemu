@@ -228,7 +228,6 @@ Further information is available from the project
 - `proxmox-ve` (Proxmox VE)
 - `pureos` (PureOS)
 - `reactos` (ReactOS)
-- `rebornos` (RebornOS)
 - `rockylinux` (Rocky Linux)
 - `siduction` (Siduction)
 - `slackware` (Slackware)

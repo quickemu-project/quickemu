@@ -2,17 +2,16 @@
 
 ## Supported Versions
 
-Here are the versions of Quickemu currently being supported with security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 4.9.x   | :white_check_mark: |
-| < 4.8   | :x:                |
+Only the latest release is supported. Security fixes are released as patch versions.
 
 ## Reporting a Vulnerability
 
-If you discover a vulnerability in Quickemu then [file an issue](https://github.com/quickemu-project/quickemu/issues/new) and click *Report a vulnerability*.
+**Do not open a public issue for security vulnerabilities.**
 
-- Quickemu is a spare-time hobby project.
-- We do not have SLAs for responding to security issues.
-- It is a best-efforts basis.
+[Report vulnerabilities privately](https://github.com/quickemu-project/quickemu/security/advisories/new). Include:
+
+- Steps to reproduce
+- Affected versions
+- Potential impact
+
+This project is maintained on a best-efforts basis. There are no guaranteed response times for security reports.
