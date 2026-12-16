@@ -5,16 +5,21 @@ on:
     - cron: '37 13 14,28 * *'
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   lock-updater:
     name: Flake Lock Updater
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: DeterminateSystems/nix-installer-action@v22
-      - uses: DeterminateSystems/magic-nix-cache-action@v9
-      - uses: DeterminateSystems/update-flake-lock@v28
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v14
+      - uses: DeterminateSystems/update-flake-lock@v29
         with:
           pr-title: "chore: update flake.lock"
