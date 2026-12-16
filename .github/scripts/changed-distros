@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Print the quickget distros that changed between two revisions, one per line.
+# Print "all" when shared code or the CI that tests quickget changed.
+# Usage: changed-distros <base> <head>
+set -euo pipefail
+
+if [ $# -ne 2 ]; then
+    echo "Usage: $0 <base> <head>" >&2
+    exit 2
+fi
+
+BASE=$(git merge-base "$1" "$2")
+HEAD=$(git rev-parse --verify "$2^{commit}")
+
+if git diff --name-only "$BASE" "$HEAD" | grep -qxE '\.github/(workflows/test-quickget\.yml|scripts/changed-distros)'; then
+    echo all
+    exit 0
+fi
+
+# Distros named in os_support() of quickget at a revision
+function distros_at() {
+    git show "$1:quickget" | sed -n '/^function os_support() {/,/^}/p' | sed '1d;$d' |
+        sed -e 's/^ *echo //' -e 's/[ \\]*$//' -e 's/^ *//'
+}
+
+# For the given line numbers of quickget at a revision, print
+# "<enclosing function>|<line>", with an empty function outside any function.
+# Blank lines change no behaviour, so skip them.
+function lines_at() {
+    local rev="$1"
+    shift
+    [ $# -gt 0 ] || return 0
+    git show "${rev}:quickget" | awk -v want="$*" '
+        BEGIN { n = split(want, w, " "); for (i = 1; i <= n; i++) keep[w[i]] = 1 }
+        /^function [^ ]+\(\) [{]/ { fn = $2; sub(/\(\)$/, "", fn) }
+        NR in keep && NF { print fn "|" $0 }
+        /^}/ { fn = "" }'
+}
+
+HEAD_DISTROS=$(distros_at "$HEAD")
+KNOWN_DISTROS=$(printf '%s\n%s\n' "$HEAD_DISTROS" "$(distros_at "$BASE")" | sort -u)
+
+OLD_LINES=()
+NEW_LINES=()
+while read -r old new; do
+    old_start=${old%,*}; old_count=1; [[ $old == *,* ]] && old_count=${old#*,}
+    new_start=${new%,*}; new_count=1; [[ $new == *,* ]] && new_count=${new#*,}
+    for ((i = 0; i < old_count; i++)); do OLD_LINES+=($((old_start + i))); done
+    for ((i = 0; i < new_count; i++)); do NEW_LINES+=($((new_start + i))); done
+done < <(git diff -U0 "$BASE" "$HEAD" -- quickget | sed -n 's/^@@ -\([0-9,]*\) +\([0-9,]*\) @@.*/\1 \2/p')
+
+FOUND=()
+while IFS='|' read -r fn line; do
+    case "$fn" in
+        os_info|os_support)
+            name=$(sed -e 's/^ *echo //' -e 's/^ *//' -e 's/[) \\].*//' <<< "$line")
+            ;;
+        *_*)
+            name=${fn#*_}
+            ;;
+        *)
+            name=""
+            ;;
+    esac
+    if [ -z "$name" ] || ! grep -qxF -- "$name" <<< "$KNOWN_DISTROS"; then
+        echo all
+        exit 0
+    fi
+    if [ "$name" = ubuntu ] && [[ $fn != os_* ]]; then
+        while read -r d; do FOUND+=("$d"); done < <(grep ubuntu <<< "$HEAD_DISTROS" | grep -vx ubuntu-server)
+    else
+        FOUND+=("$name")
+    fi
+done < <(lines_at "$BASE" "${OLD_LINES[@]}"; lines_at "$HEAD" "${NEW_LINES[@]}")
+
+# Drop distros that the head no longer lists
+[ ${#FOUND[@]} -gt 0 ] || exit 0
+printf '%s\n' "${FOUND[@]}" | sort -u | grep -xF -f <(echo "$HEAD_DISTROS") || true
