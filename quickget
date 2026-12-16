@@ -1239,6 +1239,10 @@ function arch_debian() {
     esac
 }
 
+function arch_elementary() {
+    echo "amd64 arm64"
+}
+
 function arch_fedora() {
     case "${EDITION}" in
         Budgie|Budgie-Atomic|Cinnamon|LXDE|Mate|Onyx|Sericea|Sway|Sway-Atomic) echo "amd64";;
@@ -2055,7 +2059,8 @@ function get_elementary() {
     # Hash and ISO filename can be obtained from the below URL
     # https://elementary.io/docs/installation#verify-your-download
     local HASH="bda93040d08c05911fb159f8150bf8f4ef2db6567ef6e2acd197cb6f395d3446"
-    local ISO="elementaryos-${RELEASE}-stable-amd64.20260219.iso"
+    [ "${ARCH}" == "arm64" ] && HASH="85116d48c406ae7cd60c936050a099d4b8610321273f6f0a694796db4d4e86ba"
+    local ISO="elementaryos-${RELEASE}-stable-${ARCH}.20260219.iso"
     local URL="https://dl.elementaryos.org"
     echo "${URL}/$(printf '%s' "$(date +%s)" | base64)/${ISO} ${HASH}"
 }
