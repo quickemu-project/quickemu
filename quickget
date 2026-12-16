@@ -2867,10 +2867,6 @@ function get_ubuntu() {
         fi
     fi
 
-    if [[ "${RELEASE}" == "daily"* ]] && [ "${OS}" == "ubuntustudio" ]; then
-        # Ubuntu Studio daily-live images are in the dvd directory
-        RELEASE="dvd"
-    fi
     if [[ "${RELEASE}" == "jammy-daily" ]]; then
         if [[ "${OS}" == "ubuntustudio" ]]; then
             URL="https://cdimage.ubuntu.com/${OS}/jammy/dvd/current"
@@ -2879,7 +2875,10 @@ function get_ubuntu() {
         fi
         VM_PATH="${OS}-jammy-live$(arch_suffix)"
     elif [[ "${RELEASE}" == "daily"* ]] || [ "${RELEASE}" == "dvd" ]; then
-        URL="https://cdimage.ubuntu.com/${OS}/${RELEASE}/current"
+        # Daily images are published per development series
+        local SERIES=""
+        SERIES=$(web_pipe https://api.launchpad.net/devel/ubuntu | jq -r '.current_series_link | split("/") | last')
+        URL="https://cdimage.ubuntu.com/${OS}/${SERIES}/${RELEASE}/current"
         VM_PATH="${OS}-${RELEASE}$(arch_suffix)"
     elif [ "${OS}" == "ubuntu" ] && [ "${UBUNTU_ARCH}" == "arm64" ]; then
         # ARM64 desktop ISOs are hosted on cdimage.ubuntu.com
@@ -2890,7 +2889,7 @@ function get_ubuntu() {
         URL="https://cdimage.ubuntu.com/${OS}/releases/${RELEASE}/release"
     fi
     if web_check "${URL}/SHA256SUMS"; then
-        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep 'desktop\|dvd\|install' | grep "${UBUNTU_ARCH}" | grep iso | grep -v "+mac" | tail -n 1 )
+        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep 'desktop\|dvd\|install' | grep "${UBUNTU_ARCH}" | grep iso | grep -v "+mac\|amd64v3" | tail -n 1 )
         ISO=$(cut -d'*' -f2 <<<"${DATA}" | sed '1q;d')
         HASH=$(cut -d' ' -f1 <<<"${DATA}" | sed '1q;d')
     else
