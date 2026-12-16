@@ -8,6 +8,20 @@ export LC_ALL=C
 # Detect host OS for checksum tool compatibility
 HOST_OS=$(uname -s)
 
+# Default architecture based on host
+HOST_ARCH=$(uname -m)
+case "${HOST_ARCH}" in
+    aarch64|arm64) ARCH="arm64";;
+    *) ARCH="amd64";;
+esac
+
+function arch_suffix() {
+    # Return architecture suffix for foreign architectures, empty for native
+    if [ "${ARCH}" != "${NORMALISED_HOST_ARCH}" ]; then
+        echo "-${ARCH}"
+    fi
+}
+
 function cleanup() {
     if [ -n "$(jobs -p)" ]; then
         kill "$(jobs -p)" 2>/dev/null
@@ -26,9 +40,8 @@ function os_info() {
         antix)            INFO="Antix|-|https://antixlinux.com/|Fast, lightweight and easy to install systemd-free linux live CD distribution based on Debian Stable for Intel-AMD x86 compatible systems.";;
         archcraft)        INFO="Archcraft|-|https://archcraft.io/|Yet another minimal Linux distribution, based on Arch Linux.";;
         archlinux)        INFO="Arch Linux|-|https://archlinux.org/|Lightweight and flexible Linux® distribution that tries to Keep It Simple.";;
-        arcolinux)        INFO="Arco Linux|-|https://arcolinux.com/|Is all about becoming an expert in linux.";;
         artixlinux)       INFO="Artix Linux|-|https://artixlinux.org/|The Art of Linux. Simple. Fast. Systemd-free.";;
-        athenaos)         INFO="Athena OS|-|https://athenaos.org/|Offer a different experience than the most used pentesting distributions by providing only tools that fit with the user needs and improving the access to hacking resources and learning materials.";;
+        azurelinux)       INFO="Azure Linux|-|https://github.com/microsoft/azurelinux|Microsoft's internal Linux distribution for cloud infrastructure and edge.";;
         batocera)         INFO="Batocera|-|https://batocera.org/|Retro-gaming distribution with the aim of turning any computer/nano computer into a gaming console during a game or permanently.";;
         bazzite)          INFO="Bazzite|-|https://github.com/ublue-os/bazzite/|Container native gaming and a ready-to-game SteamOS like.";;
         biglinux)         INFO="BigLinux|-|https://www.biglinux.com.br/|Is the right choice if you want to have an easy and enriching experience with Linux. It has been perfected over more than 19 years, following our motto: 'In search of the perfect system'.";;
@@ -44,7 +57,7 @@ function os_info() {
         devuan)           INFO="Devuan|-|https://www.devuan.org/|Fork of Debian without systemd that allows users to reclaim control over their system by avoiding unnecessary entanglements and ensuring Init Freedom.";;
         dragonflybsd)     INFO="DragonFlyBSD|-|https://www.dragonflybsd.org/|Provides an opportunity for the BSD base to grow in an entirely different direction from the one taken in the FreeBSD, NetBSD, and OpenBSD series.";;
         easyos)           INFO="EasyOS|-|https://easyos.org/|Experimental distribution designed from scratch to support containers.";;
-        edubuntu)         INFO="Edubuntu|-|https://www.edubuntu.org/|Stable, secure and privacy concious option for schools.";;
+        edubuntu)         INFO="Edubuntu|-|https://www.edubuntu.org/|Stable, secure and privacy conscious option for schools.";;
         elementary)       INFO="elementary OS|-|https://elementary.io/|Thoughtful, capable, and ethical replacement for Windows and macOS.";;
         endeavouros)      INFO="EndeavourOS|-|https://endeavouros.com/|Provides an Arch experience without the hassle of installing it manually for both x86_64 and ARM systems.";;
         endless)          INFO="Endless OS|-|https://www.endlessos.org/os|Completely Free, User-Friendly Operating System Packed with Educational Tools, Games, and More.";;
@@ -57,7 +70,6 @@ function os_info() {
         gnomeos)          INFO="GNOME OS|-|https://os.gnome.org/|Alpha nightly bleeding edge distro of GNOME";;
         guix)             INFO="Guix|-|https://guix.gnu.org/|Distribution of the GNU operating system developed by the GNU Project—which respects the freedom of computer users.";;
         haiku)            INFO="Haiku|-|https://www.haiku-os.org/|Specifically targets personal computing. Inspired by the BeOS, Haiku is fast, simple to use, easy to learn and yet very powerful.";;
-        holoiso)          INFO="HoloISO|-|https://github.com/HoloISO/holoiso|Bring the Steam Decks SteamOS Holo redistribution and provide a close-to-official SteamOS experience.";;
         kali)             INFO="Kali|-|https://www.kali.org/|The most advanced Penetration Testing Distribution.";;
         kdeneon)          INFO="KDE Neon|-|https://neon.kde.org/|Latest and greatest of KDE community software packaged on a rock-solid base.";;
         kdelinux)         INFO="KDE Linux|-|https://kde.org/linux/|A free Linux-based operating system built by KDE.";;
@@ -90,7 +102,6 @@ function os_info() {
         proxmox-ve)       INFO="Proxmox VE|-|https://proxmox.com/en/proxmox-virtual-environment/|Proxmox Virtual Environment is a complete, open-source server management platform for enterprise virtualization.";;
         pureos)           INFO="PureOS|-|https://www.pureos.net/|A fully free/libre and open source GNU/Linux operating system, endorsed by the Free Software Foundation.";;
         reactos)          INFO="ReactOS|-|https://reactos.org/|Imagine running your favorite Windows applications and drivers in an open-source environment you can trust.";;
-        rebornos)         INFO="RebornOS|-|https://rebornos.org/|Aiming to make Arch Linux as user friendly as possible by providing interface solutions to things you normally have to do in a terminal.";;
         rockylinux)       INFO="Rocky Linux|-|https://rockylinux.org/|Open-source enterprise operating system designed to be 100% bug-for-bug compatible with Red Hat Enterprise Linux®.";;
         siduction)        INFO="Siduction|-|https://siduction.org/|Operating system based on the Linux kernel and the GNU project. In addition, there are applications and libraries from Debian.";;
         slackware)        INFO="Slackware|-|http://www.slackware.com/|Advanced Linux operating system, designed with the twin goals of ease of use and stability as top priorities.";;
@@ -103,8 +114,6 @@ function os_info() {
         tails)            INFO="Tails|-|https://tails.net/|Portable operating system that protects against surveillance and censorship.";;
         tinycore)         INFO="Tiny Core Linux|-|http://www.tinycorelinux.net/|Highly modular based system with community build extensions.";;
         trisquel)         INFO="Trisquel|-|https://trisquel.info/|Fully free operating system for home users, small enterprises and educational centers.";;
-        truenas-core)     INFO="TrueNAS Core|-|https://www.truenas.com/truenas-core/|World’s most popular storage OS because it gives you the power to build your own professional-grade storage system to use in a variety of data-intensive applications without any software costs.";;
-        truenas-scale)    INFO="TrueNAS Scale|-|https://www.truenas.com/truenas-scale/|Open Source Hyperconverged Infrastructure (HCI) solution. In addition to powerful scale-out storage capabilities, SCALE adds Linux Containers and VMs (KVM) so apps run closer to data.";;
         tuxedo-os)        INFO="Tuxedo OS|-|https://www.tuxedocomputers.com/en/|KDE Ubuntu LTS designed to go with their Linux hardware.";;
         ubuntu)           INFO="Ubuntu|-|https://ubuntu.com/|Complete desktop Linux operating system, freely available with both community and professional support.";;
         ubuntu-budgie)    INFO="Ubuntu Budgie|-|https://ubuntubudgie.org/|Community developed distribution, integrating the Budgie Desktop Environment with Ubuntu at its core.";;
@@ -116,7 +125,6 @@ function os_info() {
         ubuntu-unity)     INFO="Ubuntu Unity|-|https://ubuntuunity.org/|Flavor of Ubuntu featuring the Unity7 desktop environment (the default desktop environment used by Ubuntu from 2010-2017).";;
         vanillaos)        INFO="Vanilla OS|-|https://vanillaos.org/|Designed to be a reliable and productive operating system for your daily work.";;
         void)             INFO="Void Linux|anon:voidlinux|https://voidlinux.org/|General purpose operating system. Its package system allows you to quickly install, update and remove software; software is provided in binary packages or can be built directly from sources.";;
-        vxlinux)          INFO="VX Linux|-|https://vxlinux.org/|Pre-configured, secure systemd-free Plasma desktop with focus on convenience, performance and simplicity. Based on the excellent Void Linux.";;
         windows)          INFO="Windows|-|https://www.microsoft.com/en-us/windows/|Whether you’re gaming, studying, running a business, or running a household, Windows helps you get it done.";;
         windows-server)   INFO="Windows Server|-|https://www.microsoft.com/en-us/windows-server/|Platform for building an infrastructure of connected applications, networks, and web services.";;
         xubuntu)          INFO="Xubuntu|-|https://xubuntu.org/|Elegant and easy to use operating system. Xubuntu comes with Xfce, which is a stable, light and configurable desktop environment.";;
@@ -164,10 +172,14 @@ function error_specify_release() {
         *ubuntu-server*)
             echo -en " - Releases:\t"
             releases_ubuntu-server
+            echo -en " - Archs:\t"
+            get_supported_archs "${OS}"
             ;;
         *ubuntu*)
             echo -en " - Releases:\t"
             releases_ubuntu
+            echo -en " - Archs:\t"
+            get_supported_archs "${OS}"
             ;;
         *windows*)
             echo -en " - Releases:\t"
@@ -175,6 +187,7 @@ function error_specify_release() {
             echo -en " - Languages:\t"
             "languages_${OS}"
             echo "${I18NS[@]}"
+            # Windows uses multi-arch ISOs, skip architecture display
             ;;
         *)
             echo -en " - Releases:\t"
@@ -183,6 +196,8 @@ function error_specify_release() {
                 echo -en " - Editions:\t"
                 "editions_${OS}" | fmt -w 80
             fi
+            echo -en " - Archs:\t"
+            get_supported_archs "${OS}"
             ;;
     esac
     echo -e "\nERROR! You must specify a release."
@@ -212,6 +227,14 @@ function error_not_supported_argument() {
     echo "To see all possible arguments, use:"
     echo "   quickget -h  or  quickget --help"
     exit 1
+}
+
+function require_qemu_img() {
+    QEMU_IMG=$(command -v qemu-img)
+    if [ ! -x "${QEMU_IMG}" ]; then
+        echo "ERROR! qemu-img not found. Please make sure qemu-img is installed."
+        exit 1
+    fi
 }
 
 function is_valid_language() {
@@ -343,6 +366,7 @@ function test_result() {
     local EDITION="${3:-}"
     local URL="${4:-}"
     local RESULT="${5:-}"
+    local REASON="${6:-}"
     if [ -n "${EDITION}" ]; then
         OS="${OS}-${RELEASE}-${EDITION}"
     else
@@ -352,7 +376,11 @@ function test_result() {
     if [ -n "${RESULT}" ]; then
         # Pad the OS string for consistent output
         OS=$(printf "%-35s" "${OS}")
-        echo -e "${RESULT}: ${OS} ${URL}"
+        if [ -n "${REASON}" ]; then
+            echo -e "${RESULT}: ${OS} ${REASON}"
+        else
+            echo -e "${RESULT}: ${OS} ${URL}"
+        fi
     else
         OS=$(printf "%-36s" "${OS}:")
         echo -e "${OS} ${URL}"
@@ -373,6 +401,11 @@ function test_all() {
     for RELEASE in $("releases_${FUNC}"); do
         if [[ $(type -t "editions_${OS}") == function ]]; then
             for EDITION in $(editions_"${OS}"); do
+                # Check architecture support before generating URL
+                if ! is_arch_supported "${OS}" "${ARCH}"; then
+                    test_result "${OS}" "${RELEASE}" "${EDITION}" "" "SKIP" "(not available for ${ARCH})"
+                    continue
+                fi
                 validate_release releases_"${OS}"
                 URL=$(get_"${OS}" | cut -d' ' -f1 | head -n 1)
                 if [ "${OPERATION}" == "show" ]; then
@@ -396,12 +429,27 @@ function test_all() {
             validate_release releases_macos
             (get_macos)
         elif [ "${OS}" == "ubuntu-server" ]; then
+            # Check architecture support before generating URL
+            if ! is_arch_supported "${OS}" "${ARCH}"; then
+                test_result "${OS}" "${RELEASE}" "" "" "SKIP" "(not available for ${ARCH})"
+                continue
+            fi
             validate_release releases_ubuntu-server
             (get_ubuntu-server)
         elif [[ "${OS}" == *ubuntu* ]]; then
+            # Ubuntu desktop is amd64 only (no arch function = amd64 default)
+            if ! is_arch_supported "${OS}" "${ARCH}"; then
+                test_result "${OS}" "${RELEASE}" "" "" "SKIP" "(not available for ${ARCH})"
+                continue
+            fi
             validate_release releases_ubuntu
             (get_ubuntu)
         else
+            # Check architecture support before generating URL
+            if ! is_arch_supported "${OS}" "${ARCH}"; then
+                test_result "${OS}" "${RELEASE}" "" "" "SKIP" "(not available for ${ARCH})"
+                continue
+            fi
             validate_release releases_"${OS}"
             URL=$(get_"${OS}" | cut -d' ' -f1 | head -n 1)
             if [ "${OPERATION}" == "show" ]; then
@@ -421,9 +469,8 @@ function os_support() {
     antix \
     archcraft \
     archlinux \
-    arcolinux \
     artixlinux \
-    athenaos \
+    azurelinux \
     batocera \
     bazzite \
     biglinux \
@@ -452,7 +499,6 @@ function os_support() {
     gnomeos \
     guix \
     haiku \
-    holoiso \
     kali \
     kdeneon \
     kdelinux \
@@ -485,7 +531,6 @@ function os_support() {
     proxmox-ve \
     pureos \
     reactos \
-    rebornos \
     rockylinux \
     siduction \
     slackware \
@@ -498,8 +543,6 @@ function os_support() {
     tails \
     tinycore \
     trisquel \
-    truenas-core \
-    truenas-scale \
     tuxedo-os \
     ubuntu \
     ubuntu-budgie \
@@ -511,7 +554,6 @@ function os_support() {
     ubuntustudio \
     vanillaos \
     void \
-    vxlinux \
     windows \
     windows-server \
     xubuntu \
@@ -561,15 +603,6 @@ function releases_archlinux() {
     echo latest
 }
 
-function releases_arcolinux() {
-    #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://ant.seedhost.eu/arcolinux/iso/" | grep -o -E -e "v[[:digit:]]{2}.[[:digit:]]{2}.[[:digit:]]{2}" | sort -ru | head -n 5)
-}
-
-function editions_arcolinux() {
-    echo net plasma pro
-}
-
 function releases_artixlinux() {
     #shellcheck disable=SC2046,SC2005
     echo $(web_pipe "https://mirror1.artixlinux.org/iso/" | grep "artix-" | cut -d'"' -f2 | grep -v sig | cut -d'-' -f 4 | sort -ru | tail -n 1)
@@ -577,12 +610,12 @@ function releases_artixlinux() {
 
 function editions_artixlinux() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://mirror1.artixlinux.org/iso/" | grep "artix-" | cut -d'"' -f2 | grep -v sig | cut -d'-' -f2-3 | sort -u)
+    # Extract edition-init combinations (e.g., base-dinit, plasma-openrc, community-gtk-openrc)
+    echo $(web_pipe "https://mirror1.artixlinux.org/iso/" | grep "artix-" | cut -d'"' -f2 | grep -v sig | sed 's/artix-//' | sed 's/-[0-9]\{8\}-x86_64.iso//' | sort -u)
 }
 
-function releases_athenaos() {
-    #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://api.github.com/repos/Athena-OS/athena/releases" | grep 'download_url' | grep rolling | cut -d'/' -f8 | sort -u)
+function releases_azurelinux() {
+    echo 3.0
 }
 
 function releases_batocera() {
@@ -665,7 +698,8 @@ function releases_debian() {
     NEW=$(web_pipe "https://cdimage.debian.org/debian-cd/" | grep '\.[0-9]/' | cut -d'>' -f 9 | cut -d'/' -f 1)
     echo -n "${NEW}"
     MAJ=$(echo "${NEW}" | cut -d'.' -f 1)
-    ARCHIVE="$(web_pipe "https://cdimage.debian.org/cdimage/archive/" | grep folder | grep -v NEVER | cut -d'"' -f 6)"
+    # Get archive versions that have -live directories (live images available)
+    ARCHIVE="$(web_pipe "https://cdimage.debian.org/cdimage/archive/" | grep folder | grep -v NEVER | grep '\-live/' | cut -d'"' -f 6 | sed 's/-live\///')"
     for i in {1..2}; do
         CUR=$((MAJ - i))
         OLD=$(grep ^"${CUR}"  <<< "${ARCHIVE}" | tail -n 1 | tr -d '/')
@@ -684,7 +718,7 @@ function releases_deepin() {
 }
 
 function releases_devuan() {
-    echo daedalus chimaera beowulf
+    echo daedalus chimaera
 }
 
 function releases_dragonflybsd() {
@@ -700,14 +734,14 @@ function releases_easyos() {
     # get the latest 2 years of releases so that when we hit next year we still have the latest 2 years
     TWO_YEARS=$(web_pipe https://distro.ibiblio.org/easyos/amd64/releases/kirkstone/ | grep -o -E '[[:digit:]]{4}/' | sort -nr | tr -d /  | head -n 2 )
     for YEAR in ${TWO_YEARS} ; do
-        ALL_RELEASES="${ALL_RELEASES} $(web_pipe https://distro.ibiblio.org/easyos/amd64/releases/kirkstone/${YEAR}/ | grep -o -E '[[:digit:]]+(\.[[:digit:]])+/' | tr -d / | sort -nr)"
+        ALL_RELEASES="${ALL_RELEASES} $(web_pipe "https://distro.ibiblio.org/easyos/amd64/releases/kirkstone/${YEAR}/" | grep -o -E '[[:digit:]]+(\.[[:digit:]])+/' | tr -d / | sort -nr)"
     done
-    echo ${ALL_RELEASES}
+    echo "${ALL_RELEASES}"
 }
 
 
 function releases_elementary() {
-    echo 8.0 7.1 7.0
+    echo 8.1
 }
 
 function releases_endeavouros() {
@@ -726,7 +760,8 @@ function editions_endless() {
 
 function releases_fedora() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://getfedora.org/releases.json" | jq -r 'map(.version) | unique | .[]' | sed 's/ /_/g' | sort -r)
+    # Filter out EOL release 43, and any Beta whose final release is listed (the Beta download path is removed upstream)
+    echo $(web_pipe "https://getfedora.org/releases.json" | jq -r 'map(.version) | unique | . as $v | map(select(endswith(" Beta") and (sub(" Beta$"; "") | IN($v[])) | not)) | .[]' | sed 's/ /_/g' | sort -r | grep -v '^43$')
 }
 
 function editions_fedora() {
@@ -756,7 +791,7 @@ function releases_garuda() {
 }
 
 function editions_garuda() {
-    echo cinnamon dr460nized dr460nized-gaming gnome i3 kde-git kde-lite lxqt-kwin mate qtile sway wayfire xfce
+    echo cinnamon dr460nized dr460nized-gaming gnome hyprland i3 kde-lite mokka sway xfce
 }
 
 function releases_gentoo() {
@@ -778,11 +813,12 @@ function editions_ghostbsd() {
 
 function releases_gnomeos() {
     #shellcheck disable=SC2046,SC2005
-    echo "nightly" $(web_pipe "https://download.gnome.org/gnomeos/" | grep "title=" | awk -F'"' '{print $4}' | tr -d '/' | sort -nr)
+    # Filter out alpha/beta/rc pre-releases, keep only stable versions and nightly
+    echo "nightly" $(web_pipe "https://download.gnome.org/gnomeos/" | grep "title=" | awk -F'"' '{print $4}' | tr -d '/' | grep -E '^[0-9]+\.[0-9]+$' | sort -nr)
 }
 
 function releases_guix() {
-    echo 1.4.0 1.3.0
+    echo 1.5.0 1.4.0
 }
 
 function releases_haiku() {
@@ -793,16 +829,16 @@ function editions_haiku() {
     echo x86_64 x86_gcc2h
 }
 
-function releases_holoiso() {
-    echo "latest"
-}
-
 function releases_kali() {
     echo current kali-weekly
 }
 
 function releases_kdeneon() {
-    echo user testing unstable developer
+    echo user testing unstable
+}
+
+function editions_kdeneon() {
+    echo desk big ko mobile
 }
 
 function releases_kdelinux() {
@@ -814,7 +850,7 @@ function releases_kolibrios() {
 }
 
 function editions_kolibrios() {
-    echo en_US  ru_RU  it_IT  es_ES
+    echo en_US ru_RU es_ES
 }
 
 function releases_linuxlite() {
@@ -822,7 +858,7 @@ function releases_linuxlite() {
 }
 
 function releases_linuxmint() {
-    echo 22.1 22 21.3 21.2 21.1 21 20.3 20.2
+    echo 22.3 22.2 22.1 22 21.3 21.2 21.1 21
 }
 
 function editions_linuxmint() {
@@ -834,7 +870,7 @@ function editions_lmde() {
 }
 
 function releases_lmde() {
-    echo 6
+    echo 7
 }
 
 function releases_maboxlinux() {
@@ -842,11 +878,11 @@ function releases_maboxlinux() {
 }
 
 function releases_macos() {
-    echo mojave catalina big-sur monterey ventura sonoma sequoia
+    echo mojave catalina big-sur monterey ventura sonoma sequoia tahoe
 }
 
 function releases_mageia() {
-    echo 9 8
+    echo 10
 }
 
 function editions_mageia() {
@@ -858,7 +894,7 @@ function editions_manjaro() {
 }
 
 function releases_manjaro() {
-    echo xfce gnome plasma cinnamon i3 sway
+    echo xfce gnome plasma cinnamon sway
 }
 
 function releases_mxlinux() {
@@ -875,9 +911,9 @@ function releases_netboot() {
 }
 
 function releases_netbsd() {
-    # V8 is EOL so filter it out
+    # Upstream supports only the latest point release of the two newest series
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://cdn.netbsd.org/pub/NetBSD/iso/" | grep -o -E '"[[:digit:]]+\.[[:digit:]]+/"' | tr -d '"/' | grep -v ^8 | sort -nr | head -n 4)
+    echo $(web_pipe "https://cdn.netbsd.org/pub/NetBSD/iso/" | grep -o -E '"[[:digit:]]+\.[[:digit:]]+/"' | tr -d '"/' | sort -t. -k1,1nr -k2,2nr | awk -F. '!seen[$1]++' | head -n 2)
 }
 
 function releases_nitrux() {
@@ -905,10 +941,17 @@ function releases_openbsd() {
 }
 
 function releases_openindiana() {
-    #shellcheck disable=SC2046,SC2005
-    #echo $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep link | cut -d'/' -f 1 | cut -d '"' -f4 | sort -r | tail -n +2 | head -n 5)
-    echo $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep 'href="./2' | cut -d'/' -f 2 | sort -r |  head -n 5)
-
+    # Only return releases that have ISO files available
+    local RELEASES=""
+    local COUNT=0
+    for REL in $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep 'href="./2' | cut -d'/' -f 2 | sort -r); do
+        if web_pipe "https://dlc.openindiana.org/isos/hipster/${REL}/" | grep -q 'href="./OI-hipster-.*\.iso"'; then
+            RELEASES="${RELEASES} ${REL}"
+            COUNT=$((COUNT + 1))
+            [ "${COUNT}" -eq 5 ] && break
+        fi
+    done
+    echo "${RELEASES}"
 }
 
 function editions_openindiana() {
@@ -917,7 +960,7 @@ function editions_openindiana() {
 
 function releases_opensuse() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://download.opensuse.org/distribution/leap/" | grep 'class="name"' | cut -d '/' -f2 | grep -v 42 | sort -r) aeon microos tumbleweed
+    echo $(web_pipe "https://download.opensuse.org/distribution/leap/" | grep 'class="name"' | cut -d '/' -f2 | grep -v -E '^(15|42)\.' | sort -r) microos tumbleweed
 }
 
 function releases_oraclelinux() {
@@ -926,16 +969,24 @@ function releases_oraclelinux() {
 
 function releases_parrotsec() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://deb.parrot.sh/parrot/iso/" | grep -o -E 'href="([[:digit:]]+\.)+[[:digit:]]+/' | sort -nr | head -n 3 | cut -d\" -f 2 | cut -d'/' -f 1)
+    # Only return releases that have ISO files available
+    local RELEASES=""
+    for REL in $(web_pipe "https://deb.parrot.sh/parrot/iso/" | grep -o -E 'href="([[:digit:]]+\.)+[[:digit:]]+/' | sort -Vr | head -n 5 | cut -d\" -f 2 | cut -d'/' -f 1); do
+        if web_pipe "https://download.parrot.sh/parrot/iso/${REL}/" | grep -q '\.iso"'; then
+            RELEASES="${RELEASES} ${REL}"
+        fi
+    done
+    echo "${RELEASES}"
 }
 
 function editions_parrotsec() {
-    echo home htb security
+    # htb edition was discontinued after 6.x series
+    echo home security
 }
 
 function releases_pclinuxos() {
-# shellcheck disable=SC2046
-    echo $(web_pipe "https://ftp.fau.de/pclinuxos/pclinuxos/iso" | grep -oP 'pclinuxos64-\K[^\-]+-\K[0-9]+\.[0-9]+' | head -n 1)
+    # Use 'latest' as different editions have different release dates
+    echo latest
 }
 
 function editions_pclinuxos() {
@@ -947,11 +998,11 @@ function releases_peppermint() {
 }
 
 function editions_peppermint() {
-    echo devuan-xfce devuan-gnome debian-xfce debian-gnome
+    echo devuan-xfce debian-xfce
 }
 
 function releases_popos() {
-    echo 22.04 20.04
+    echo 22.04 20.04 24.04
 }
 
 function editions_popos() {
@@ -991,13 +1042,10 @@ function releases_reactos() {
     echo latest
 }
 
-function releases_rebornos() {
-    echo latest
-}
-
 function releases_rockylinux() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "http://dl.rockylinux.org/vault/rocky/" | grep "^<a href" | grep -v full | grep -v RC | grep -v ISO | cut -d'"' -f2 | tr -d / | sort -ru)
+    # Only the latest minor release of each major version is supported
+    echo $(web_pipe "https://dl.rockylinux.org/pub/rocky/" | grep -o 'href="[0-9]*\.[0-9]*/"' | cut -d'"' -f2 | tr -d / | sort -rV | awk -F. '!seen[$1]++')
 }
 
 function editions_rockylinux() {
@@ -1010,8 +1058,16 @@ function releases_siduction() {
 
 function editions_siduction() {
     #shellcheck disable=SC2046,SC2005
-    NAME=$(web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/" | grep folder | cut -d'"' -f8 | tr -d '/')
-    web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/${NAME}/" | grep folder | cut -d'"' -f8 | tr -d '/' | sort -u
+    local EDITION=""
+    local NAME=""
+    local URL="https://mirror.math.princeton.edu/pub/siduction/iso"
+    NAME=$(web_pipe "${URL}/" | grep folder | cut -d'"' -f8 | tr -d '/')
+    # Edition folders can hold an image from an earlier release; skip those.
+    for EDITION in $(web_pipe "${URL}/${NAME}/" | grep folder | cut -d'"' -f8 | tr -d '/' | sort -u); do
+        if web_pipe "${URL}/${NAME}/${EDITION}/" | grep -q -- "-${NAME}-${EDITION}-amd64-[0-9]*\.iso\""; then
+            echo "${EDITION}"
+        fi
+    done
 }
 
 function releases_slackware() {
@@ -1028,7 +1084,7 @@ function editions_slax() {
 }
 
 function releases_slint() {
-    echo "15.0-5"
+    echo "15.0-10"
 }
 
 function releases_slitaz() {
@@ -1054,9 +1110,9 @@ function releases_sparkylinux() {
 function editions_sparkylinux() {
     #shellcheck disable=SC2046,SC2005
     if [ -z "${RELEASE}" ]; then
-        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
+        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-.*-x86_64-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
     else
-        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-${RELEASE}-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
+        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-${RELEASE}-x86_64-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
     fi
 
 }
@@ -1082,26 +1138,11 @@ function editions_tinycore() {
 }
 
 function releases_trisquel() {
-    echo 11.0 10.0.1
+    echo 12.0 11.0.1
 }
 
 function editions_trisquel() {
     echo mate lxde kde sugar
-}
-
-function releases_truenas() {
-    if [[ ${OS} == truenas ]] ; then
-        echo "ERROR! The supported TrueNAS OS values are truenas-core or truenas-scale"
-        exit 1;
-    fi
-}
-
-function releases_truenas-core() {
-    echo 13
-}
-
-function releases_truenas-scale() {
-    echo 24
 }
 
 function releases_tuxedo-os() {
@@ -1142,17 +1183,20 @@ function releases_vanillaos() {
 }
 
 function releases_void() {
+    # List directories that contain standard ISO files (base.iso), not just enterprise editions
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://repo-default.voidlinux.org/live/" | grep "^<a href=\"2" | cut -d'"' -f2 | tr -d '/' | sort -ru | head -n 3)
+    local DIRS=""
+    DIRS=$(web_pipe "https://repo-default.voidlinux.org/live/" | grep "^<a href=\"2" | cut -d'"' -f2 | tr -d '/' | sort -ru | head -n 5)
+    for DIR in ${DIRS}; do
+        # Only include directories that have standard base ISOs
+        if web_pipe "https://repo-default.voidlinux.org/live/${DIR}/" | grep -q "base.iso"; then
+            echo -n "${DIR} "
+        fi
+    done
 }
 
 function editions_void() {
     echo glibc musl xfce-glibc xfce-musl
-}
-
-function releases_vxlinux() {
-    #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://github.com/VX-Linux/main/releases/latest" | grep -o -e 'releases/tag/[[:digit:]]\+\.[[:digit:]]\+\.[[:digit:]]' | sort -u | cut -d'/' -f 3)
 }
 
 function releases_windows() {
@@ -1178,8 +1222,111 @@ function releases_zorin() {
     echo 18 17 16
 }
 
+# Architecture support functions
+# These declare which architectures each distro supports.
+# Distros without an arch_*() function default to "amd64" only.
+
+function arch_alma() {
+    echo "amd64 arm64"
+}
+
+function arch_alpine() {
+    echo "amd64 arm64"
+}
+
+function arch_azurelinux() {
+    echo "amd64 arm64"
+}
+
+function arch_debian() {
+    case "${EDITION}" in
+        netinst) echo "amd64 arm64";;
+        *) echo "amd64";;
+    esac
+}
+
+function arch_elementary() {
+    echo "amd64 arm64"
+}
+
+function arch_fedora() {
+    case "${EDITION}" in
+        Budgie|Budgie-Atomic|Cinnamon|LXDE|Mate|Onyx|Sericea|Sway|Sway-Atomic) echo "amd64";;
+        *) echo "amd64 arm64";;
+    esac
+}
+
+function arch_ubuntu-server() {
+    echo "amd64 arm64"
+}
+
+function arch_ubuntu() {
+    # Ubuntu Desktop ARM64 is available for 24.04 LTS and from 25.10 onwards
+    local MAJOR MINOR
+    # When RELEASE is unset (initial arch check), return all supported architectures
+    # Actual validation happens in get_ubuntu() when release is known
+    if [ -z "${RELEASE}" ]; then
+        echo "amd64 arm64"
+        return
+    fi
+    # The development series daily-live image is published for ARM64
+    if [ "${RELEASE}" == "daily-live" ]; then
+        echo "amd64 arm64"
+        return
+    fi
+    # Other non-numeric releases (jammy-daily, etc.) default to amd64 only
+    if [[ ! "${RELEASE}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+        echo "amd64"
+        return
+    fi
+    MAJOR="${RELEASE%%.*}"
+    MINOR="${RELEASE##*.}"
+    # 24.04 LTS and 25.10 or later support ARM64
+    if [ "${RELEASE}" == "24.04" ] || [ "${MAJOR}" -gt 25 ] || { [ "${MAJOR}" -eq 25 ] && [ "${MINOR}" -ge 10 ]; }; then
+        echo "amd64 arm64"
+    else
+        echo "amd64"
+    fi
+}
+
+# Check if a given architecture is supported for an OS
+function is_arch_supported() {
+    local OS="${1}"
+    local CHECK_ARCH="${2}"
+    local SUPPORTED=""
+
+    # Check if arch function exists for this OS
+    if [[ $(type -t "arch_${OS}") == function ]]; then
+        SUPPORTED=$(arch_"${OS}")
+    else
+        # Default: amd64 only
+        SUPPORTED="amd64"
+    fi
+
+    # Check if requested arch is in supported list
+    [[ " ${SUPPORTED} " == *" ${CHECK_ARCH} "* ]]
+}
+
+# Get supported architectures for an OS
+function get_supported_archs() {
+    local OS="${1}"
+    # Check if arch function exists for this OS
+    if [[ $(type -t "arch_${OS}") == function ]]; then
+        arch_"${OS}"
+    else
+        # Default: amd64 only
+        echo "amd64"
+    fi
+}
+
 function editions_zorin() {
-    echo core64 lite64 education64
+    # Lite edition not available for Zorin 18 (Pro-only starting from 18)
+    # When RELEASE is unset (e.g. csv_data context), return all editions
+    if [ -z "${RELEASE}" ] || [ "${RELEASE}" != "18" ]; then
+        echo core64 lite64 education64
+    else
+        echo core64 education64
+    fi
 }
 
 function check_hash() {
@@ -1192,28 +1339,87 @@ function check_hash() {
         iso="${VM_PATH}/${1}"
     fi
     hash="${2}"
-    # Guess the hash algorithm by the hash length
-    case ${#hash} in
-        32) hash_algo=md5sum;;
-        40) hash_algo=sha1sum;;
-        64) hash_algo=sha256sum;;
-        128) hash_algo=sha512sum;;
-        *) echo "WARNING! Can't guess hash algorithm, not checking ${iso} hash."
-            return;;
-    esac
 
-    # Use GNU coreutils on macOS/Darwin (prefixed with 'g')
-    if [ "${HOST_OS}" = "Darwin" ]; then
-        case ${hash_algo} in
-            md5sum) hash_algo=gmd5sum;;
-            sha1sum) hash_algo=gsha1sum;;
-            sha256sum) hash_algo=gsha256sum;;
-            sha512sum) hash_algo=gsha512sum;;
+    # Check for algorithm prefix (e.g., "sha256:abc123..." or "b2sum:abc123...")
+    if [[ "${hash}" == *":"* ]]; then
+        local hash_prefix="${hash%%:*}"
+        hash="${hash#*:}"
+        # Normalise algorithm prefix to lowercase
+        hash_prefix="$(echo "${hash_prefix}" | tr '[:upper:]' '[:lower:]')"
+        case "${hash_prefix}" in
+            md5) hash_algo=md5sum;;
+            sha1) hash_algo=sha1sum;;
+            sha256) hash_algo=sha256sum;;
+            sha512) hash_algo=sha512sum;;
+            b2sum|blake2|blake2b) hash_algo=b2sum;;
+            *) echo "WARNING! Unknown hash algorithm '${hash_prefix}', not checking ${iso} hash."
+               return;;
+        esac
+    else
+        # Guess the hash algorithm by the hash length
+        case ${#hash} in
+            32) hash_algo=md5sum;;
+            40) hash_algo=sha1sum;;
+            64) hash_algo=sha256sum;;
+            128) hash_algo=sha512sum;;
+            *) echo "WARNING! Can't guess hash algorithm, not checking ${iso} hash."
+                return;;
         esac
     fi
 
-    echo -n "Checking ${iso} with ${hash_algo}... "
-    if ! echo "${hash} ${iso}" | ${hash_algo} --check --status; then
+    # On macOS/Darwin, prefer GNU coreutils (prefixed with 'g') if available,
+    # otherwise fall back to native 'shasum' command
+    local hash_cmd="${hash_algo}"
+    if [ "${HOST_OS}" = "Darwin" ]; then
+        case ${hash_algo} in
+            md5sum)
+                if command -v gmd5sum &>/dev/null; then
+                    hash_cmd=gmd5sum
+                else
+                    # MD5 not directly supported by shasum; use native md5 command
+                    hash_cmd="md5 -r"
+                fi;;
+            sha1sum)
+                if command -v gsha1sum &>/dev/null; then
+                    hash_cmd=gsha1sum
+                else
+                    hash_cmd="shasum -a 1"
+                fi;;
+            sha256sum)
+                if command -v gsha256sum &>/dev/null; then
+                    hash_cmd=gsha256sum
+                else
+                    hash_cmd="shasum -a 256"
+                fi;;
+            sha512sum)
+                if command -v gsha512sum &>/dev/null; then
+                    hash_cmd=gsha512sum
+                else
+                    hash_cmd="shasum -a 512"
+                fi;;
+            b2sum)
+                if command -v gb2sum &>/dev/null; then
+                    hash_cmd=gb2sum
+                else
+                    echo "WARNING! b2sum not available on macOS without GNU coreutils, not checking ${iso} hash."
+                    return
+                fi;;
+        esac
+    fi
+
+    echo -n "Checking ${iso} with ${hash_cmd}... "
+    # Handle MD5 on macOS specially (md5 -r outputs "hash filename" format)
+    if [ "${hash_cmd}" = "md5 -r" ]; then
+        local computed_hash
+        computed_hash=$(md5 -r "${iso}" | cut -d' ' -f1)
+        if [ "${computed_hash}" != "${hash}" ]; then
+            echo "ERROR!"
+            echo "${iso} doesn't match ${hash}. Try running 'quickget' again."
+            exit 1
+        else
+            echo "Good!"
+        fi
+    elif ! printf '%s  %s\n' "${hash}" "${iso}" | ${hash_cmd} --check --status; then
         echo "ERROR!"
         echo "${iso} doesn't match ${hash}. Try running 'quickget' again."
         exit 1
@@ -1265,6 +1471,11 @@ function web_get() {
         test_result "${OS}" "${RELEASE}" "${EDITION}" "${URL}"
         exit 0
     elif [ "${OPERATION}" == "test" ]; then
+        # Check architecture support before testing URL
+        if ! is_arch_supported "${OS}" "${ARCH}"; then
+            test_result "${OS}" "${RELEASE}" "${EDITION}" "" "SKIP" "(not available for ${ARCH})"
+            exit 0
+        fi
         CHECK=$(web_check "${URL}" && echo "PASS" || echo "FAIL")
         test_result "${OS}" "${RELEASE}" "${EDITION}" "${URL}" "${CHECK}"
         exit 0
@@ -1280,12 +1491,12 @@ function web_get() {
     if [[ ${OS} != windows && ${OS} != macos && ${OS} != windows-server ]]; then
         echo "Downloading $(pretty_name "${OS}") ${RELEASE} ${EDITION}"
         echo "- URL: ${URL}"
-        echo "- PATH: ${PWD}/${DIR}/${FILE}"
     fi
 
     if ! curl --disable --progress-bar --location --output "${DIR}/${FILE}" --continue-at - --user-agent "${USER_AGENT}" "${HEADERS[@]}" -- "${URL}"; then
         echo "ERROR! Failed to download ${URL} with curl."
         rm -f "${DIR}/${FILE}"
+        exit 1
     fi
 }
 
@@ -1330,6 +1541,11 @@ function zsync_get() {
         test_result "${OS}" "${RELEASE}" "${EDITION}" "${URL}"
         exit 0
     elif [ "${OPERATION}" == "test" ]; then
+        # Check architecture support before testing URL
+        if ! is_arch_supported "${OS}" "${ARCH}"; then
+            test_result "${OS}" "${RELEASE}" "${EDITION}" "" "SKIP" "(not available for ${ARCH})"
+            exit 0
+        fi
         CHECK=$(web_check "${URL}" && echo "PASS" || echo "FAIL")
         test_result "${OS}" "${RELEASE}" "${EDITION}" "${URL}" "${CHECK}"
         exit 0
@@ -1415,9 +1631,6 @@ function make_vm_config() {
         reactos)
             GUEST="reactos"
             IMAGE_TYPE="iso";;
-        truenas*)
-            GUEST="truenas"
-            IMAGE_TYPE="iso";;
         ubuntu*)
             GUEST="linux"
             IMAGE_TYPE="iso"
@@ -1443,10 +1656,19 @@ function make_vm_config() {
 
     if [ ! -e "${CONF_FILE}" ]; then
         echo "Making ${CONF_FILE}"
+        local ARCH_LINE=""
+        if [ "${ARCH}" != "${NORMALISED_HOST_ARCH}" ]; then
+            if [ "${ARCH}" == "arm64" ]; then
+                ARCH_LINE="arch=\"aarch64\""
+            else
+                ARCH_LINE="arch=\"x86_64\""
+            fi
+        fi
         cat << EOF > "${CONF_FILE}"
 #!${QUICKEMU} --vm
 guest_os="${GUEST}"
-disk_img="${VM_PATH}/disk.qcow2"
+${ARCH_LINE:+${ARCH_LINE}
+}disk_img="${VM_PATH}/disk.qcow2"
 ${IMAGE_TYPE}="${VM_PATH}/${IMAGE_FILE}"
 EOF
         echo " - Setting ${CONF_FILE} executable"
@@ -1457,7 +1679,7 @@ EOF
 
         # OS specific tweaks
         case ${OS} in
-            alma|athenaos|centos-stream|endless|garuda|gentoo|kali|nixos|oraclelinux|popos|rockylinux)
+            alma|centos-stream|endless|garuda|gentoo|kali|nixos|oraclelinux|popos|rockylinux)
                 echo "disk_size=\"32G\"" >> "${CONF_FILE}";;
             openindiana)
                 echo "boot=\"legacy\"" >> "${CONF_FILE}"
@@ -1466,7 +1688,7 @@ EOF
                 echo "disk_size=\"8G\"" >> "${CONF_FILE}";;
             bazzite)
                 echo "disk_size=\"64G\"" >> "${CONF_FILE}";;
-            dragonflybsd|haiku|openbsd|netbsd|slackware|slax|tails|tinycore)
+            dragonflybsd|haiku|openbsd|netbsd|slackware|slax|tinycore)
                 echo "boot=\"legacy\"" >> "${CONF_FILE}";;
             deepin)
                 echo "disk_size=\"64G\"" >> "${CONF_FILE}"
@@ -1489,13 +1711,6 @@ EOF
                 echo "boot=\"legacy\"" >> "${CONF_FILE}"
                 echo "disk_size=\"4G\"" >> "${CONF_FILE}"
                 echo "ram=\"512M\"" >> "${CONF_FILE}"
-                ;;
-            truenas-scale|truenas-core)
-                echo "boot=\"legacy\"" >> "${CONF_FILE}"
-                # the rest is non-functional
-                # echo "bootdrive_size=\"5G\"" >> "${CONF_FILE}" # boot drive
-                # echo "1stdrive_size=\"20G\"" >> "${CONF_FILE}" # for testing
-                # echo "2nddrive_size=\"20G\"" >> "${CONF_FILE}" # again, for testing
                 ;;
             ubuntu-server)
                 # 22.04+ fails on LVM build if disk size is < 10G
@@ -1526,6 +1741,13 @@ EOF
                 if [ "${RELEASE}" == "monterey" ]; then
                     echo "cpu_cores=2" >> "${CONF_FILE}"
                 fi
+                ;;
+            elementary)
+                case "${RELEASE}" in
+                    8.1)
+                        echo "display=\"spice\"" >> "${CONF_FILE}"
+                        ;;
+                esac
                 ;;
             proxmox-ve)
                 echo "disk_size=\"20G\"" >> "${CONF_FILE}"
@@ -1561,8 +1783,10 @@ EOF
 
 function get_alma() {
     local HASH=""
-    local ISO="AlmaLinux-${RELEASE}-latest-x86_64-${EDITION}.iso"
-    local URL="https://repo.almalinux.org/almalinux/${RELEASE}/isos/x86_64"
+    local QEMU_ARCH="x86_64"
+    [ "${ARCH}" == "arm64" ] && QEMU_ARCH="aarch64"
+    local ISO="AlmaLinux-${RELEASE}-latest-${QEMU_ARCH}-${EDITION}.iso"
+    local URL="https://repo.almalinux.org/almalinux/${RELEASE}/isos/${QEMU_ARCH}"
     HASH="$(web_pipe "${URL}/CHECKSUM" | grep "(${ISO}" | cut -d' ' -f4)"
     echo "${URL}/${ISO} ${HASH}"
 }
@@ -1570,11 +1794,13 @@ function get_alma() {
 function get_alpine() {
     local HASH=""
     local ISO=""
-    local URL="https://dl-cdn.alpinelinux.org/alpine/${RELEASE}/releases/x86_64"
+    local QEMU_ARCH="x86_64"
+    [ "${ARCH}" == "arm64" ] && QEMU_ARCH="aarch64"
+    local URL="https://dl-cdn.alpinelinux.org/alpine/${RELEASE}/releases/${QEMU_ARCH}"
     local VERSION=""
-    VERSION=$(web_pipe "${URL}/latest-releases.yaml" | awk '/"Xen"/{found=0} {if(found) print} /"Virtual"/{found=1}' | grep 'version:' | awk '{print $2}')
-    ISO="alpine-virt-${VERSION}-x86_64.iso"
-    HASH=$(web_pipe "${URL}/latest-releases.yaml" | awk '/"Xen"/{found=0} {if(found) print} /"Virtual"/{found=1}' | grep 'sha256:' | awk '{print $2}')
+    VERSION=$(web_pipe "${URL}/latest-releases.yaml" | awk '/"Xen"/{found=0} {if(found) print} /"Virtual"/{found=1}' | grep 'version:' | head -1 | awk '{print $2}')
+    ISO="alpine-virt-${VERSION}-${QEMU_ARCH}.iso"
+    HASH=$(web_pipe "${URL}/latest-releases.yaml" | awk '/"Xen"/{found=0} {if(found) print} /"Virtual"/{found=1}' | grep 'sha256:' | head -1 | awk '{print $2}')
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -1625,9 +1851,14 @@ function get_antix() {
 
 function get_archcraft() {
     local HASH=""
+    local ISO=""
     local URL=""
+    local VERSION_FOLDER=""
     URL="https://sourceforge.net/projects/archcraft/files/${RELEASE}/download"
     URL="$(web_redirect "${URL}" | cut -d? -f1)"
+    ISO="$(basename "${URL}")"
+    VERSION_FOLDER="$(dirname "${URL}" | xargs basename)"
+    HASH=$(web_pipe "https://sourceforge.net/projects/archcraft/files/${VERSION_FOLDER}/${ISO}.sha256sum" | cut -d' ' -f1)
     echo "${URL} ${HASH}"
 }
 
@@ -1640,31 +1871,25 @@ function get_archlinux() {
     echo "${URL}${ISO} ${HASH}"
 }
 
-function get_arcolinux() {
-    local HASH=""
-    local ISO=""
-    local URL=""
-    URL="https://ant.seedhost.eu/arcolinux/iso/${RELEASE}"
-    ISO="arco${EDITION}-${RELEASE}-x86_64.iso"
-    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
-    echo "${URL}/${ISO} ${HASH}"
-}
-
 function get_artixlinux() {
     local HASH=""
     local ISO=""
     local URL="https://iso.artixlinux.org/iso"
-    ISO="artix-${EDITION}-${RELEASE}-x86_64.iso"
-    HASH=$(web_pipe "${URL}/sha256sums" | grep "${ISO}")
+    local LINE=""
+    # Editions can carry different build dates, so take the newest ISO for this edition.
+    LINE=$(web_pipe "${URL}/sha256sums" | grep -E " artix-${EDITION}-[0-9]{8}-x86_64\.iso$" | sort -k2 | tail -n 1)
+    HASH=$(echo "${LINE}" | cut -d' ' -f1)
+    ISO=$(echo "${LINE}" | awk '{print $2}')
     echo "${URL}/${ISO} ${HASH}"
 }
 
-function get_athenaos() {
-    local HASH=""
-    local URL="https://github.com/Athena-OS/athena/releases/download/${RELEASE}"
-    local ISO="athena-rolling-x86_64.iso"
-    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
-    echo "${URL}/${ISO} ${HASH}"
+function get_azurelinux() {
+    local QEMU_ARCH="x86_64"
+    [ "${ARCH}" == "arm64" ] && QEMU_ARCH="aarch64"
+    local URL="https://aka.ms/azurelinux-${RELEASE}-${QEMU_ARCH}.iso"
+    local ISO
+    ISO="$(web_redirect "${URL}")"
+    echo "${ISO}"
 }
 
 function get_batocera() {
@@ -1700,8 +1925,10 @@ function get_biglinux() {
 function get_blendos() {
     local HASH=""
     local ISO="blendOS.iso"
-    local URL="https://kc1.mirrors.199693.xyz/blend/isos/testing"
-    echo "${URL}/${ISO} ${HASH}"
+    # Use the official GitLab build server
+    local URL="https://git.blendos.co/api/v4/projects/32/jobs/artifacts/main/raw/blendOS.iso?job=build-job"
+    HASH=$(web_pipe "https://git.blendos.co/api/v4/projects/32/jobs/artifacts/main/raw/checksum?job=build-job" | cut -d' ' -f1)
+    echo "${URL} ${HASH}"
 }
 
 function get_bodhi() {
@@ -1727,8 +1954,10 @@ function get_bunsenlabs() {
 function get_cachyos() {
     local HASH=""
     local URL=""
-    URL="$(web_pipe "https://cachyos.org/download/" | tr '&' '\n' | grep "ISO/${EDITION}" | grep -v 'iso.sha' | grep -v 'iso.sig' | cut -d';' -f2)"
-    HASH=$(web_pipe "${URL}.sha256" | cut -d' ' -f1)
+    URL="$(web_pipe "https://cachyos.org/download/" | grep -oE "https://iso\.cachyos\.org/${EDITION}/[0-9]+/cachyos-${EDITION}-linux-[0-9]+\.iso" | head -n 1)"
+    if [ -n "${URL}" ]; then
+        HASH=$(web_pipe "${URL}.sha256" | cut -d' ' -f1)
+    fi
     echo "${URL} ${HASH}"
 }
 
@@ -1758,13 +1987,21 @@ function get_crunchbang++() {
 }
 
 function get_debian() {
+    local DEBIAN_ARCH="${ARCH}"
     local DEBCURRENT=""
     local HASH=""
-    local ISO="debian-live-${RELEASE}-amd64-${EDITION}.iso"
-    local URL="https://cdimage.debian.org/cdimage/archive/${RELEASE}-live/amd64/iso-hybrid"
+    local ISO="debian-live-${RELEASE}-${DEBIAN_ARCH}-${EDITION}.iso"
+    local URL="https://cdimage.debian.org/cdimage/archive/${RELEASE}-live/${DEBIAN_ARCH}/iso-hybrid"
+
+    # Debian only provides netinst images for ARM64
+    if [ "${DEBIAN_ARCH}" == "arm64" ] && [ "${EDITION}" != "netinst" ]; then
+        echo "ERROR! Debian ${EDITION} is not available for ARM64. Use 'netinst' edition."
+        exit 1
+    fi
+
     DEBCURRENT=$(web_pipe "https://cdimage.debian.org/debian-cd/" | grep '\.[0-9]/' | cut -d'>' -f 9 | cut -d'/' -f 1)
     case "${RELEASE}" in
-        "${DEBCURRENT}") URL="https://cdimage.debian.org/debian-cd/${RELEASE}-live/amd64/iso-hybrid";;
+        "${DEBCURRENT}") URL="https://cdimage.debian.org/debian-cd/${RELEASE}-live/${DEBIAN_ARCH}/iso-hybrid";;
     esac
     if [ "${EDITION}" == "netinst" ]; then
         URL="${URL/-live/}"
@@ -1830,15 +2067,13 @@ function get_easyos() {
 }
 
 function get_elementary() {
-    local HASH=""
-    case ${RELEASE} in
-        7.0) STAMP="20230129rc";;
-        7.1) STAMP="20230926rc";;
-        8.0) STAMP="20241122rc";;
-    esac
-    local ISO="elementaryos-${RELEASE}-stable.${STAMP}.iso"
-    local URL="https://ams3.dl.elementary.io/download"
-    echo "${URL}/$(date +%s | base64)/${ISO} ${HASH}"
+    # Hash and ISO filename can be obtained from the below URL
+    # https://elementary.io/docs/installation#verify-your-download
+    local HASH="bda93040d08c05911fb159f8150bf8f4ef2db6567ef6e2acd197cb6f395d3446"
+    [ "${ARCH}" == "arm64" ] && HASH="85116d48c406ae7cd60c936050a099d4b8610321273f6f0a694796db4d4e86ba"
+    local ISO="elementaryos-${RELEASE}-stable-${ARCH}.20260219.iso"
+    local URL="https://dl.elementaryos.org"
+    echo "${URL}/$(printf '%s' "$(date +%s)" | base64)/${ISO} ${HASH}"
 }
 
 function get_endeavouros() {
@@ -1875,11 +2110,15 @@ function get_endless() {
 }
 
 function get_fedora() {
+    local FEDORA_ARCH="x86_64"
     local HASH=""
     local ISO=""
     local JSON=""
     local URL=""
     local VARIANT=""
+
+    [ "${ARCH}" == "arm64" ] && FEDORA_ARCH="aarch64"
+
     case ${EDITION} in
         Server|Kinoite|Onyx|Silverblue|Sericea|Workstation|KDE) VARIANT="${EDITION}";;
         *) VARIANT="Spins";;
@@ -1897,12 +2136,10 @@ function get_fedora() {
         RELEASE="${RELEASE/_/ }"
     fi
 
-
-
     # shellcheck disable=SC2086
     # Fedora may promote variants from Spins to Editions, in which case we want to accept either "Spins" or the specific edition name to preserve backwards compatibility
     # For example, Fedora 42 KDE is now an edition, while previous releases are spins
-    JSON=$(web_pipe "https://getfedora.org/releases.json" | jq '.[] | select((.variant=="'"${VARIANT}"'" or .variant=="'"${EDITION}"'") and .subvariant=="'"${EDITION}"'" and .arch=="x86_64" and .version=="'"${RELEASE}"'" and (.link | endswith(".iso")))')
+    JSON=$(web_pipe "https://getfedora.org/releases.json" | jq '.[] | select((.variant=="'"${VARIANT}"'" or .variant=="'"${EDITION}"'") and .subvariant=="'"${EDITION}"'" and .arch=="'"${FEDORA_ARCH}"'" and .version=="'"${RELEASE}"'" and (.link | endswith(".iso")))')
     URL=$(echo "${JSON}" | jq -r '.link' | head -n1)
     HASH=$(echo "${JSON}" | jq -r '.sha256' | head -n1)
     echo "${URL} ${HASH}"
@@ -1947,7 +2184,7 @@ function get_garuda() {
 function get_gentoo() {
     local HASH=""
     local ISO=""
-    local URL="https://mirror.bytemark.co.uk/gentoo/releases/amd64/autobuilds"
+    local URL="https://distfiles.gentoo.org/releases/amd64/autobuilds"
     case ${EDITION} in
         minimal) ISO=$(web_pipe "${URL}/${RELEASE}-iso.txt" | grep install | cut -d' ' -f1);;
         livegui) ISO=$(web_pipe "${URL}/${RELEASE}-iso.txt" | grep livegui | cut -d' ' -f1);;
@@ -1998,14 +2235,6 @@ function get_haiku() {
     echo "${URL}/${ISO} ${HASH}"
 }
 
-function get_holoiso() {
-    local HASH=""
-    local URL=""
-    RELEASE="$(web_pipe "https://github.com/HoloISO/releases/releases" | grep -o -e 'releases/tag/[[:digit:]]\+\(\.[[:digit:]]\+\)*' | head -n 1 | cut -d'/' -f 3)"
-    URL=$(web_pipe "https://api.github.com/repos/HoloISO/releases/releases" | jq -r ".[] | select(.tag_name==\"${RELEASE}\") | .body" | sed -n 's/.*\(https:\/\/[^ ]*holoiso\.ru\.eu\.org\/[^ ]*\.iso\).*/\1/p' | head -n 1)
-    echo "${URL} ${HASH}"
-}
-
 function get_kali() {
     local HASH=""
     local ISO=""
@@ -2018,9 +2247,8 @@ function get_kali() {
 function get_kdeneon() {
     local HASH=""
     local ISO=""
-    local URL="https://files.kde.org/neon/images/${RELEASE}/current"
-    ISO=$(web_pipe "${URL}/neon-${RELEASE}-current.sha256sum" | cut -d' ' -f3-)
-    HASH=$(web_pipe "${URL}/neon-${RELEASE}-current.sha256sum" | cut -d' ' -f1)
+    local URL="https://files.kde.org/neon/images/${EDITION}/${RELEASE}/current"
+    read -r HASH ISO <<< "$(web_pipe "${URL}/neon-${RELEASE}-${EDITION}-current.sha256sum")"
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2037,6 +2265,7 @@ function get_kolibrios() {
     local HASH=""
     local ISO="latest-iso.7z"
     local URL="http://builds.kolibrios.org/${EDITION}"
+    HASH=$(web_pipe "${URL}/sha256sums.txt" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2051,7 +2280,7 @@ function get_linuxlite() {
 function get_linuxmint() {
     local HASH=""
     local ISO="linuxmint-${RELEASE}-${EDITION}-64bit.iso"
-    local URL="https://mirror.bytemark.co.uk/linuxmint/stable/${RELEASE}"
+    local URL="https://pub.linuxmint.io/stable/${RELEASE}"
     HASH=$(web_pipe "${URL}/sha256sum.txt" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
@@ -2059,16 +2288,19 @@ function get_linuxmint() {
 function get_lmde() {
     local HASH=""
     local ISO="lmde-${RELEASE}-${EDITION}-64bit.iso"
-    local URL="https://mirror.bytemark.co.uk/linuxmint/debian"
+    local URL="https://pub.linuxmint.io/debian"
     HASH=$(web_pipe "${URL}/sha256sum.txt" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
 function get_maboxlinux() {
     local HASH=""
+    local ISO=""
     local URL=""
     URL="https://sourceforge.net/projects/mabox-linux/files/${RELEASE}/download"
     URL="$(web_redirect "${URL}" | cut -d? -f1)"
+    ISO="$(basename "${URL}")"
+    HASH=$(web_pipe "https://repo.maboxlinux.org/iso/${ISO}.md5" | cut -d' ' -f1)
     echo "${URL} ${HASH}"
 }
 
@@ -2124,15 +2356,20 @@ function get_macos() {
         catalina|10.15)
             BOARD_ID="Mac-00BE6ED71E35EB86";;
         big-sur|11)
-            BOARD_ID="Mac-42FD25EABCABB274";;
+            BOARD_ID="Mac-2BD1B31983FE1663";;
         monterey|12)
-            BOARD_ID="Mac-E43C1C25D4880AD6";;
+            BOARD_ID="Mac-B809C3757DA9BB8D"
+            OS_TYPE="latest";;
         ventura|13)
-            BOARD_ID="Mac-BE088AF8C5EB4FA2";;
+            BOARD_ID="Mac-4B682C642B45593E"
+            OS_TYPE="latest";;
         sonoma|14)
             BOARD_ID="Mac-827FAC58A8FDFA22";;
         sequoia|15)
-            BOARD_ID="Mac-53FDB3D8DB8CA971";;
+            BOARD_ID="Mac-7BA5B2D9E42DDD94";;
+        tahoe|26)
+            BOARD_ID="Mac-CFF7D910A743CAAF"
+            OS_TYPE="latest";;
         *) echo "ERROR! Unknown release: ${RELEASE}"
            releases_macos
            exit 1;;
@@ -2186,17 +2423,21 @@ function get_macos() {
             fi
 
             if [ -e "${VM_PATH}/RecoveryImage.dmg" ] && [ ! -e "${VM_PATH}/RecoveryImage.img" ]; then
+                require_qemu_img
                 echo " - Converting RecoveryImage.dmg"
                 ${QEMU_IMG} convert "${VM_PATH}/RecoveryImage.dmg" -O raw "${VM_PATH}/RecoveryImage.img" 2>/dev/null
             fi
             rm "${VM_PATH}/RecoveryImage.dmg" "${VM_PATH}/RecoveryImage.chunklist"
             echo " - RecoveryImage.img is ready."
         fi
+
         echo "Downloading OpenCore & UEFI firmware"
-        web_get "https://github.com/kholia/OSX-KVM/raw/master/OpenCore/OpenCore.qcow2" "${VM_PATH}"
-        web_get "https://github.com/kholia/OSX-KVM/raw/master/OVMF_CODE.fd" "${VM_PATH}"
+        # Pin to last known-good commit; OVMF_CODE.fd was removed from master on 26 Jan 2026
+        local OSX_KVM_COMMIT="da4b23b5e92c5b939568700034367e8b7649fe90"
+        web_get "https://github.com/kholia/OSX-KVM/raw/${OSX_KVM_COMMIT}/OpenCore/OpenCore.qcow2" "${VM_PATH}"
+        web_get "https://github.com/kholia/OSX-KVM/raw/${OSX_KVM_COMMIT}/OVMF_CODE.fd" "${VM_PATH}"
         if [ ! -e "${VM_PATH}/OVMF_VARS-1920x1080.fd" ]; then
-            web_get "https://github.com/kholia/OSX-KVM/raw/master/OVMF_VARS-1920x1080.fd" "${VM_PATH}"
+            web_get "https://github.com/kholia/OSX-KVM/raw/${OSX_KVM_COMMIT}/OVMF_VARS-1920x1080.fd" "${VM_PATH}"
         fi
     fi
     make_vm_config RecoveryImage.img
@@ -2213,30 +2454,20 @@ function get_mageia() {
 function get_manjaro() {
     local HASH=""
     local ISO=""
-    local MANIFEST=""
     local URL=""
-    local TYPE="official"
-    MANIFEST="$(web_pipe https://gitlab.manjaro.org/web/iso-info/-/raw/master/file-info.json)"
-    case "${RELEASE}" in
-        sway)
-            MANIFEST="$(web_pipe https://mirror.manjaro-sway.download/manjaro-sway/release.json)"
-            TYPE="sway"
-            ;;
-        cinnamon|i3) TYPE="community";;
-    esac
-
-    if [ "${EDITION}" == "minimal" ] && [ "${TYPE}" != "sway" ]; then
-        EDITION=".minimal"
-    else
-        EDITION=""
-    fi
-
     if [ "${RELEASE}" == "sway" ]; then
-        URL=$(echo "${MANIFEST}" | jq -r '.[] | select(.name|test("^manjaro-sway-.*[.]iso$")) | .url')
+        ISO="$(web_pipe https://sway.manjaro.download/iso/ | grep -oE '/iso/[0-9]+/manjaro-sway-[^"]+[.]iso' | sort | tail -1)"
+        URL="https://sway.manjaro.download${ISO}"
+        HASH=$(web_pipe "${URL%/*}/SHA256SUMS" | grep -F "${URL##*/}" | cut -d' ' -f1)
     else
-        URL="$(echo "${MANIFEST}" | jq -r ."${TYPE}.${RELEASE}${EDITION}".image)"
+        URL="$(web_pipe https://manjaro.org/products/download/x86/_payload.json | grep -oE "https://download[.]manjaro[.]org/${RELEASE/plasma/kde}/[^\"]+[.]iso")"
+        if [ "${EDITION}" == "minimal" ]; then
+            URL="$(grep -m1 -e "-minimal-" <<< "${URL}")"
+        else
+            URL="$(grep -m1 -v -e "-minimal-" <<< "${URL}")"
+        fi
+        HASH=$(web_pipe "${URL}.sha512" | cut -d' ' -f1)
     fi
-    HASH=$(web_pipe "${URL}.sha512" | cut -d' ' -f1)
     echo "${URL} ${HASH}"
 }
 
@@ -2245,7 +2476,7 @@ function get_mxlinux() {
     local ISO=""
     local URL="https://sourceforge.net/projects/mx-linux/files/Final/${EDITION}"
     case ${EDITION} in
-        Xfce) ISO="MX-${RELEASE}_x64.iso";;
+        Xfce) ISO="MX-${RELEASE}_Xfce_x64.iso";;
         KDE) ISO="MX-${RELEASE}_KDE_x64.iso";;
         Fluxbox) ISO="MX-${RELEASE}_fluxbox_x64.iso";;
     esac
@@ -2318,6 +2549,7 @@ function get_openindiana() {
 function get_opensuse() {
     local HASH=""
     local ISO=""
+    local SUM="sha256"
     local URL=""
     if [ "${RELEASE}" == "tumbleweed" ]; then
         ISO="openSUSE-Tumbleweed-DVD-x86_64-Current.iso"
@@ -2325,20 +2557,12 @@ function get_opensuse() {
     elif [ "${RELEASE}" == "microos" ]; then
         ISO="openSUSE-MicroOS-DVD-x86_64-Current.iso"
         URL="https://download.opensuse.org/tumbleweed/iso"
-    elif [ "${RELEASE}" == "aeon" ]; then
-        ISO="opensuse-aeon.x86_64.iso"
-        URL="https://mirrorcache.opensuse.org/tumbleweed/appliances/iso"
-    elif [ "${RELEASE}" == 15.0 ] || [ "${RELEASE}" == 15.1 ]; then
-        ISO="openSUSE-Leap-${RELEASE}-DVD-x86_64.iso"
-        URL="https://download.opensuse.org/distribution/leap/${RELEASE}/iso"
-    elif [ "${RELEASE}" == 16.0 ]; then
+    else
         ISO="Leap-${RELEASE}-offline-installer-x86_64.install.iso"
         URL="https://download.opensuse.org/distribution/leap/${RELEASE}/offline"
-    else
-        ISO="openSUSE-Leap-${RELEASE}-DVD-x86_64-Current.iso"
-        URL="https://download.opensuse.org/distribution/leap/${RELEASE}/iso"
+        SUM="sha512"
     fi
-    HASH=$(web_pipe "${URL}/${ISO}.sha256" | awk '{if(NR==4) print $0}' | cut -d' ' -f1)
+    HASH=$(web_pipe "${URL}/${ISO}.${SUM}" | head -n 1 | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2367,39 +2591,25 @@ function get_parrotsec() {
 }
 
 function get_pclinuxos() {
-    case ${EDITION} in
-        mate) RELEASE="${RELEASE//./-}";;
-        # in case an edition is added that uses the mate style and sorts higher
-        kde|kde-darkstar) RELEASE="${RELEASE//-/.}";;
-        xfce) RELEASE="${RELEASE//-/.}";;
-        *) ;;
-    esac
-# shellcheck disable=SC2155
-    local HASH="$(web_pipe "${URL}/pclinuxos64-${EDITION}-${RELEASE}.md5sum" | head -c 32)"
-    local ISO="pclinuxos64-${EDITION}-${RELEASE}.iso"
-    local URL="https://ftp.fau.de/pclinuxos/pclinuxos/iso"
+    local URL="https://ftp.fau.de/pclinuxos/iso"
+    local HASH=""
+    local ISO=""
+    # Find the latest ISO for this edition dynamically; upstream uses MATE and XFCE in upper case
+    ISO=$(web_pipe "${URL}/" | grep -oi "pclinuxos64-${EDITION}-[0-9.]\+\.iso" | sort -Vr | head -n 1)
+    if [ -z "${ISO}" ]; then
+        echo ""
+        return
+    fi
+    HASH=$(web_pipe "${URL}/${ISO%.iso}.md5sum" | head -c 32)
     echo "${URL}/${ISO} ${HASH}"
 }
 
 function get_peppermint() {
     local HASH=""
     local ISO=""
-    local URL="https://sourceforge.net/projects/peppermintos/files/isos"
-    case ${EDITION} in
-        devuan-xfce)
-            ISO="PeppermintOS-devuan_64_xfce.iso"
-            URL="${URL}/XFCE";;
-        debian-xfce)
-            ISO="PeppermintOS-Debian-64.iso"
-            URL="${URL}/XFCE";;
-        devuan-gnome)
-            ISO="PeppermintOS-devuan_64_gfb.iso"
-            URL="${URL}/Gnome_FlashBack";;
-        debian-gnome)
-            ISO="PeppermintOS-Debian_64_gfb.iso"
-            URL="${URL}/Gnome_FlashBack";;
-    esac
-    HASH=$(web_pipe "${URL}/${ISO}-sha512.checksum" | grep "${ISO}" | cut -d' ' -f1)
+    local URL="https://sourceforge.net/projects/peppermintos/files/isos/XFCE"
+    ISO="peppermint_${EDITION%-xfce}-amd64.iso"
+    HASH=$(web_pipe "${URL}/${ISO}.sha512" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2469,38 +2679,26 @@ function get_reactos() {
     echo "${URL} ${HASH}"
 }
 
-function get_rebornos() {
-    local HASH=""
-    local ISO=""
-    ISO=$(web_pipe "https://meta.cdn.soulharsh007.dev/RebornOS-ISO?format=json" | jq -r ".url")
-    HASH=$(web_pipe "https://meta.cdn.soulharsh007.dev/RebornOS-ISO?format=json" | jq -r ".md5")
-    echo "${ISO} ${HASH}"
-}
-
 function get_rockylinux() {
-    if [[ "${RELEASE}" =~ ^8. ]] && [[ "${EDITION}" == "dvd" ]]; then
+    if { [[ "${RELEASE}" =~ ^8. ]] || [[ "${RELEASE}" =~ ^10. ]]; } && [[ "${EDITION}" == "dvd" ]]; then
         EDITION="dvd1"
     fi
     local HASH=""
     local ISO="Rocky-${RELEASE}-x86_64-${EDITION}.iso"
-    local URL=""
-    URL="https://dl.rockylinux.org/vault/rocky/${RELEASE}/isos/x86_64"
+    local URL="https://dl.rockylinux.org/pub/rocky/${RELEASE}/isos/x86_64"
     HASH=$(web_pipe "${URL}/CHECKSUM" | grep "SHA256" | grep "${ISO})" | cut -d' ' -f4)
     echo "${URL}/${ISO} ${HASH}"
 }
 
 function get_siduction() {
     local HASH=""
-    local DATE=""
     local ISO=""
     local NAME=""
     local URL=""
     NAME=$(web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/" | grep folder | cut -d'"' -f8 | tr -d '/')
     URL="https://mirrors.dotsrc.org/siduction/iso/${NAME}/${EDITION}"
-    DATE=$(web_pipe "${URL}"| grep .iso.md5 | cut -d'-' -f6 | cut -d'.' -f1)
-    HASH=$(web_pipe "${URL}/${ISO}.md5" | cut -d' ' -f1)
-    VERSION=$(web_pipe "${URL}"| grep .iso.md5 | cut -d'-' -f2)
-    ISO="siduction-${VERSION}-${NAME}-${EDITION}-amd64-${DATE}.iso"
+    ISO=$(web_pipe "${URL}/" | grep -o "siduction-[^\"]*-${NAME}-${EDITION}-amd64-[0-9]*\.iso\"" | tr -d '"' | sort -u | tail -1)
+    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2548,8 +2746,15 @@ function get_slitaz() {
 
 function get_solus() {
     local HASH=""
-    local ISO="Solus-${EDITION}-Release-${RELEASE}.iso"
+    local ISO=""
     local URL="https://downloads.getsol.us/isos/${RELEASE}"
+    # Try standard naming first, then beta naming for Xfce (older releases had Xfce as beta)
+    ISO="Solus-${EDITION}-Release-${RELEASE}.iso"
+    if ! web_check "${URL}/${ISO}"; then
+        # Try uppercase XFCE-Beta naming for older releases
+        local EDITION_UPPER="${EDITION^^}"
+        ISO="Solus-${EDITION_UPPER}-Beta-Release-${RELEASE}.iso"
+    fi
     HASH=$(web_pipe "${URL}/${ISO}.sha256sum" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
@@ -2580,7 +2785,7 @@ function get_tails() {
     local JSON=""
     local HASH=""
     local URL=""
-    JSON="$(web_pipe "https://tails.boum.org/install/v2/Tails/amd64/${RELEASE}/latest.json")"
+    JSON="$(web_pipe "https://tails.net/install/v2/Tails/amd64/${RELEASE}/latest.json")"
     URL=$(echo "${JSON}" | jq -r '.installations[0]."installation-paths"[]|select(.type=="iso")|."target-files"[0].url')
     HASH=$(echo "${JSON}" | jq -r '.installations[0]."installation-paths"[]|select(.type=="iso")|."target-files"[0].sha256')
     echo "${URL} ${HASH}"
@@ -2608,27 +2813,8 @@ function get_trisquel() {
         kde) ISO="triskel_${RELEASE}_amd64.iso";;
         sugar) ISO="trisquel-sugar_${RELEASE}_amd64.iso";;
     esac
-    HASH=$(web_pipe "${URL}/${ISO}.sha1" | grep "${ISO}" | cut -d' ' -f1)
+    HASH=$(web_pipe "${URL}/${ISO}.sha256" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
-}
-
-function get_truenas-scale() {
-    local HASH=""
-    local ISO=""
-    local URL=""
-    local DLINFO="https://www.truenas.com/download-truenas-scale/"
-    URL=$(web_pipe "${DLINFO}" | grep -o "\"https://.*${RELEASE}.*\.iso\"" | cut -d'"' -f 2)
-    HASH=$(web_pipe "${URL}.sha256" | cut -d' ' -f1)
-    echo "${URL} ${HASH}"
-}
-
-function get_truenas-core() {
-    local ISO=""
-    local URL=""
-    local DLINFO="https://www.truenas.com/download-truenas-core/"
-    URL=$(web_pipe "${DLINFO}" | grep -o "\"https://.*${RELEASE}.*\.iso\"" | cut -d'"' -f 2)
-    HASH=$(web_pipe "${URL}".sha256 | cut -d' ' -f1)
-    echo "${URL} ${HASH}"
 }
 
 function get_tuxedo-os() {
@@ -2641,13 +2827,21 @@ function get_tuxedo-os() {
 }
 
 function get_ubuntu-server() {
+    local DATA=""
     local HASH=""
     local ISO=""
     local NAME="live-server"
+    local UBUNTU_ARCH="${ARCH}"
     local URL=""
 
     if [[ "${RELEASE}" == "daily"* ]]; then
-        URL="https://cdimage.ubuntu.com/${OS}/${RELEASE}/current"
+        # Daily images are published per development series
+        local SERIES=""
+        SERIES=$(web_pipe https://api.launchpad.net/devel/ubuntu | jq -r '.current_series_link | split("/") | last')
+        URL="https://cdimage.ubuntu.com/${OS}/${SERIES}/${RELEASE}/current"
+    elif [ "${UBUNTU_ARCH}" == "arm64" ]; then
+        # ARM64 ISOs are hosted on cdimage.ubuntu.com
+        URL="https://cdimage.ubuntu.com/releases/${RELEASE}/release"
     else
         URL="https://releases.ubuntu.com/${RELEASE}"
     fi
@@ -2657,11 +2851,11 @@ function get_ubuntu-server() {
     esac
 
     if web_check "${URL}/SHA256SUMS"; then
-        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep "${NAME}" | grep amd64 | grep iso | tail -n 1 )
+        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep "${NAME}" | grep "${UBUNTU_ARCH}" | grep iso | tail -n 1 )
         ISO=$(cut -d'*' -f2 <<<"${DATA}")
         HASH=$(cut -d' ' -f1 <<<"${DATA}")
     else
-        DATA=$(web_pipe "${URL}/MD5SUMS" | grep "${NAME}" | grep amd64 | grep iso | tail -n 1 )
+        DATA=$(web_pipe "${URL}/MD5SUMS" | grep "${NAME}" | grep "${UBUNTU_ARCH}" | grep iso | tail -n 1 )
         ISO=$(cut -d' ' -f3 <<<"${DATA}")
         HASH=$(cut -d' ' -f1 <<<"${DATA}")
     fi
@@ -2676,36 +2870,50 @@ function get_ubuntu-server() {
 }
 
 function get_ubuntu() {
-    local ISO=""
-    local HASH=""
-    local URL=""
     local DATA=""
+    local HASH=""
+    local ISO=""
+    local UBUNTU_ARCH="${ARCH}"
+    local URL=""
 
-    if [[ "${RELEASE}" == "daily"* ]] && [ "${OS}" == "ubuntustudio" ]; then
-        # Ubuntu Studio daily-live images are in the dvd directory
-        RELEASE="dvd"
+    # Validate architecture support now that RELEASE is known
+    if ! is_arch_supported "${OS}" "${UBUNTU_ARCH}"; then
+        if [ "${OPERATION}" == "test" ] || [ "${OPERATION}" == "show" ]; then
+            test_result "${OS}" "${RELEASE}" "" "" "SKIP" "(not available for ${UBUNTU_ARCH})"
+            exit 0
+        else
+            echo "ERROR! $(pretty_name "${OS}") ${RELEASE} is not available for ${UBUNTU_ARCH} architecture."
+            exit 1
+        fi
     fi
+
     if [[ "${RELEASE}" == "jammy-daily" ]]; then
         if [[ "${OS}" == "ubuntustudio" ]]; then
             URL="https://cdimage.ubuntu.com/${OS}/jammy/dvd/current"
         else
             URL="https://cdimage.ubuntu.com/${OS}/jammy/daily-live/current"
         fi
-        VM_PATH="${OS}-jammy-live"
+        VM_PATH="${OS}-jammy-live$(arch_suffix)"
     elif [[ "${RELEASE}" == "daily"* ]] || [ "${RELEASE}" == "dvd" ]; then
-        URL="https://cdimage.ubuntu.com/${OS}/${RELEASE}/current"
-        VM_PATH="${OS}-${RELEASE}"
+        # Daily images are published per development series
+        local SERIES=""
+        SERIES=$(web_pipe https://api.launchpad.net/devel/ubuntu | jq -r '.current_series_link | split("/") | last')
+        URL="https://cdimage.ubuntu.com/${OS}/${SERIES}/${RELEASE}/current"
+        VM_PATH="${OS}-${RELEASE}$(arch_suffix)"
+    elif [ "${OS}" == "ubuntu" ] && [ "${UBUNTU_ARCH}" == "arm64" ]; then
+        # ARM64 desktop ISOs are hosted on cdimage.ubuntu.com
+        URL="https://cdimage.ubuntu.com/releases/${RELEASE}/release"
     elif [ "${OS}" == "ubuntu" ]; then
         URL="https://releases.ubuntu.com/${RELEASE}"
     else
         URL="https://cdimage.ubuntu.com/${OS}/releases/${RELEASE}/release"
     fi
     if web_check "${URL}/SHA256SUMS"; then
-        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep 'desktop\|dvd\|install' | grep amd64 | grep iso | grep -v "+mac" | tail -n 1 )
+        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep 'desktop\|dvd\|install' | grep "${UBUNTU_ARCH}" | grep iso | grep -v "+mac\|amd64v3" | tail -n 1 )
         ISO=$(cut -d'*' -f2 <<<"${DATA}" | sed '1q;d')
         HASH=$(cut -d' ' -f1 <<<"${DATA}" | sed '1q;d')
     else
-        DATA=$(web_pipe "${URL}/MD5SUMS" | grep 'desktop\|dvd\|install' | grep amd64 | grep iso | grep -v "+mac" | tail -n 1 )
+        DATA=$(web_pipe "${URL}/MD5SUMS" | grep 'desktop\|dvd\|install' | grep "${UBUNTU_ARCH}" | grep iso | grep -v "+mac" | tail -n 1 )
         ISO=$(cut -d'*' -f2 <<<"${DATA}")
         HASH=$(cut -d' ' -f1 <<<"${DATA}")
     fi
@@ -2751,21 +2959,25 @@ function get_void() {
     echo "${URL}/${RELEASE}/${ISO} ${HASH}"
 }
 
-function get_vxlinux() {
-    local HASH=""
-    local ISO="vx-${RELEASE}.iso"
-    local URL="https://github.com/VX-Linux/main/releases/download/${RELEASE}"
-    HASH=$(web_pipe "${URL}/vx-${RELEASE}.md5" | cut -d' ' -f1)
-    echo "${URL}/${ISO} ${HASH}"
-}
-
 function get_zorin() {
     local HASH=""
     local ISO=""
-    local URL=""
-    # Process the URL redirections; required for Zorin
-    URL=$(web_redirect "https://zrn.co/${RELEASE}${EDITION}")
-    echo "${URL} ${HASH}"
+    local URL="https://plug-mirror.rcac.purdue.edu/zorin-iso/${RELEASE}"
+    local EDITION_NAME=""
+    # Convert edition code to ISO naming
+    case ${EDITION} in
+        core64) EDITION_NAME="Core-64-bit";;
+        lite64) EDITION_NAME="Lite-64-bit";;
+        education64) EDITION_NAME="Education-64-bit";;
+    esac
+    # Find the latest revision (r2, r1, or base)
+    ISO=$(web_pipe "${URL}/" | grep -o "Zorin-OS-[0-9.]*-${EDITION_NAME}[^\"]*\.iso" | grep -v Beta | sort -Vr | head -n 1)
+    if [ -z "${ISO}" ]; then
+        echo ""
+        return
+    fi
+    HASH=$(web_pipe "${URL}/SHA256SUMS.txt" | grep "${ISO}" | cut -d' ' -f1)
+    echo "${URL}/${ISO} ${HASH}"
 }
 
 function unattended_windows() {
@@ -3040,12 +3252,12 @@ function unattended_windows() {
         <SynchronousCommand wcm:action="add">
           <CommandLine>pnputil /add-driver E:\viogpudo\w10\amd64\viogpudo.inf /install</CommandLine>
           <Description>Install viogpudo driver</Description>
-          <Order>6</Order>
+          <Order>5</Order>
         </SynchronousCommand>
         <SynchronousCommand wcm:action="add">
           <CommandLine>cmd /c net accounts /maxpwage:unlimited</CommandLine>
           <Description>Local account passwords never expire</Description>
-          <Order>7</Order>
+          <Order>6</Order>
         </SynchronousCommand>
       </FirstLogonCommands>
     </component>
@@ -3402,7 +3614,10 @@ function create_vm() {
             if [[ ${ISO} = *".gz"* ]]; then
                 gzip -d "${VM_PATH}/${ISO}"
                 ISO="${ISO/.gz/}"
-            fi;;
+            fi
+            # Resize the raw image to provide space for Batocera's partition expansion
+            require_qemu_img
+            ${QEMU_IMG} resize -f raw "${VM_PATH}/${ISO}" 128G;;
         dragonflybsd)
             #  Could be other OS iso files compressed with bzip2 or gzip
             #  but for now we'll keep this to know cases
@@ -3412,6 +3627,7 @@ function create_vm() {
             fi;;
         easyos)
             if [[ ${ISO} = *".img"* ]]; then
+                require_qemu_img
                 ${QEMU_IMG} convert -f raw -O qcow2 "${VM_PATH}/${ISO}" "${VM_PATH}/disk.qcow2"
                 ISO="${ISO/.img/}"
             fi;;
@@ -3543,21 +3759,23 @@ Advanced usage:
   quickget --download ubuntu 22.04
 
 Arguments:
-  --download      <os> <release> [edition] : Download image; no VM configuration
-  --create-config <os> [path/url] [flags]  : Create VM config for an OS image
-  --open-homepage <os>                     : Open homepage for the OS
-  --show          [os]                     : Show OS information
-  --version                                : Show version
-  --help                                   : Show this help message
+   --arch           <arch>                    : Set architecture (arm64, aarch64, amd64, x86_64)
+   --download       <os> <release> [edition]  : Download image; no VM configuration
+   --create-config  <os> [path/url] [flags]   : Create VM config for an OS image
+   --open-homepage  <os>                      : Open homepage for the OS
+   --show           [os]                      : Show OS information
+   --version                                  : Show version
+   --help                                     : Show this help message
 ------------------------------------ Flags -------------------------------------
 --create-config:
-  --disable-unattended                     : Force quickget not to set up an unattended installation
+  --disable-unattended                        : Force quickget not to set up an unattended installation
 -------------------------- For testing & development ---------------------------
-  --url           [os] [release] [edition] : Show image URL(s)
-  --check         [os] [release] [edition] : Check image URL(s)
-  --list                                   : List all supported systems
-  --list-csv                               : List everything in csv format
-  --list-json                              : List everything in json format
+   --url            [os] [release] [edition]  : Show image URL(s)
+   --check          [os] [release] [edition]  : Check image URL(s)
+   --check-all-arch [os] [release] [edition]  : Check downloads for all architectures (amd64 and arm64)
+   --list                                     : List all supported systems
+   --list-csv                                 : List everything in csv format
+   --list-json                                : List everything in json format
 --------------------------------------------------------------------------------
 
 Supported Operating Systems:\n\n' "$(${QUICKEMU} --version)" "${CURL_VERSION}"
@@ -3574,6 +3792,9 @@ fi
 QUICKEMU=$(resolve_quickemu)
 I18NS=()
 OPERATION=""
+CHECK_ALL_ARCH="false"
+# Normalised host architecture for foreign arch detection
+NORMALISED_HOST_ARCH="${ARCH}"
 CURL=$(command -v curl)
 if [ ! -x "${CURL}" ]; then
     echo "ERROR! curl not found. Please install curl"
@@ -3581,17 +3802,34 @@ if [ ! -x "${CURL}" ]; then
 fi
 CURL_VERSION=$("${CURL}" --version | head -n 1 | cut -d' ' -f2)
 
-QEMU_IMG=$(command -v qemu-img)
-if [ ! -x "${QEMU_IMG}" ]; then
-    echo "ERROR! qemu-img not found. Please make sure qemu-img is installed."
-    exit 1
+#TODO: Deprecate `list`, `list_csv`, and `list_json` in favor of `--list`, `--list-csv`, and `--list-json`
+
+# Function to process --arch flag
+function parse_arch_flag() {
+    if [ "${1}" == "--arch" ] || [ "${1}" == "-arch" ]; then
+        case "${2}" in
+            arm64|aarch64) ARCH="arm64";;
+            amd64|x86_64) ARCH="amd64";;
+            *) echo "ERROR! Unsupported architecture: ${2}"; exit 1;;
+        esac
+        return 0  # Flag was found
+    fi
+    return 1  # Flag was not found
+}
+
+# Process --arch flag first if present (can be combined with other flags)
+if parse_arch_flag "${1}" "${2}"; then
+    shift 2
 fi
 
-#TODO: Deprecate `list`, `list_csv`, and `list_json` in favor of `--list`, `--list-csv`, and `--list-json`
 case "${1}" in
     --download|-download)
         OPERATION="download"
         shift
+        # Handle --arch after --download
+        if parse_arch_flag "${1}" "${2}"; then
+            shift 2
+        fi
         ;;
     --create-config|-create-config)
         OPERATION="config"
@@ -3622,6 +3860,10 @@ case "${1}" in
     --url|-url)
         OPERATION="show"
         shift
+        # Handle --arch after --url
+        if parse_arch_flag "${1}" "${2}"; then
+            shift 2
+        fi
         if [ -z "${1}" ]; then
             for OS in $(os_support); do
                 (test_all "${OS}")
@@ -3634,6 +3876,10 @@ case "${1}" in
     --check|-check)
         OPERATION="test"
         shift
+        # Handle --arch after --check
+        if parse_arch_flag "${1}" "${2}"; then
+            shift 2
+        fi
         if [ -z "${1}" ]; then
             for OS in $(os_support); do
                 (test_all "${OS}")
@@ -3641,6 +3887,25 @@ case "${1}" in
             exit 0
         elif [ -z "${2}" ]; then
             test_all "${1}"
+            exit 0
+        fi;;
+    --check-all-arch|-check-all-arch)
+        OPERATION="test"
+        CHECK_ALL_ARCH="true"
+        shift
+        if [ -z "${1}" ]; then
+            for CHECK_ARCH in amd64 arm64; do
+                ARCH="${CHECK_ARCH}"
+                for OS in $(os_support); do
+                    (test_all "${OS}")
+                done
+            done
+            exit 0
+        elif [ -z "${2}" ]; then
+            for CHECK_ARCH in amd64 arm64; do
+                ARCH="${CHECK_ARCH}"
+                test_all "${1}"
+            done
             exit 0
         fi;;
     --list-csv|-list-csv|list|list_csv) list_csv;;
@@ -3657,9 +3922,69 @@ fi
 
 os_supported
 
+# Handle --check-all-arch for specific release/edition
+if [ "${CHECK_ALL_ARCH}" == "true" ] && [ -n "${2}" ]; then
+    RELEASE="${2}"
+    EDITION="${3:-}"
+    for CHECK_ARCH in amd64 arm64; do
+        ARCH="${CHECK_ARCH}"
+        # Check architecture support before testing URL
+        if ! is_arch_supported "${OS}" "${ARCH}"; then
+            if [ -n "${EDITION}" ]; then
+                test_result "${OS}" "${RELEASE}" "${EDITION}" "" "SKIP" "(not available for ${ARCH})"
+            else
+                test_result "${OS}" "${RELEASE}" "" "" "SKIP" "(not available for ${ARCH})"
+            fi
+            continue
+        fi
+        # Validate release
+        case ${OS} in
+            *ubuntu-server*) validate_release releases_ubuntu-server;;
+            *ubuntu*) validate_release releases_ubuntu;;
+            *) validate_release "releases_${OS}";;
+        esac
+        # Generate and check URL
+        if [[ $(type -t "editions_${OS}") == function ]] && [ -n "${EDITION}" ]; then
+            URL=$(get_"${OS}" | cut -d' ' -f1 | head -n 1)
+        elif [ "${OS}" == "macos" ]; then
+            (get_macos)
+            continue
+        elif [[ "${OS}" == *"ubuntu-server"* ]]; then
+            (get_ubuntu-server)
+            continue
+        elif [[ "${OS}" == *"ubuntu"* ]]; then
+            (get_ubuntu)
+            continue
+        elif [[ "${OS}" == "windows"* ]]; then
+            test_result "${OS}" "${RELEASE}" "${EDITION}" "" "SKIP" "(Windows not supported in check mode)"
+            continue
+        else
+            URL=$(get_"${OS}" | cut -d' ' -f1 | head -n 1)
+        fi
+        CHECK=$(web_check "${URL}" && echo "PASS" || echo "FAIL")
+        test_result "${OS}" "${RELEASE}" "${EDITION}" "${URL}" "${CHECK}"
+    done
+    exit 0
+fi
+
+# Validate architecture support before attempting download
+# Skip for OSes with editions_* functions - they have edition-dependent arch support
+# and will be validated after EDITION is parsed
+if [[ $(type -t "editions_${OS}") != function ]]; then
+    if ! is_arch_supported "${OS}" "${ARCH}"; then
+        if [ "${OPERATION}" == "test" ] || [ "${OPERATION}" == "show" ]; then
+            test_result "${OS}" "${2:-}" "${3:-}" "" "SKIP" "(not available for ${ARCH})"
+            exit 0
+        else
+            echo "ERROR! $(pretty_name "${OS}") is not available for ${ARCH} architecture."
+            exit 1
+        fi
+    fi
+fi
+
 if [ -n "${2}" ]; then
     RELEASE="${2}"
-    VM_PATH="${OS}-${RELEASE}"
+    VM_PATH="${OS}-${RELEASE}$(arch_suffix)"
     # If the OS has an editions_() function, use it.
     if [[ $(type -t "editions_${OS}") == function ]]; then
         validate_release "releases_${OS}"
@@ -3681,8 +4006,18 @@ if [ -n "${2}" ]; then
             echo -e "\nERROR! You must specify an edition."
             exit 1
         fi
+        # Now that EDITION is known, validate architecture support
+        if ! is_arch_supported "${OS}" "${ARCH}"; then
+            if [ "${OPERATION}" == "test" ] || [ "${OPERATION}" == "show" ]; then
+                test_result "${OS}" "${RELEASE}" "${EDITION}" "" "SKIP" "(not available for ${ARCH})"
+                exit 0
+            else
+                echo "ERROR! $(pretty_name "${OS}") ${EDITION} is not available for ${ARCH} architecture."
+                exit 1
+            fi
+        fi
         handle_missing
-        VM_PATH="${OS}-${RELEASE}-${EDITION}"
+        VM_PATH="${OS}-${RELEASE}-${EDITION}$(arch_suffix)"
         create_vm "$("get_${OS}" "${EDITION}")"
     elif [ "${OS}" == "macos" ]; then
         # macOS doesn't use create_vm()
@@ -3705,7 +4040,7 @@ if [ -n "${2}" ]; then
             if ! is_valid_language "${I18N}"; then
                 error_not_supported_lang
             fi
-            VM_PATH="$(echo "${OS}-${RELEASE}-${I18N// /-}" | tr -d '()')"
+            VM_PATH="$(echo "${OS}-${RELEASE}-${I18N// /-}" | tr -d '()')$(arch_suffix)"
         fi
         validate_release "releases_${OS}"
         get_windows
