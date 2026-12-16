@@ -760,8 +760,8 @@ function editions_endless() {
 
 function releases_fedora() {
     #shellcheck disable=SC2046,SC2005
-    # Filter out EOL release 41
-    echo $(web_pipe "https://getfedora.org/releases.json" | jq -r 'map(.version) | unique | .[]' | sed 's/ /_/g' | sort -r | grep -v '^41$')
+    # Filter out EOL release 43, and any Beta whose final release is listed (the Beta download path is removed upstream)
+    echo $(web_pipe "https://getfedora.org/releases.json" | jq -r 'map(.version) | unique | . as $v | map(select(endswith(" Beta") and (sub(" Beta$"; "") | IN($v[])) | not)) | .[]' | sed 's/ /_/g' | sort -r | grep -v '^43$')
 }
 
 function editions_fedora() {
@@ -1247,7 +1247,7 @@ function arch_debian() {
 
 function arch_fedora() {
     case "${EDITION}" in
-        Onyx) echo "amd64";;
+        Budgie|Budgie-Atomic|Cinnamon|LXDE|Mate|Onyx|Sericea|Sway|Sway-Atomic) echo "amd64";;
         *) echo "amd64 arm64";;
     esac
 }
