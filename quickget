@@ -907,9 +907,9 @@ function releases_netboot() {
 }
 
 function releases_netbsd() {
-    # V8 is EOL so filter it out
+    # Upstream supports only the latest point release of the two newest series
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://cdn.netbsd.org/pub/NetBSD/iso/" | grep -o -E '"[[:digit:]]+\.[[:digit:]]+/"' | tr -d '"/' | grep -v ^8 | sort -nr | head -n 4)
+    echo $(web_pipe "https://cdn.netbsd.org/pub/NetBSD/iso/" | grep -o -E '"[[:digit:]]+\.[[:digit:]]+/"' | tr -d '"/' | sort -t. -k1,1nr -k2,2nr | awk -F. '!seen[$1]++' | head -n 2)
 }
 
 function releases_nitrux() {
