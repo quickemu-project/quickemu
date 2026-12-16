@@ -20,7 +20,8 @@ forms:
 \f[CR]key=\(dqvalue\(dq\f[R], \f[CR]key=\(aqvalue\(aq\f[R],
 \f[CR]key=value\f[R] or \f[CR]key=\f[R] (empty)
 .IP \(bu 2
-\f[CR]key+=\(dqvalue\(dq\f[R] (append to a scalar)
+\f[CR]key+=\(dqvalue\(dq\f[R], \f[CR]key+=\(aqvalue\(aq\f[R],
+\f[CR]key+=value\f[R] (append to a scalar)
 .IP \(bu 2
 \f[CR]key=(\(dqitem\(dq ...)\f[R] or \f[CR]key+=(\(dqitem\(dq ...)\f[R]
 (lists; only \f[CR]port_forwards\f[R] and \f[CR]usb_devices\f[R] are
@@ -33,23 +34,31 @@ Scalar values must not contain \f[CR]$\f[R], \f[CR]\(ga\f[R],
 Anything else \(em including shell syntax, command substitution or
 trailing commands \(em is rejected.
 .SH OPTIONS
-These are the options and defaults for the <vm>.conf file
+These are the accepted keys and defaults for the <vm>.conf file.
+Any key not listed here is rejected.
 .IP
 .EX
 # Lowercase variables are used in the VM config file only
+arch=\(dq\(dq
 boot=\(dqefi\(dq
+bridge=\(dq\(dq
 cpu_cores=\(dq\(dq
+cpu_model=\(dq\(dq
+disk_format=\(dqqcow2\(dq
 disk_img=\(dq\(dq
 disk_size=\(dq\(dq
 display=\(dq\(dq
 extra_args=\(dq\(dq
 fixed_iso=\(dq\(dq
 floppy=\(dq\(dq
+gl=\(dq\(dq
 guest_os=\(dqlinux\(dq
+height=\(dq\(dq
 img=\(dq\(dq
 iso=\(dq\(dq
 macaddr=\(dq\(dq
 macos_release=\(dq\(dq
+max_outputs=\(dq\(dq
 network=\(dq\(dq
 port_forwards=()
 preallocation=\(dqoff\(dq
@@ -61,6 +70,7 @@ viewer=\(dq\(dq    # empty: spicy, else remote\-viewer, else none, whichever is 
 viewer_extra_args=\(dq\(dq
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
 vulkan=\(dqoff\(dq
+width=\(dq\(dq
 ssh_port=\(dq\(dq
 spice_port=\(dq\(dq
 public_dir=\(dq\(dq  # empty: no file sharing
@@ -76,6 +86,9 @@ keyboard=\(dqusb\(dq
 keyboard_layout=\(dqen\-us\(dq
 # options: ps2, usb, tablet, virtio
 mouse=\(dqtablet\(dq
+# options: hda\-duplex, hda\-micro, hda\-output
+sound_card=\(dq\(dq
+sound_duplex=\(dqhda\-micro\(dq
 .EE
 .SH EXAMPLES
 .IP

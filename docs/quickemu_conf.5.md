@@ -24,7 +24,7 @@ Each non-comment line must be a single assignment using one of these
 forms:
 
 - `key="value"`, `key='value'`, `key=value` or `key=` (empty)
-- `key+="value"` (append to a scalar)
+- `key+="value"`, `key+='value'`, `key+=value` (append to a scalar)
 - `key=("item" ...)` or `key+=("item" ...)` (lists; only
   `port_forwards` and `usb_devices` are list options)
 
@@ -35,23 +35,31 @@ substitution or trailing commands — is rejected.
 
 # OPTIONS
 
-These are the options and defaults for the \<vm\>.conf file
+These are the accepted keys and defaults for the \<vm\>.conf file.
+Any key not listed here is rejected.
 
 ``` shell
 # Lowercase variables are used in the VM config file only
+arch=""
 boot="efi"
+bridge=""
 cpu_cores=""
+cpu_model=""
+disk_format="qcow2"
 disk_img=""
 disk_size=""
 display=""
 extra_args=""
 fixed_iso=""
 floppy=""
+gl=""
 guest_os="linux"
+height=""
 img=""
 iso=""
 macaddr=""
 macos_release=""
+max_outputs=""
 network=""
 port_forwards=()
 preallocation="off"
@@ -63,6 +71,7 @@ viewer=""    # empty: spicy, else remote-viewer, else none, whichever is install
 viewer_extra_args=""
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
 vulkan="off"
+width=""
 ssh_port=""
 spice_port=""
 public_dir=""  # empty: no file sharing
@@ -78,6 +87,9 @@ keyboard="usb"
 keyboard_layout="en-us"
 # options: ps2, usb, tablet, virtio
 mouse="tablet"
+# options: hda-duplex, hda-micro, hda-output
+sound_card=""
+sound_duplex="hda-micro"
 ```
 
 # EXAMPLES

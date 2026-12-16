@@ -3860,6 +3860,8 @@ function create_vm() {
     local URL="${URL_HASH[0]}"
     local HASH="${URL_HASH[1]}"
     local ISO="${URL##*/}"
+    # Drop any URL query (e.g. GitLab ?job=...) before treating it as a file name
+    ISO="${ISO%%\?*}"
     if ! safe_image_name "${ISO}"; then
         echo "ERROR! Unsafe image file name '${ISO}' in ${URL}"
         echo "       File names must match [A-Za-z0-9(][A-Za-z0-9._+()% -]* to be written into the VM configuration."
@@ -3868,7 +3870,7 @@ function create_vm() {
     #echo "${URL}"
     #echo "${ISO}"
     #echo "${HASH}"
-    web_get "${URL}" "${VM_PATH}"
+    web_get "${URL}" "${VM_PATH}" "${ISO}"
     if [ -n "${HASH}" ]; then
         check_hash "${ISO}" "${HASH}"
     fi
