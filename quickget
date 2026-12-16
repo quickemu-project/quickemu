@@ -2524,6 +2524,7 @@ function get_openindiana() {
 function get_opensuse() {
     local HASH=""
     local ISO=""
+    local SUM="sha256"
     local URL=""
     if [ "${RELEASE}" == "tumbleweed" ]; then
         ISO="openSUSE-Tumbleweed-DVD-x86_64-Current.iso"
@@ -2534,8 +2535,9 @@ function get_opensuse() {
     else
         ISO="Leap-${RELEASE}-offline-installer-x86_64.install.iso"
         URL="https://download.opensuse.org/distribution/leap/${RELEASE}/offline"
+        SUM="sha512"
     fi
-    HASH=$(web_pipe "${URL}/${ISO}.sha256" | awk '{if(NR==4) print $0}' | cut -d' ' -f1)
+    HASH=$(web_pipe "${URL}/${ISO}.${SUM}" | head -n 1 | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
