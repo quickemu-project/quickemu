@@ -1866,8 +1866,11 @@ function get_artixlinux() {
     local HASH=""
     local ISO=""
     local URL="https://iso.artixlinux.org/iso"
-    ISO="artix-${EDITION}-${RELEASE}-x86_64.iso"
-    HASH=$(web_pipe "${URL}/sha256sums" | grep "${ISO}")
+    local LINE=""
+    # Editions can carry different build dates, so take the newest ISO for this edition.
+    LINE=$(web_pipe "${URL}/sha256sums" | grep -E " artix-${EDITION}-[0-9]{8}-x86_64\.iso$" | sort -k2 | tail -n 1)
+    HASH=$(echo "${LINE}" | cut -d' ' -f1)
+    ISO=$(echo "${LINE}" | awk '{print $2}')
     echo "${URL}/${ISO} ${HASH}"
 }
 
