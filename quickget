@@ -101,7 +101,6 @@ function os_info() {
         proxmox-ve)       INFO="Proxmox VE|-|https://proxmox.com/en/proxmox-virtual-environment/|Proxmox Virtual Environment is a complete, open-source server management platform for enterprise virtualization.";;
         pureos)           INFO="PureOS|-|https://www.pureos.net/|A fully free/libre and open source GNU/Linux operating system, endorsed by the Free Software Foundation.";;
         reactos)          INFO="ReactOS|-|https://reactos.org/|Imagine running your favorite Windows applications and drivers in an open-source environment you can trust.";;
-        rebornos)         INFO="RebornOS|-|https://rebornos.org/|Aiming to make Arch Linux as user friendly as possible by providing interface solutions to things you normally have to do in a terminal.";;
         rockylinux)       INFO="Rocky Linux|-|https://rockylinux.org/|Open-source enterprise operating system designed to be 100% bug-for-bug compatible with Red Hat Enterprise Linux®.";;
         siduction)        INFO="Siduction|-|https://siduction.org/|Operating system based on the Linux kernel and the GNU project. In addition, there are applications and libraries from Debian.";;
         slackware)        INFO="Slackware|-|http://www.slackware.com/|Advanced Linux operating system, designed with the twin goals of ease of use and stability as top priorities.";;
@@ -530,7 +529,6 @@ function os_support() {
     proxmox-ve \
     pureos \
     reactos \
-    rebornos \
     rockylinux \
     siduction \
     slackware \
@@ -741,7 +739,7 @@ function releases_easyos() {
 
 
 function releases_elementary() {
-    echo 8.1 8.0 7.1 7.0
+    echo 8.1
 }
 
 function releases_endeavouros() {
@@ -760,8 +758,8 @@ function editions_endless() {
 
 function releases_fedora() {
     #shellcheck disable=SC2046,SC2005
-    # Filter out EOL release 41
-    echo $(web_pipe "https://getfedora.org/releases.json" | jq -r 'map(.version) | unique | .[]' | sed 's/ /_/g' | sort -r | grep -v '^41$')
+    # Filter out EOL release 43, and any Beta whose final release is listed (the Beta download path is removed upstream)
+    echo $(web_pipe "https://getfedora.org/releases.json" | jq -r 'map(.version) | unique | . as $v | map(select(endswith(" Beta") and (sub(" Beta$"; "") | IN($v[])) | not)) | .[]' | sed 's/ /_/g' | sort -r | grep -v '^43$')
 }
 
 function editions_fedora() {
@@ -837,6 +835,10 @@ function releases_kdeneon() {
     echo user testing unstable
 }
 
+function editions_kdeneon() {
+    echo desk big ko mobile
+}
+
 function releases_kolibrios() {
     echo latest
 }
@@ -850,7 +852,7 @@ function releases_linuxlite() {
 }
 
 function releases_linuxmint() {
-    echo 22.1 22 21.3 21.2 21.1 21 20.3 20.2
+    echo 22.3 22.2 22.1 22 21.3 21.2 21.1 21
 }
 
 function editions_linuxmint() {
@@ -862,7 +864,7 @@ function editions_lmde() {
 }
 
 function releases_lmde() {
-    echo 6
+    echo 7
 }
 
 function releases_maboxlinux() {
@@ -874,7 +876,7 @@ function releases_macos() {
 }
 
 function releases_mageia() {
-    echo 9
+    echo 10
 }
 
 function editions_mageia() {
@@ -886,7 +888,7 @@ function editions_manjaro() {
 }
 
 function releases_manjaro() {
-    echo xfce gnome plasma cinnamon i3 sway
+    echo xfce gnome plasma cinnamon sway
 }
 
 function releases_mxlinux() {
@@ -903,9 +905,9 @@ function releases_netboot() {
 }
 
 function releases_netbsd() {
-    # V8 is EOL so filter it out
+    # Upstream supports only the latest point release of the two newest series
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://cdn.netbsd.org/pub/NetBSD/iso/" | grep -o -E '"[[:digit:]]+\.[[:digit:]]+/"' | tr -d '"/' | grep -v ^8 | sort -nr | head -n 4)
+    echo $(web_pipe "https://cdn.netbsd.org/pub/NetBSD/iso/" | grep -o -E '"[[:digit:]]+\.[[:digit:]]+/"' | tr -d '"/' | sort -t. -k1,1nr -k2,2nr | awk -F. '!seen[$1]++' | head -n 2)
 }
 
 function releases_nitrux() {
@@ -933,10 +935,17 @@ function releases_openbsd() {
 }
 
 function releases_openindiana() {
-    #shellcheck disable=SC2046,SC2005
-    #echo $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep link | cut -d'/' -f 1 | cut -d '"' -f4 | sort -r | tail -n +2 | head -n 5)
-    echo $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep 'href="./2' | cut -d'/' -f 2 | sort -r |  head -n 5)
-
+    # Only return releases that have ISO files available
+    local RELEASES=""
+    local COUNT=0
+    for REL in $(web_pipe "https://dlc.openindiana.org/isos/hipster/" | grep 'href="./2' | cut -d'/' -f 2 | sort -r); do
+        if web_pipe "https://dlc.openindiana.org/isos/hipster/${REL}/" | grep -q 'href="./OI-hipster-.*\.iso"'; then
+            RELEASES="${RELEASES} ${REL}"
+            COUNT=$((COUNT + 1))
+            [ "${COUNT}" -eq 5 ] && break
+        fi
+    done
+    echo "${RELEASES}"
 }
 
 function editions_openindiana() {
@@ -945,7 +954,7 @@ function editions_openindiana() {
 
 function releases_opensuse() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://download.opensuse.org/distribution/leap/" | grep 'class="name"' | cut -d '/' -f2 | grep -v 42 | sort -r) microos tumbleweed
+    echo $(web_pipe "https://download.opensuse.org/distribution/leap/" | grep 'class="name"' | cut -d '/' -f2 | grep -v -E '^(15|42)\.' | sort -r) microos tumbleweed
 }
 
 function releases_oraclelinux() {
@@ -983,7 +992,7 @@ function releases_peppermint() {
 }
 
 function editions_peppermint() {
-    echo devuan-xfce devuan-gnome debian-xfce debian-gnome
+    echo devuan-xfce debian-xfce
 }
 
 function releases_popos() {
@@ -1027,13 +1036,10 @@ function releases_reactos() {
     echo latest
 }
 
-function releases_rebornos() {
-    echo latest
-}
-
 function releases_rockylinux() {
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "http://dl.rockylinux.org/vault/rocky/" | grep "class=\"link" | grep -v -e 'full' -e  'RC' -e  'ISO' -e 'Parent' | cut -d'"' -f4 | tr -d / | sort -ru)
+    # Only the latest minor release of each major version is supported
+    echo $(web_pipe "https://dl.rockylinux.org/pub/rocky/" | grep -o 'href="[0-9]*\.[0-9]*/"' | cut -d'"' -f2 | tr -d / | sort -rV | awk -F. '!seen[$1]++')
 }
 
 function editions_rockylinux() {
@@ -1046,8 +1052,16 @@ function releases_siduction() {
 
 function editions_siduction() {
     #shellcheck disable=SC2046,SC2005
-    NAME=$(web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/" | grep folder | cut -d'"' -f8 | tr -d '/')
-    web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/${NAME}/" | grep folder | cut -d'"' -f8 | tr -d '/' | sort -u
+    local EDITION=""
+    local NAME=""
+    local URL="https://mirror.math.princeton.edu/pub/siduction/iso"
+    NAME=$(web_pipe "${URL}/" | grep folder | cut -d'"' -f8 | tr -d '/')
+    # Edition folders can hold an image from an earlier release; skip those.
+    for EDITION in $(web_pipe "${URL}/${NAME}/" | grep folder | cut -d'"' -f8 | tr -d '/' | sort -u); do
+        if web_pipe "${URL}/${NAME}/${EDITION}/" | grep -q -- "-${NAME}-${EDITION}-amd64-[0-9]*\.iso\""; then
+            echo "${EDITION}"
+        fi
+    done
 }
 
 function releases_slackware() {
@@ -1090,9 +1104,9 @@ function releases_sparkylinux() {
 function editions_sparkylinux() {
     #shellcheck disable=SC2046,SC2005
     if [ -z "${RELEASE}" ]; then
-        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
+        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-.*-x86_64-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
     else
-        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-${RELEASE}-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
+        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-${RELEASE}-x86_64-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
     fi
 
 }
@@ -1118,7 +1132,7 @@ function editions_tinycore() {
 }
 
 function releases_trisquel() {
-    echo 11.0 10.0.1
+    echo 12.0 11.0.1
 }
 
 function editions_trisquel() {
@@ -1225,9 +1239,13 @@ function arch_debian() {
     esac
 }
 
+function arch_elementary() {
+    echo "amd64 arm64"
+}
+
 function arch_fedora() {
     case "${EDITION}" in
-        Onyx) echo "amd64";;
+        Budgie|Budgie-Atomic|Cinnamon|LXDE|Mate|Onyx|Sericea|Sway|Sway-Atomic) echo "amd64";;
         *) echo "amd64 arm64";;
     esac
 }
@@ -1237,7 +1255,7 @@ function arch_ubuntu-server() {
 }
 
 function arch_ubuntu() {
-    # Ubuntu Desktop ARM64 only available from 25.10 onwards
+    # Ubuntu Desktop ARM64 is available for 24.04 LTS and from 25.10 onwards
     local MAJOR MINOR
     # When RELEASE is unset (initial arch check), return all supported architectures
     # Actual validation happens in get_ubuntu() when release is known
@@ -1245,15 +1263,20 @@ function arch_ubuntu() {
         echo "amd64 arm64"
         return
     fi
-    # Non-numeric releases (daily-live, etc.) default to amd64 only
+    # The development series daily-live image is published for ARM64
+    if [ "${RELEASE}" == "daily-live" ]; then
+        echo "amd64 arm64"
+        return
+    fi
+    # Other non-numeric releases (jammy-daily, etc.) default to amd64 only
     if [[ ! "${RELEASE}" =~ ^[0-9]+\.[0-9]+$ ]]; then
         echo "amd64"
         return
     fi
     MAJOR="${RELEASE%%.*}"
     MINOR="${RELEASE##*.}"
-    # 25.10 and later support ARM64
-    if [ "${MAJOR}" -gt 25 ] || { [ "${MAJOR}" -eq 25 ] && [ "${MINOR}" -ge 10 ]; }; then
+    # 24.04 LTS and 25.10 or later support ARM64
+    if [ "${RELEASE}" == "24.04" ] || [ "${MAJOR}" -gt 25 ] || { [ "${MAJOR}" -eq 25 ] && [ "${MINOR}" -ge 10 ]; }; then
         echo "amd64 arm64"
     else
         echo "amd64"
@@ -1866,8 +1889,11 @@ function get_artixlinux() {
     local HASH=""
     local ISO=""
     local URL="https://iso.artixlinux.org/iso"
-    ISO="artix-${EDITION}-${RELEASE}-x86_64.iso"
-    HASH=$(web_pipe "${URL}/sha256sums" | grep "${ISO}")
+    local LINE=""
+    # Editions can carry different build dates, so take the newest ISO for this edition.
+    LINE=$(web_pipe "${URL}/sha256sums" | grep -E " artix-${EDITION}-[0-9]{8}-x86_64\.iso$" | sort -k2 | tail -n 1)
+    HASH=$(echo "${LINE}" | cut -d' ' -f1)
+    ISO=$(echo "${LINE}" | awk '{print $2}')
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -1942,8 +1968,10 @@ function get_bunsenlabs() {
 function get_cachyos() {
     local HASH=""
     local URL=""
-    URL="$(web_pipe "https://cachyos.org/download/" | tr '&' '\n' | grep "ISO/${EDITION}" | grep -v 'iso.sha' | grep -v 'iso.sig' | cut -d';' -f2)"
-    HASH=$(web_pipe "${URL}.sha256" | cut -d' ' -f1)
+    URL="$(web_pipe "https://cachyos.org/download/" | grep -oE "https://iso\.cachyos\.org/${EDITION}/[0-9]+/cachyos-${EDITION}-linux-[0-9]+\.iso" | head -n 1)"
+    if [ -n "${URL}" ]; then
+        HASH=$(web_pipe "${URL}.sha256" | cut -d' ' -f1)
+    fi
     echo "${URL} ${HASH}"
 }
 
@@ -2055,21 +2083,11 @@ function get_easyos() {
 function get_elementary() {
     # Hash and ISO filename can be obtained from the below URL
     # https://elementary.io/docs/installation#verify-your-download
-    local HASH=""
-    local STAMP
-    case ${RELEASE} in
-        7.0) STAMP=".20230129rc";;
-        7.1) STAMP=".20230926rc";;
-        8.0) STAMP=".20241122rc";;
-        8.1)
-            STAMP="-amd64.20251211"
-            HASH="eee6cad081664717681bec767fbfe1aa1fd920938fedad6c83b41fd341e8f306"
-            ;;
-    esac
-
-    local ISO="elementaryos-${RELEASE}-stable${STAMP}.iso"
-    local URL="https://ams3.dl.elementary.io/download"
-    echo "${URL}/$(date +%s | base64)/${ISO} ${HASH}"
+    local HASH="bda93040d08c05911fb159f8150bf8f4ef2db6567ef6e2acd197cb6f395d3446"
+    [ "${ARCH}" == "arm64" ] && HASH="85116d48c406ae7cd60c936050a099d4b8610321273f6f0a694796db4d4e86ba"
+    local ISO="elementaryos-${RELEASE}-stable-${ARCH}.20260219.iso"
+    local URL="https://dl.elementaryos.org"
+    echo "${URL}/$(printf '%s' "$(date +%s)" | base64)/${ISO} ${HASH}"
 }
 
 function get_endeavouros() {
@@ -2180,7 +2198,7 @@ function get_garuda() {
 function get_gentoo() {
     local HASH=""
     local ISO=""
-    local URL="https://mirrors.kernel.org/gentoo/releases/amd64/autobuilds"
+    local URL="https://distfiles.gentoo.org/releases/amd64/autobuilds"
     case ${EDITION} in
         minimal) ISO=$(web_pipe "${URL}/${RELEASE}-iso.txt" | grep install | cut -d' ' -f1);;
         livegui) ISO=$(web_pipe "${URL}/${RELEASE}-iso.txt" | grep livegui | cut -d' ' -f1);;
@@ -2243,9 +2261,8 @@ function get_kali() {
 function get_kdeneon() {
     local HASH=""
     local ISO=""
-    local URL="https://files.kde.org/neon/images/${RELEASE}/current"
-    ISO=$(web_pipe "${URL}/neon-${RELEASE}-current.sha256sum" | cut -d' ' -f3-)
-    HASH=$(web_pipe "${URL}/neon-${RELEASE}-current.sha256sum" | cut -d' ' -f1)
+    local URL="https://files.kde.org/neon/images/${EDITION}/${RELEASE}/current"
+    read -r HASH ISO <<< "$(web_pipe "${URL}/neon-${RELEASE}-${EDITION}-current.sha256sum")"
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2268,7 +2285,7 @@ function get_linuxlite() {
 function get_linuxmint() {
     local HASH=""
     local ISO="linuxmint-${RELEASE}-${EDITION}-64bit.iso"
-    local URL="https://mirrors.kernel.org/linuxmint/stable/${RELEASE}"
+    local URL="https://pub.linuxmint.io/stable/${RELEASE}"
     HASH=$(web_pipe "${URL}/sha256sum.txt" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
@@ -2276,7 +2293,7 @@ function get_linuxmint() {
 function get_lmde() {
     local HASH=""
     local ISO="lmde-${RELEASE}-${EDITION}-64bit.iso"
-    local URL="https://mirrors.kernel.org/linuxmint/debian"
+    local URL="https://pub.linuxmint.io/debian"
     HASH=$(web_pipe "${URL}/sha256sum.txt" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
@@ -2442,30 +2459,20 @@ function get_mageia() {
 function get_manjaro() {
     local HASH=""
     local ISO=""
-    local MANIFEST=""
     local URL=""
-    local TYPE="official"
-    MANIFEST="$(web_pipe https://gitlab.manjaro.org/web/iso-info/-/raw/master/file-info.json)"
-    case "${RELEASE}" in
-        sway)
-            MANIFEST="$(web_pipe https://mirror.manjaro-sway.download/manjaro-sway/release.json)"
-            TYPE="sway"
-            ;;
-        cinnamon|i3) TYPE="community";;
-    esac
-
-    if [ "${EDITION}" == "minimal" ] && [ "${TYPE}" != "sway" ]; then
-        EDITION=".minimal"
-    else
-        EDITION=""
-    fi
-
     if [ "${RELEASE}" == "sway" ]; then
-        URL=$(echo "${MANIFEST}" | jq -r '.[] | select(.name|test("^manjaro-sway-.*[.]iso$")) | .url')
+        ISO="$(web_pipe https://sway.manjaro.download/iso/ | grep -oE '/iso/[0-9]+/manjaro-sway-[^"]+[.]iso' | sort | tail -1)"
+        URL="https://sway.manjaro.download${ISO}"
+        HASH=$(web_pipe "${URL%/*}/SHA256SUMS" | grep -F "${URL##*/}" | cut -d' ' -f1)
     else
-        URL="$(echo "${MANIFEST}" | jq -r ."${TYPE}.${RELEASE}${EDITION}".image)"
+        URL="$(web_pipe https://manjaro.org/products/download/x86/_payload.json | grep -oE "https://download[.]manjaro[.]org/${RELEASE/plasma/kde}/[^\"]+[.]iso")"
+        if [ "${EDITION}" == "minimal" ]; then
+            URL="$(grep -m1 -e "-minimal-" <<< "${URL}")"
+        else
+            URL="$(grep -m1 -v -e "-minimal-" <<< "${URL}")"
+        fi
+        HASH=$(web_pipe "${URL}.sha512" | cut -d' ' -f1)
     fi
-    HASH=$(web_pipe "${URL}.sha512" | cut -d' ' -f1)
     echo "${URL} ${HASH}"
 }
 
@@ -2547,6 +2554,7 @@ function get_openindiana() {
 function get_opensuse() {
     local HASH=""
     local ISO=""
+    local SUM="sha256"
     local URL=""
     if [ "${RELEASE}" == "tumbleweed" ]; then
         ISO="openSUSE-Tumbleweed-DVD-x86_64-Current.iso"
@@ -2554,17 +2562,12 @@ function get_opensuse() {
     elif [ "${RELEASE}" == "microos" ]; then
         ISO="openSUSE-MicroOS-DVD-x86_64-Current.iso"
         URL="https://download.opensuse.org/tumbleweed/iso"
-    elif [ "${RELEASE}" == 15.0 ] || [ "${RELEASE}" == 15.1 ]; then
-        ISO="openSUSE-Leap-${RELEASE}-DVD-x86_64.iso"
-        URL="https://download.opensuse.org/distribution/leap/${RELEASE}/iso"
-    elif [ "${RELEASE}" == 16.0 ]; then
+    else
         ISO="Leap-${RELEASE}-offline-installer-x86_64.install.iso"
         URL="https://download.opensuse.org/distribution/leap/${RELEASE}/offline"
-    else
-        ISO="openSUSE-Leap-${RELEASE}-DVD-x86_64-Current.iso"
-        URL="https://download.opensuse.org/distribution/leap/${RELEASE}/iso"
+        SUM="sha512"
     fi
-    HASH=$(web_pipe "${URL}/${ISO}.sha256" | awk '{if(NR==4) print $0}' | cut -d' ' -f1)
+    HASH=$(web_pipe "${URL}/${ISO}.${SUM}" | head -n 1 | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2593,38 +2596,25 @@ function get_parrotsec() {
 }
 
 function get_pclinuxos() {
-    local URL="https://ftp.fau.de/pclinuxos/pclinuxos/iso"
+    local URL="https://ftp.fau.de/pclinuxos/iso"
     local HASH=""
     local ISO=""
-    # Find the latest ISO for this edition dynamically
-    ISO=$(web_pipe "${URL}/" | grep -o "pclinuxos64-${EDITION}-[0-9.]\+\.iso" | sort -Vr | head -n 1)
+    # Find the latest ISO for this edition dynamically; upstream uses MATE and XFCE in upper case
+    ISO=$(web_pipe "${URL}/" | grep -oi "pclinuxos64-${EDITION}-[0-9.]\+\.iso" | sort -Vr | head -n 1)
     if [ -z "${ISO}" ]; then
         echo ""
         return
     fi
-    HASH=$(web_pipe "${URL}/${ISO}.md5sum" | head -c 32)
+    HASH=$(web_pipe "${URL}/${ISO%.iso}.md5sum" | head -c 32)
     echo "${URL}/${ISO} ${HASH}"
 }
 
 function get_peppermint() {
     local HASH=""
     local ISO=""
-    local URL="https://sourceforge.net/projects/peppermintos/files/isos"
-    case ${EDITION} in
-        devuan-xfce)
-            ISO="PeppermintOS-devuan_64_xfce.iso"
-            URL="${URL}/XFCE";;
-        debian-xfce)
-            ISO="PeppermintOS-Debian-64.iso"
-            URL="${URL}/XFCE";;
-        devuan-gnome)
-            ISO="PeppermintOS-devuan_64_gfb.iso"
-            URL="${URL}/Gnome_FlashBack";;
-        debian-gnome)
-            ISO="PeppermintOS-Debian_64_gfb.iso"
-            URL="${URL}/Gnome_FlashBack";;
-    esac
-    HASH=$(web_pipe "${URL}/${ISO}-sha512.checksum" | grep "${ISO}" | cut -d' ' -f1)
+    local URL="https://sourceforge.net/projects/peppermintos/files/isos/XFCE"
+    ISO="peppermint_${EDITION%-xfce}-amd64.iso"
+    HASH=$(web_pipe "${URL}/${ISO}.sha512" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2694,37 +2684,26 @@ function get_reactos() {
     echo "${URL} ${HASH}"
 }
 
-function get_rebornos() {
-    local HASH=""
-    local ISO=""
-    ISO=$(web_pipe "https://meta.cdn.soulharsh007.dev/RebornOS-ISO?format=json" | jq -r ".url")
-    HASH=$(web_pipe "https://meta.cdn.soulharsh007.dev/RebornOS-ISO?format=json" | jq -r ".md5")
-    echo "${ISO} ${HASH}"
-}
-
 function get_rockylinux() {
     if { [[ "${RELEASE}" =~ ^8. ]] || [[ "${RELEASE}" =~ ^10. ]]; } && [[ "${EDITION}" == "dvd" ]]; then
         EDITION="dvd1"
     fi
     local HASH=""
     local ISO="Rocky-${RELEASE}-x86_64-${EDITION}.iso"
-    local URL="https://dl.rockylinux.org/vault/rocky/${RELEASE}/isos/x86_64"
+    local URL="https://dl.rockylinux.org/pub/rocky/${RELEASE}/isos/x86_64"
     HASH=$(web_pipe "${URL}/CHECKSUM" | grep "SHA256" | grep "${ISO})" | cut -d' ' -f4)
     echo "${URL}/${ISO} ${HASH}"
 }
 
 function get_siduction() {
     local HASH=""
-    local DATE=""
     local ISO=""
     local NAME=""
     local URL=""
     NAME=$(web_pipe "https://mirror.math.princeton.edu/pub/siduction/iso/" | grep folder | cut -d'"' -f8 | tr -d '/')
     URL="https://mirrors.dotsrc.org/siduction/iso/${NAME}/${EDITION}"
-    DATE=$(web_pipe "${URL}"| grep .iso.md5 | cut -d'-' -f6 | cut -d'.' -f1)
-    HASH=$(web_pipe "${URL}/${ISO}.md5" | cut -d' ' -f1)
-    VERSION=$(web_pipe "${URL}"| grep .iso.md5 | cut -d'-' -f2)
-    ISO="siduction-${VERSION}-${NAME}-${EDITION}-amd64-${DATE}.iso"
+    ISO=$(web_pipe "${URL}/" | grep -o "siduction-[^\"]*-${NAME}-${EDITION}-amd64-[0-9]*\.iso\"" | tr -d '"' | sort -u | tail -1)
+    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2811,7 +2790,7 @@ function get_tails() {
     local JSON=""
     local HASH=""
     local URL=""
-    JSON="$(web_pipe "https://tails.boum.org/install/v2/Tails/amd64/${RELEASE}/latest.json")"
+    JSON="$(web_pipe "https://tails.net/install/v2/Tails/amd64/${RELEASE}/latest.json")"
     URL=$(echo "${JSON}" | jq -r '.installations[0]."installation-paths"[]|select(.type=="iso")|."target-files"[0].url')
     HASH=$(echo "${JSON}" | jq -r '.installations[0]."installation-paths"[]|select(.type=="iso")|."target-files"[0].sha256')
     echo "${URL} ${HASH}"
@@ -2839,7 +2818,7 @@ function get_trisquel() {
         kde) ISO="triskel_${RELEASE}_amd64.iso";;
         sugar) ISO="trisquel-sugar_${RELEASE}_amd64.iso";;
     esac
-    HASH=$(web_pipe "${URL}/${ISO}.sha1" | grep "${ISO}" | cut -d' ' -f1)
+    HASH=$(web_pipe "${URL}/${ISO}.sha256" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2861,7 +2840,10 @@ function get_ubuntu-server() {
     local URL=""
 
     if [[ "${RELEASE}" == "daily"* ]]; then
-        URL="https://cdimage.ubuntu.com/${OS}/${RELEASE}/current"
+        # Daily images are published per development series
+        local SERIES=""
+        SERIES=$(web_pipe https://api.launchpad.net/devel/ubuntu | jq -r '.current_series_link | split("/") | last')
+        URL="https://cdimage.ubuntu.com/${OS}/${SERIES}/${RELEASE}/current"
     elif [ "${UBUNTU_ARCH}" == "arm64" ]; then
         # ARM64 ISOs are hosted on cdimage.ubuntu.com
         URL="https://cdimage.ubuntu.com/releases/${RELEASE}/release"
@@ -2910,10 +2892,6 @@ function get_ubuntu() {
         fi
     fi
 
-    if [[ "${RELEASE}" == "daily"* ]] && [ "${OS}" == "ubuntustudio" ]; then
-        # Ubuntu Studio daily-live images are in the dvd directory
-        RELEASE="dvd"
-    fi
     if [[ "${RELEASE}" == "jammy-daily" ]]; then
         if [[ "${OS}" == "ubuntustudio" ]]; then
             URL="https://cdimage.ubuntu.com/${OS}/jammy/dvd/current"
@@ -2922,7 +2900,10 @@ function get_ubuntu() {
         fi
         VM_PATH="${OS}-jammy-live$(arch_suffix)"
     elif [[ "${RELEASE}" == "daily"* ]] || [ "${RELEASE}" == "dvd" ]; then
-        URL="https://cdimage.ubuntu.com/${OS}/${RELEASE}/current"
+        # Daily images are published per development series
+        local SERIES=""
+        SERIES=$(web_pipe https://api.launchpad.net/devel/ubuntu | jq -r '.current_series_link | split("/") | last')
+        URL="https://cdimage.ubuntu.com/${OS}/${SERIES}/${RELEASE}/current"
         VM_PATH="${OS}-${RELEASE}$(arch_suffix)"
     elif [ "${OS}" == "ubuntu" ] && [ "${UBUNTU_ARCH}" == "arm64" ]; then
         # ARM64 desktop ISOs are hosted on cdimage.ubuntu.com
@@ -2933,7 +2914,7 @@ function get_ubuntu() {
         URL="https://cdimage.ubuntu.com/${OS}/releases/${RELEASE}/release"
     fi
     if web_check "${URL}/SHA256SUMS"; then
-        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep 'desktop\|dvd\|install' | grep "${UBUNTU_ARCH}" | grep iso | grep -v "+mac" | tail -n 1 )
+        DATA=$(web_pipe "${URL}/SHA256SUMS" | grep 'desktop\|dvd\|install' | grep "${UBUNTU_ARCH}" | grep iso | grep -v "+mac\|amd64v3" | tail -n 1 )
         ISO=$(cut -d'*' -f2 <<<"${DATA}" | sed '1q;d')
         HASH=$(cut -d' ' -f1 <<<"${DATA}" | sed '1q;d')
     else
