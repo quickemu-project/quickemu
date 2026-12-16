@@ -1936,8 +1936,12 @@ function vm_boot() {
             MAC=",mac=${macaddr}"
         fi
 
+        # Use qemu-bridge-helper from PATH when present, otherwise QEMU's built-in default
+        local BRIDGE_HELPER=""
+        BRIDGE_HELPER=$(command -v qemu-bridge-helper)
+
         # shellcheck disable=SC2054,SC2206
-        args+=(-nic bridge,br=${network},helper=$(type -p qemu-bridge-helper),model=${NET_DEVICE}${MAC})
+        args+=(-nic bridge,br=${network}${BRIDGE_HELPER:+,helper=${BRIDGE_HELPER}},model=${NET_DEVICE}${MAC})
     else
         echo " - Network:  User (${NET_DEVICE})"
         # shellcheck disable=SC2054,SC2206
