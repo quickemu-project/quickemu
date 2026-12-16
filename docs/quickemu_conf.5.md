@@ -19,6 +19,20 @@ many configuration options can be overridden in the required
 configuration file, which will as a minimum specify the path to the
 installation ISO and QEMU disk for the installed VM
 
+The configuration file is *parsed as data*, never executed as shell.
+Each non-comment line must be a single assignment using one of these
+forms:
+
+- `key="value"`, `key='value'`, `key=value` or `key=` (empty)
+- `key+="value"` (append to a scalar)
+- `key=("item" ...)` or `key+=("item" ...)` (lists; only
+  `port_forwards` and `usb_devices` are list options)
+
+Unknown keys are an error. Scalar values must not contain `$`, `` ` ``,
+`\` or the quote character in use; list items are limited to
+`[A-Za-z0-9._:/+-]`. Anything else — including shell syntax, command
+substitution or trailing commands — is rejected.
+
 # OPTIONS
 
 These are the options and defaults for the \<vm\>.conf file

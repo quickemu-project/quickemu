@@ -1739,6 +1739,23 @@ function generate_macos_identity() {
     printf '%s %s 52:54:00:AB:%02X:%02X %s\n' "${SERIAL}" "${MLB}" $((RANDOM % 256)) $((RANDOM % 256)) "$(uuidgen | tr '[:lower:]' '[:upper:]')"
 }
 
+# File names that end up in the VM configuration must be plain, single
+# component names. The .conf is parsed as structured data (and used to be
+# executed as shell), so a name containing shell metacharacters could
+# otherwise break out of the generated assignment (CVE-class: untrusted
+# download/extract names written into the config).
+function safe_image_name() {
+    local re='^[A-Za-z0-9(][A-Za-z0-9._+()% -]*$'
+    [[ "${1}" =~ ${re} ]]
+}
+
+# Paths written into the VM configuration allow '/' but nothing that could
+# escape the quoted assignment or act as a shell metacharacter.
+function safe_conf_path() {
+    local re='^[A-Za-z0-9._+() /-]*$'
+    [[ "${1}" =~ ${re} ]]
+}
+
 function make_vm_config() {
     local CONF_FILE=""
     local IMAGE_FILE=""
@@ -1750,6 +1767,23 @@ function make_vm_config() {
     fi
     IMAGE_FILE="${1}"
     ISO_FILE="${2}"
+    if ! safe_conf_path "${VM_PATH}"; then
+        echo "ERROR! Unsafe VM directory name '${VM_PATH}'."
+        echo "       Paths must match [A-Za-z0-9._+() /-] to be written into the VM configuration."
+        exit 1
+    fi
+    if ! safe_image_name "${IMAGE_FILE}"; then
+        echo "ERROR! Unsafe image file name '${IMAGE_FILE}'."
+        echo "       File names must match [A-Za-z0-9(][A-Za-z0-9._+()% -]* to be written into the VM configuration."
+        echo "       Rename the file and try again."
+        exit 1
+    fi
+    if [ -n "${ISO_FILE}" ] && ! safe_image_name "${ISO_FILE}"; then
+        echo "ERROR! Unsafe image file name '${ISO_FILE}'."
+        echo "       File names must match [A-Za-z0-9(][A-Za-z0-9._+()% -]* to be written into the VM configuration."
+        echo "       Rename the file and try again."
+        exit 1
+    fi
     case "${OS}" in
         batocera)
             GUEST="batocera"
@@ -3976,6 +4010,11 @@ function create_vm() {
     local URL="${URL_HASH[0]}"
     local HASH="${URL_HASH[1]}"
     local ISO="${URL##*/}"
+    if ! safe_image_name "${ISO}"; then
+        echo "ERROR! Unsafe image file name '${ISO}' in ${URL}"
+        echo "       File names must match [A-Za-z0-9(][A-Za-z0-9._+()% -]* to be written into the VM configuration."
+        exit 1
+    fi
     #echo "${URL}"
     #echo "${ISO}"
     #echo "${HASH}"

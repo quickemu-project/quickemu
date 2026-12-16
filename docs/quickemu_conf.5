@@ -11,6 +11,27 @@ It uses sensible defaults, but many configuration options can be
 overridden in the required configuration file, which will as a minimum
 specify the path to the installation ISO and QEMU disk for the installed
 VM
+.PP
+The configuration file is \f[I]parsed as data\f[R], never executed as
+shell.
+Each non\-comment line must be a single assignment using one of these
+forms:
+.IP \(bu 2
+\f[CR]key=\(dqvalue\(dq\f[R], \f[CR]key=\(aqvalue\(aq\f[R],
+\f[CR]key=value\f[R] or \f[CR]key=\f[R] (empty)
+.IP \(bu 2
+\f[CR]key+=\(dqvalue\(dq\f[R] (append to a scalar)
+.IP \(bu 2
+\f[CR]key=(\(dqitem\(dq ...)\f[R] or \f[CR]key+=(\(dqitem\(dq ...)\f[R]
+(lists; only \f[CR]port_forwards\f[R] and \f[CR]usb_devices\f[R] are
+list options)
+.PP
+Unknown keys are an error.
+Scalar values must not contain \f[CR]$\f[R], \f[CR]\(ga\f[R],
+\f[CR]\(rs\f[R] or the quote character in use; list items are limited to
+\f[CR][A\-Za\-z0\-9._:/+\-]\f[R].
+Anything else \(em including shell syntax, command substitution or
+trailing commands \(em is rejected.
 .SH OPTIONS
 These are the options and defaults for the <vm>.conf file
 .IP
