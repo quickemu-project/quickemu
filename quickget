@@ -854,7 +854,7 @@ function releases_linuxlite() {
 }
 
 function releases_linuxmint() {
-    echo 22.1 22 21.3 21.2 21.1 21 20.3 20.2
+    echo 22.1 22 21.3 21.2 21.1 21
 }
 
 function editions_linuxmint() {
@@ -2258,7 +2258,7 @@ function get_linuxlite() {
 function get_linuxmint() {
     local HASH=""
     local ISO="linuxmint-${RELEASE}-${EDITION}-64bit.iso"
-    local URL="https://mirrors.kernel.org/linuxmint/stable/${RELEASE}"
+    local URL="https://pub.linuxmint.io/stable/${RELEASE}"
     HASH=$(web_pipe "${URL}/sha256sum.txt" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
@@ -2266,7 +2266,7 @@ function get_linuxmint() {
 function get_lmde() {
     local HASH=""
     local ISO="lmde-${RELEASE}-${EDITION}-64bit.iso"
-    local URL="https://mirrors.kernel.org/linuxmint/debian"
+    local URL="https://pub.linuxmint.io/debian"
     HASH=$(web_pipe "${URL}/sha256sum.txt" | grep "${ISO}" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
