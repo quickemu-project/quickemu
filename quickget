@@ -1110,9 +1110,9 @@ function releases_sparkylinux() {
 function editions_sparkylinux() {
     #shellcheck disable=SC2046,SC2005
     if [ -z "${RELEASE}" ]; then
-        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
+        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-.*-x86_64-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
     else
-        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-${RELEASE}-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
+        echo $(web_pipe "https://sparkylinux.org/download/stable/" | grep -E -o "sparkylinux-${RELEASE}-x86_64-.*\.iso\"" | cut -d'-' -f4 | cut -d'.' -f1 | sort -u)
     fi
 
 }
