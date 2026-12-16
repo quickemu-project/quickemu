@@ -1263,7 +1263,12 @@ function arch_ubuntu() {
         echo "amd64 arm64"
         return
     fi
-    # Non-numeric releases (daily-live, etc.) default to amd64 only
+    # The development series daily-live image is published for ARM64
+    if [ "${RELEASE}" == "daily-live" ]; then
+        echo "amd64 arm64"
+        return
+    fi
+    # Other non-numeric releases (jammy-daily, etc.) default to amd64 only
     if [[ ! "${RELEASE}" =~ ^[0-9]+\.[0-9]+$ ]]; then
         echo "amd64"
         return
