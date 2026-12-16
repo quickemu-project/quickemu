@@ -1690,12 +1690,11 @@ function make_vm_config() {
     if [ ! -e "${CONF_FILE}" ]; then
         echo "Making ${CONF_FILE}"
         local ARCH_LINE=""
-        if [ "${ARCH}" != "${NORMALISED_HOST_ARCH}" ]; then
-            if [ "${ARCH}" == "arm64" ]; then
-                ARCH_LINE="arch=\"aarch64\""
-            else
-                ARCH_LINE="arch=\"x86_64\""
-            fi
+        # quickemu defaults to x86_64, so arm64 guests always need the arch line
+        if [ "${ARCH}" == "arm64" ]; then
+            ARCH_LINE="arch=\"aarch64\""
+        elif [ "${ARCH}" != "${NORMALISED_HOST_ARCH}" ]; then
+            ARCH_LINE="arch=\"x86_64\""
         fi
         cat << EOF > "${CONF_FILE}"
 #!${QUICKEMU} --vm
