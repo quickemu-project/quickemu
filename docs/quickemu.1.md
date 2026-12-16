@@ -303,10 +303,18 @@ sudo emerge --ask --noreplace app-emulation/qemu \
 
 #### Install requirements on macOS hosts
 
-Install the Quickemu requirements using brew:
+Most users should install Quickemu from the Homebrew tap at <https://brew.wimpys.world/#quickemu>, which installs every requirement.
+
+To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cdrtools coreutils jq python3 qemu usbutils samba socat swtpm zsync
+brew install bash cdrtools coreutils gnu-sed grep jq python qemu socat swtpm zsync
+```
+
+Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:
+
+``` shell
+export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gnu-sed)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
 ```
 
 Now clone the project:
