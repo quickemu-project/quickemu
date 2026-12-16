@@ -2918,6 +2918,185 @@ function monitor_send_cmd {
     return 0
 }
 
+# Allowlisted VM configuration keys (see docs/quickemu_conf.5)
+VM_CONFIG_KEYS="arch boot bridge cpu_cores cpu_model disk_format disk_img disk_size display extra_args fixed_iso floppy gl guest_os height img iso keyboard keyboard_layout macaddr macos_release monitor monitor_cmd monitor_telnet_host monitor_telnet_port mouse network port_forwards preallocation public_dir ram secureboot serial serial_telnet_host serial_telnet_port sound_card sound_duplex spice_port ssh_port tpm usb_controller usb_devices viewer viewer_extra_args width"
+VM_CONFIG_ARRAY_KEYS="port_forwards usb_devices"
+
+function vm_config_error() {
+    echo "ERROR! ${VM_CONFIG_FILE}:${1}: ${2}"
+    echo "       VM configuration must use the format documented in docs/quickemu_conf.5:"
+    echo "         key=\"value\"    key='value'    key=value    key=(\"item\" ...)"
+    exit 1
+}
+
+function vm_config_key_allowed() {
+    case " ${VM_CONFIG_KEYS} " in
+        *" ${1} "*) return 0;;
+        *) return 1;;
+    esac
+}
+
+function vm_config_array_key() {
+    case " ${VM_CONFIG_ARRAY_KEYS} " in
+        *" ${1} "*) return 0;;
+        *) return 1;;
+    esac
+}
+
+# Values must not contain shell metacharacters; they are stored literally,
+# so this is defence in depth against any later misuse of the value.
+function vm_config_value_clean() {
+    case "${1}" in
+        *'$'*|*'`'*|*'\'*|*'"'*) return 1;;
+        *) return 0;;
+    esac
+}
+
+# Parse a VM configuration file safely.
+#
+# The .conf file used to be loaded with `source`, executing it as shell
+# code. This parser accepts only the documented key=value syntax and
+# hard-fails on anything else, so a malicious or malformed configuration
+# can never execute commands on the host. Supported syntax:
+#
+#   key="value" | key='value' | key=value | key=       scalar
+#   key+=("item" ...)                                  array append
+#   key=("item" ...) | key=()                          array assignment
+#   key+="value"                                       scalar append
+#
+# Lines may be indented; blank lines, `#` comments and the `#!` shebang
+# are ignored. Scalar values may not contain $, `, \ or the quoting
+# character in use. Array items are limited to [A-Za-z0-9._:/+-].
+function parse_vm_config() {
+    VM_CONFIG_FILE="${1}"
+    local LINE="" KEY="" REST="" VALUE="" TOKEN="" INNER=""
+    local APPEND=0 LINE_NO=0 FORM=""
+    local -a ELEMENTS=()
+    local -a TOKENS=()
+
+    while IFS= read -r LINE || [ -n "${LINE}" ]; do
+        LINE_NO=$((LINE_NO + 1))
+        LINE="${LINE%$'\r'}"
+        LINE="${LINE#"${LINE%%[![:space:]]*}"}"
+        case "${LINE}" in
+            ""|\#*) continue;;
+        esac
+
+        APPEND=0
+        FORM=""
+        INNER=""
+        if [[ "${LINE}" =~ ^([a-z][a-z0-9_]*)\+=(.*)$ ]]; then
+            KEY="${BASH_REMATCH[1]}"
+            REST="${BASH_REMATCH[2]}"
+            APPEND=1
+        elif [[ "${LINE}" =~ ^([a-z][a-z0-9_]*)=(.*)$ ]]; then
+            KEY="${BASH_REMATCH[1]}"
+            REST="${BASH_REMATCH[2]}"
+        else
+            vm_config_error "${LINE_NO}" "cannot parse line: ${LINE}"
+        fi
+
+        # list form: key=( ... ) or key+=( ... ); list items cannot contain
+        # parentheses, so the first ')' closes the list
+        if [[ "${REST}" == \(* ]]; then
+            FORM="array"
+            INNER="${REST#(}"
+            case "${INNER}" in
+                *\)*)
+                    REST="${INNER#*\)}"
+                    INNER="${INNER%%\)*}";;
+                *)
+                    vm_config_error "${LINE_NO}" "unterminated list (missing ')')";;
+            esac
+        else
+            FORM="scalar"
+        fi
+
+        if ! vm_config_key_allowed "${KEY}"; then
+            vm_config_error "${LINE_NO}" "unknown configuration key '${KEY}'"
+        fi
+
+        ELEMENTS=()
+        VALUE=""
+        if [ "${FORM}" == "array" ]; then
+            if ! vm_config_array_key "${KEY}"; then
+                vm_config_error "${LINE_NO}" "'${KEY}' is not a list option"
+            fi
+            if [ -n "${INNER}" ]; then
+                read -r -a TOKENS <<< "${INNER}"
+                for TOKEN in "${TOKENS[@]}"; do
+                    case "${TOKEN}" in
+                        \"*\") VALUE="${TOKEN#\"}"; VALUE="${VALUE%\"}";;
+                        \'*\') VALUE="${TOKEN#\'}"; VALUE="${VALUE%\'}";;
+                        *) VALUE="${TOKEN}";;
+                    esac
+                    if [[ ! "${VALUE}" =~ ^[A-Za-z0-9._:/+-]+$ ]]; then
+                        vm_config_error "${LINE_NO}" "invalid list item '${TOKEN}'"
+                    fi
+                    ELEMENTS+=("${VALUE}")
+                done
+            fi
+        else
+            case "${REST}" in
+                \"*)
+                    REST="${REST#\"}"
+                    VALUE="${REST%%\"*}"
+                    if [ "${VALUE}" = "${REST}" ]; then
+                        vm_config_error "${LINE_NO}" "unterminated double-quoted value"
+                    fi
+                    REST="${REST#*\"}"
+                    if ! vm_config_value_clean "${VALUE}"; then
+                        vm_config_error "${LINE_NO}" "value must not contain \$ \` \\ or \""
+                    fi;;
+                \'*)
+                    REST="${REST#\'}"
+                    VALUE="${REST%%\'*}"
+                    if [ "${VALUE}" = "${REST}" ]; then
+                        vm_config_error "${LINE_NO}" "unterminated single-quoted value"
+                    fi
+                    REST="${REST#*\'}"
+                    case "${VALUE}" in
+                        *'$'*|*'`'*|*'\'*|*"'"*) vm_config_error "${LINE_NO}" "value must not contain \$ \` \\ or '";;
+                    esac;;
+                *)
+                    VALUE="${REST%%[[:space:]]*}"
+                    REST="${REST#"${VALUE}"}"
+                    if [[ ! "${VALUE}" =~ ^[A-Za-z0-9._:/+-]*$ ]]; then
+                        vm_config_error "${LINE_NO}" "unquoted value must match [A-Za-z0-9._:/+-]+ (or use quotes)"
+                    fi;;
+            esac
+            # Only whitespace and an optional comment may follow the value
+            REST="${REST#"${REST%%[![:space:]]*}"}"
+            case "${REST}" in
+                ""|\#*) ;;
+                *) vm_config_error "${LINE_NO}" "trailing characters after value: ${REST}";;
+            esac
+        fi
+
+        if [ "${FORM}" == "array" ]; then
+            REST="${REST#"${REST%%[![:space:]]*}"}"
+            case "${REST}" in
+                ""|\#*) ;;
+                *) vm_config_error "${LINE_NO}" "trailing characters after list: ${REST}";;
+            esac
+            case "${KEY}" in
+                port_forwards)
+                    if [ "${APPEND}" -eq 0 ]; then port_forwards=(); fi
+                    port_forwards+=("${ELEMENTS[@]}");;
+                usb_devices)
+                    if [ "${APPEND}" -eq 0 ]; then usb_devices=(); fi
+                    usb_devices+=("${ELEMENTS[@]}");;
+            esac
+        else
+            if [ "${APPEND}" -eq 1 ]; then
+                printf -v "${KEY}" '%s%s' "${!KEY}" "${VALUE}"
+            else
+                printf -v "${KEY}" '%s' "${VALUE}"
+            fi
+        fi
+    done < "${VM_CONFIG_FILE}"
+}
+
 ### MAIN
 
 # Lowercase variables are used in the VM config file only
@@ -3210,8 +3389,8 @@ else
 fi
 
 if [ -n "${VM}" ] && [ -e "${VM}" ]; then
-    # shellcheck source=/dev/null
-    source "${VM}"
+    # Parse the VM configuration strictly; never `source` it (code execution)
+    parse_vm_config "${VM}"
     PUBLIC="${public_dir:-${PUBLIC}}"
 
     # Re-detect architecture and QEMU binary after sourcing config
