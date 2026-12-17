@@ -91,8 +91,8 @@ You can also pass optional parameters
 :   Set SPICE port manually
 
 **--public-dir \<path\>**
-:   Expose share directory. @Options: '' (default: xdg-user-dir
-    PUBLICSHARE), '<directory>', 'none'
+:   Share a host directory with the guest. @Options: '\<directory\>',
+    'none' (default: none)
 
 **--monitor \<type\>**
 :   Set monitor connection type. @Options: 'socket' (default), 'telnet',
@@ -183,12 +183,11 @@ Haiku, KolibriOS, OpenIndiana, ReactOS, and more.
   flavours](https://ubuntu.com/download/flavours)**
 - **Nearly 1000 operating system editions are supported!**
 - Full SPICE support including host/guest clipboard sharing
-- VirtIO-webdavd file sharing for Linux and Windows guests
-- VirtIO-9p file sharing for Linux and macOS guests
+- Opt-in file sharing with `public_dir`: virtiofs for Linux and Windows
+  guests on Linux hosts (*needs `virtiofsd` on the host*), VirtIO-9p for
+  all other guests except Windows
 - [QEMU Guest Agent support](https://wiki.qemu.org/Features/GuestAgent);
   provides access to a system-level agent via standard QMP commands
-- Samba file sharing for Linux, macOS and Windows guests (*if `smbd` is
-  installed on the host*)
 - VirGL acceleration
 - USB device pass-through
 - Smartcard pass-through
@@ -364,9 +363,6 @@ quickemu --vm ubuntu-22.04.conf
   - Install the SPICE agent (`spice-vdagent`) in the guest to enable
     copy/paste and USB redirection
     - `sudo apt install spice-vdagent`
-  - Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-    enable file sharing.
-    - `sudo apt install spice-webdavd`
 
 ### Ubuntu daily-live images
 
@@ -553,8 +549,6 @@ quickemu --vm debian-bullseye.conf
 - Post-install:
   - Install the SPICE agent (`spice-vdagent`) in the guest to enable
     copy/paste and USB redirection.
-  - Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-    enable file sharing.
 
 ## Supporting old Linux distros
 
@@ -708,8 +702,7 @@ There are some considerations when running macOS via Quickemu.
     (SIP)](https://developer.apple.com/documentation/security/disabling_and_enabling_system_integrity_protection)
     need to be disabled to install VoodooHDA OC
 - File sharing between guest and host is available via
-  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup) and [SPICE
-  webdavd](https://gitlab.gnome.org/GNOME/phodav/-/merge_requests/24).
+  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup).
 - Copy/paste via SPICE agent is **not available on macOS**.
 
 # macOS App Store
@@ -803,7 +796,7 @@ Arguments
   --height <height>                 : Set VM screen height; requires '--width'
   --ssh-port <port>                 : Set SSH port manually
   --spice-port <port>               : Set SPICE port manually
-  --public-dir <path>               : Expose share directory. @Options: '' (default: xdg-user-dir PUBLICSHARE), '<directory>', 'none'
+  --public-dir <path>               : Share a host directory with the guest. @Options: '<directory>', 'none' (default: none)
   --monitor <type>                  : Set monitor connection type. @Options: 'socket' (default), 'telnet', 'none'
   --monitor-telnet-host <ip/host>   : Set telnet host for monitor. (default: 'localhost')
   --monitor-telnet-port <port>      : Set telnet port for monitor. (default: '4440')

@@ -15,8 +15,7 @@
   pciutils,
   procps,
   python3,
-  qemu_full,
-  samba,
+  qemu,
   socat,
   spice-gtk,
   swtpm,
@@ -41,8 +40,7 @@ let
     pciutils
     procps
     python3
-    qemu_full
-    samba
+    qemu
     socat
     swtpm
     unzip
@@ -80,7 +78,6 @@ stdenv.mkDerivation (finalAttrs: {
       } \
       -e '/cp "''${VARS_IN}" "''${VARS_OUT}"/a chmod +w "''${VARS_OUT}"' \
       -e 's/Icon=.*qemu.svg/Icon=qemu/' \
-      -e 's,\$(command -v smbd),${samba}/bin/smbd,' \
       quickemu
   '';
 

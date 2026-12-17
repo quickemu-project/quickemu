@@ -1610,9 +1610,6 @@ function configure_ports() {
                 echo "unix,${VMDIR}/${VMNAME}.sock" >> "${VMDIR}/${VMNAME}.ports"
                 echo "${VMDIR}/${VMNAME}.sock" > "${VMDIR}/${VMNAME}.spice"
                 echo -n " - SPICE:    On host:  spicy --uri=\"spice+unix://${VMDIR}/${VMNAME}.sock\" --title \"${VMNAME}\""
-                if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
-                    echo -n " --spice-shared-dir ${PUBLIC}"
-                fi
                 echo "${FULLSCREEN}"
             else
                 # TCP mode for remote access (no GL support)
@@ -1636,9 +1633,6 @@ function configure_ports() {
                 echo "spice,${spice_port}" >> "${VMDIR}/${VMNAME}.ports"
                 echo "${spice_port}" > "${VMDIR}/${VMNAME}.spice"
                 echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\"${SPICE_ADDR:+ --host ${SPICE_ADDR}} --port ${spice_port}"
-                if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
-                    echo -n " --spice-shared-dir ${PUBLIC}"
-                fi
                 echo "${FULLSCREEN}"
             fi
         elif [ "${display}" == "none" ]; then
@@ -1667,50 +1661,32 @@ function configure_ports() {
             echo "spice,${spice_port}" >> "${VMDIR}/${VMNAME}.ports"
             echo "${spice_port}" > "${VMDIR}/${VMNAME}.spice"
             echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\"${SPICE_ADDR:+ --host ${SPICE_ADDR}} --port ${spice_port}"
-            if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
-                echo -n " --spice-shared-dir ${PUBLIC}"
-            fi
             echo "${FULLSCREEN}"
         fi
     fi
 }
 
 function configure_file_sharing() {
-    if [ -n "${PUBLIC}" ]; then
-        # WebDAV
-        case ${guest_os} in
-            macos)
-                if [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; then
-                    # Reference: https://gitlab.gnome.org/GNOME/phodav/-/issues/5
-                    echo " - WebDAV:   On guest: build spice-webdavd (https://gitlab.gnome.org/GNOME/phodav/-/merge_requests/24)"
-                    echo " - WebDAV:   On guest: Finder -> Connect to Server -> http://localhost:9843/"
-                fi;;
-            *) echo " - WebDAV:   On guest: dav://localhost:9843/";;
-        esac
-
-        # virtiofs when start_virtiofsd set it up, otherwise 9p
-        if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ]; then
-            if [ -n "${VIRTIOFSD_SOCKET}" ]; then
-                echo " - virtiofs: On guest: sudo mount -t virtiofs ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
-            elif [ "${guest_os}" == "linux" ]; then
-                echo " - 9P:       On guest: sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=512000 ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
-            elif [ "${guest_os}" == "macos" ]; then
-                # PUBLICSHARE needs to be world writeable for seamless integration with
-                # macOS. Test if it is world writeable, and prompt what to do if not.
-                echo " - 9P:       On guest: sudo mount_9p ${PUBLIC_TAG}"
-                if [ "${PUBLIC_PERMS}" != "drwxrwxrwx" ]; then
-                    echo " - 9P:       On host:  chmod 777 ${PUBLIC}"
-                    echo "             Required for macOS integration 👆"
-                fi
-            fi
+    # A virtiofs share without a socket printed its own line in start_virtiofsd.
+    if [ "${PUBLIC_TRANSPORT}" == "virtiofs" ] && [ -n "${VIRTIOFSD_SOCKET}" ]; then
+        if [ "${guest_os}" == "linux" ]; then
+            echo " - virtiofs: On guest: sudo mount -t virtiofs ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
+        else
+            echo " - virtiofs: On guest: start the VirtIO-FS service (needs WinFsp); the share is drive Z:"
         fi
-
-        # SMB
-        # We need to search in NixOS compatible paths as well as the standard location
-        # since /usr/sbin/smbd may not be in the PATH.
-        if [ -x "$(command -v smbd)" ] || [ -x "/usr/sbin/smbd" ]; then
-            NET+=",smb=${PUBLIC}"
-            echo " - smbd:     On guest: smb://10.0.2.4/qemu"
+    elif [ "${PUBLIC_TRANSPORT}" == "9p" ]; then
+        if [ "${guest_os}" == "linux" ]; then
+            echo " - 9P:       On guest: sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=512000 ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
+        elif [ "${guest_os}" == "macos" ]; then
+            # public_dir needs to be world writeable for seamless integration with
+            # macOS. Test if it is world writeable, and prompt what to do if not.
+            echo " - 9P:       On guest: sudo mount_9p ${PUBLIC_TAG}"
+            if [ "${PUBLIC_PERMS}" != "drwxrwxrwx" ]; then
+                echo " - 9P:       On host:  chmod 777 ${PUBLIC}"
+                echo "             Required for macOS integration 👆"
+            fi
+        else
+            echo " - 9P:       On guest: mount the virtio-9p tag ${PUBLIC_TAG}"
         fi
     fi
 }
@@ -1779,9 +1755,8 @@ function start_virtiofsd() {
 
     # Older QEMU builds lack vhost-user-fs-pci and would abort VM startup.
     if ! "${QEMU}" -device help 2>&1 | grep -q '"vhost-user-fs-pci"'; then
-        echo " - WARNING! QEMU does not support vhost-user-fs-pci; falling back to 9p."
-        VIRTIOFSD=""
-        return
+        echo "ERROR! QEMU does not support vhost-user-fs-pci, which virtiofs file sharing needs."
+        exit 1
     fi
 
     # Skip virtiofs when booting from an ISO (installation). By this point in
@@ -1789,6 +1764,7 @@ function start_virtiofsd() {
     # a non-empty $iso reliably means we are booting the installer. The
     # shared-memory NUMA backend required for virtiofs can cause installer hangs.
     if [ -n "${iso}" ]; then
+        echo " - virtiofs: Off while booting from an ISO; available after installation"
         VIRTIOFSD=""
         return
     fi
@@ -2046,9 +2022,7 @@ function vm_boot() {
             -chardev socket,id=agent0,path="${VMDIR}/${VMNAME}-agent.sock",server=on,wait=off
             -device virtserialport,chardev=agent0,name=org.qemu.guest_agent.0
             -chardev spicevmc,id=vdagent0,name=vdagent
-            -device virtserialport,chardev=vdagent0,name=com.redhat.spice.0
-            -chardev spiceport,id=webdav0,name=org.spice-space.webdav.0
-            -device virtserialport,chardev=webdav0,name=org.spice-space.webdav.0)
+            -device virtserialport,chardev=vdagent0,name=com.redhat.spice.0)
     fi
 
     # shellcheck disable=SC2054
@@ -2337,22 +2311,21 @@ function vm_boot() {
         fi
     fi
 
-    # File sharing: virtiofs when start_virtiofsd is running it, otherwise 9p.
+    # File sharing: fileshare_param_check picks one transport. virtiofs attaches
+    # only when start_virtiofsd is running the daemon.
     # https://wiki.qemu.org/Documentation/9psetup
     # https://askubuntu.com/questions/772784/9p-libvirt-qemu-share-modes
-    if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ] && [ -n "${PUBLIC}" ]; then
-        if [ -n "${VIRTIOFSD_SOCKET}" ]; then
-            # virtiofs requires a shared-memory backend; the size mirrors the VM RAM.
-            # shellcheck disable=SC2054
-            args+=(-object "memory-backend-memfd,id=mem,size=${RAM_VM},share=on"
-                -numa node,memdev=mem
-                -chardev "socket,id=char0,path=${VIRTIOFSD_SOCKET}"
-                -device "vhost-user-fs-pci,queue-size=1024,chardev=char0,tag=${PUBLIC_TAG}")
-        else
-            # shellcheck disable=SC2054
-            args+=(-fsdev local,id=fsdev0,path="${PUBLIC}",security_model=mapped-xattr
-                -device virtio-9p-pci,fsdev=fsdev0,mount_tag="${PUBLIC_TAG}")
-        fi
+    if [ "${PUBLIC_TRANSPORT}" == "virtiofs" ] && [ -n "${VIRTIOFSD_SOCKET}" ]; then
+        # virtiofs requires a shared-memory backend; the size mirrors the VM RAM.
+        # shellcheck disable=SC2054
+        args+=(-object "memory-backend-memfd,id=mem,size=${RAM_VM},share=on"
+            -numa node,memdev=mem
+            -chardev "socket,id=char0,path=${VIRTIOFSD_SOCKET}"
+            -device "vhost-user-fs-pci,queue-size=1024,chardev=char0,tag=${PUBLIC_TAG}")
+    elif [ "${PUBLIC_TRANSPORT}" == "9p" ]; then
+        # shellcheck disable=SC2054
+        args+=(-fsdev local,id=fsdev0,path="${PUBLIC}",security_model=mapped-xattr
+            -device virtio-9p-pci,fsdev=fsdev0,mount_tag="${PUBLIC_TAG}")
     fi
 
     if [ -n "${USB_PASSTHROUGH}" ]; then
@@ -2583,11 +2556,6 @@ function start_viewer {
     # Add common arguments
     viewer_args+=("--title" "${VMNAME}")
 
-    # Add shared directory if configured (not for macOS guests)
-    if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
-        viewer_args+=("--spice-shared-dir" "${PUBLIC}")
-    fi
-
     # Add fullscreen if requested
     if [ -n "${FULLSCREEN}" ]; then
         viewer_args+=("${FULLSCREEN}")
@@ -2685,7 +2653,7 @@ function usage() {
     echo "  --height <height>                 : Set VM screen height; requires '--width'"
     echo "  --ssh-port <port>                 : Set SSH port manually"
     echo "  --spice-port <port>               : Set SPICE port manually"
-    echo "  --public-dir <path>               : Expose share directory. @Options: '' (default: xdg-user-dir PUBLICSHARE), '<directory>', 'none'"
+    echo "  --public-dir <path>               : Share a host directory with the guest. @Options: '<directory>', 'none' (default: none)"
     echo "  --monitor <type>                  : Set monitor connection type. @Options: 'socket' (default), 'telnet', 'none'"
     echo "  --monitor-telnet-host <ip/host>   : Set telnet host for monitor. (default: 'localhost')"
     echo "  --monitor-telnet-port <port>      : Set telnet port for monitor. (default: '4440')"
@@ -2835,19 +2803,11 @@ function viewer_param_check() {
 }
 
 function fileshare_param_check() {
-    if [ "${PUBLIC}" == "none" ]; then
+    # File sharing is off unless public_dir or --public-dir names a directory.
+    if [ -z "${PUBLIC}" ] || [ "${PUBLIC}" == "none" ]; then
         PUBLIC=""
+        return
     else
-        # PUBLICSHARE is the only directory exposed to guest VMs for file
-        # sharing via 9P, spice-webdavd and Samba. This path is not configurable.
-        if [ -z "${PUBLIC}" ]; then
-            if command -v xdg-user-dir &>/dev/null; then
-                PUBLIC=$(xdg-user-dir PUBLICSHARE)
-            elif [ -d "${HOME}/Public" ]; then
-                PUBLIC="${HOME}/Public"
-            fi
-        fi
-
         if [ ! -d "${PUBLIC}" ]; then
             echo " - WARNING! Public directory: '${PUBLIC}' doesn't exist!"
             PUBLIC=""
@@ -2876,15 +2836,30 @@ function fileshare_param_check() {
         fi
     fi
 
-    # virtiofs="on" replaces 9p with virtiofs for Linux guests.
+    if [ -z "${PUBLIC}" ]; then
+        return
+    fi
+
+    # One transport per host and guest: virtiofs needs virtiofsd, which only
+    # runs on Linux hosts. Windows guests have no 9p driver.
+    case "${OS_KERNEL}:${guest_os,,}" in
+        Linux:linux|Linux:windows|Linux:windows-server) PUBLIC_TRANSPORT="virtiofs";;
+        Darwin:windows|Darwin:windows-server)
+            echo " - WARNING! File sharing is not available for Windows guests on macOS hosts."
+            PUBLIC=""
+            return;;
+        *) PUBLIC_TRANSPORT="9p";;
+    esac
+
     # NOTE: only the standalone virtiofsd (Rust) is supported — the legacy
     # QEMU-bundled C daemon (/usr/lib/qemu/virtiofsd) uses incompatible CLI
     # syntax and requires root, so it is intentionally ignored here.
-    if [ "${virtiofs}" == "on" ] && [ -n "${PUBLIC}" ] && [ "${guest_os}" == "linux" ]; then
+    if [ "${PUBLIC_TRANSPORT}" == "virtiofs" ] && [ -z "${VM_PID}" ]; then
         VIRTIOFSD=$(command -v virtiofsd 2>/dev/null)
         if [ ! -x "${VIRTIOFSD}" ]; then
-            echo " - WARNING! virtiofs=\"on\" but virtiofsd was not found; falling back to 9p."
-            VIRTIOFSD=""
+            echo "ERROR! File sharing with ${guest_os} guests needs virtiofsd."
+            echo "       Install the virtiofsd package, or set public_dir=\"none\"."
+            exit 1
         fi
     fi
 }
@@ -2967,7 +2942,6 @@ ram=""
 secureboot="off"
 tpm="off"
 usb_devices=()
-virtiofs="off"
 # Prefer a SPICE viewer that is actually installed (spice-gtk is optional)
 if [ -z "${viewer}" ]; then
     if command -v spicy &>/dev/null; then
@@ -3012,6 +2986,7 @@ MONITOR_CMD=""
 PUBLIC=""
 PUBLIC_PERMS=""
 PUBLIC_TAG=""
+PUBLIC_TRANSPORT=""
 VIRTIOFSD=""
 VIRTIOFSD_PID=""
 VIRTIOFSD_SOCKET=""
