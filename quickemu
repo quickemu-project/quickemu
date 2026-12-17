@@ -1382,10 +1382,31 @@ function configure_display() {
             virtio-vga)     GL_DEVICE="virtio-vga-gl";;
         esac
 
+        local GPU_BLOB="off"
+        local GPU_VENUS="off"
         if "${QEMU}" -device help 2>&1 | grep -q "\"${GL_DEVICE}\""; then
             DISPLAY_DEVICE="${GL_DEVICE}"
+            # Blob resources map host GPU memory into the guest, which lifts guest
+            # OpenGL from 4.3 to 4.6 and is required for Venus (Vulkan).
+            # KVM can only map that memory from Linux 6.13.
+            local GL_PROPS=""
+            local KERNEL_MAJOR=""
+            local KERNEL_MINOR=""
+            GL_PROPS=$("${QEMU}" -device "${GL_DEVICE},help" 2>&1)
+            IFS=. read -r KERNEL_MAJOR KERNEL_MINOR _ <<< "$(uname -r)"
+            KERNEL_MINOR="${KERNEL_MINOR%%[!0-9]*}"
+            if [ "${OS_KERNEL}" == "Linux" ] && \
+               { [ "${KERNEL_MAJOR}" -gt 6 ] || { [ "${KERNEL_MAJOR}" -eq 6 ] && [ "${KERNEL_MINOR:-0}" -ge 13 ]; }; } && \
+               grep -q "^  blob=" <<< "${GL_PROPS}" && grep -q "^  hostmem=" <<< "${GL_PROPS}"; then
+                GPU_BLOB="on"
+                DISPLAY_DEVICE="${DISPLAY_DEVICE},hostmem=4G,blob=true"
+                if [ "${vulkan}" == "on" ] && grep -q "^  venus=" <<< "${GL_PROPS}"; then
+                    GPU_VENUS="on"
+                    DISPLAY_DEVICE="${DISPLAY_DEVICE},venus=true"
+                fi
+            fi
         fi
-        echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE}, GL (${gl}), VirGL (on)"
+        echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE%%,*}, GL (${gl}), VirGL (on), Blob (${GPU_BLOB}), Venus (${GPU_VENUS})"
     else
         echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE}, GL (${gl}), VirGL (off)"
     fi
@@ -1418,7 +1439,7 @@ function configure_display() {
     # Allocate VRAM to VGA devices
     # Note: virtio devices (virtio-vga, virtio-gpu-pci, and their -gl variants) use
     # dynamic memory management and don't require explicit VRAM allocation via parameters.
-    # They use QEMU's default max_hostmem setting (256 MiB) which is sufficient for most use cases.
+    # With blob resources, hostmem sizes the host-visible region instead (see above).
     case ${DISPLAY_DEVICE} in
         bochs-display) VIDEO="${VIDEO},vgamem=67108864";;
         qxl|qxl-vga) VIDEO="${VIDEO},ram_size=65536,vram_size=65536,vgamem_mb=64";;
@@ -2678,6 +2699,7 @@ tpm="off"
 usb_devices=()
 viewer="${viewer:-spicy}"
 viewer_extra_args="${viewer_extra_args:-}"
+vulkan="${vulkan:-off}"
 width="${width:-}"
 height="${height:-}"
 ssh_port="${ssh_port:-}"

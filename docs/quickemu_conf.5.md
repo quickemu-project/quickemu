@@ -47,6 +47,8 @@ tpm="off"
 usb_devices=()
 viewer="spicy"
 viewer_extra_args=""
+# options: off, on (Venus Vulkan for Linux guests with VirGL)
+vulkan="off"
 ssh_port=""
 spice_port=""
 public_dir=""
