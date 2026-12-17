@@ -2947,6 +2947,7 @@ function monitor_send_cmd {
 # Lowercase variables are used in the VM config file only
 boot="efi"
 cpu_cores=""
+cpu_model=""
 disk_format="${disk_format:-qcow2}"
 disk_img="${disk_img:-}"
 disk_size="${disk_size:-16G}"
