@@ -1666,9 +1666,9 @@ function configure_file_sharing() {
             *) echo " - WebDAV:   On guest: dav://localhost:9843/";;
         esac
 
-        # virtiofs or 9p depending on host capability
+        # virtiofs when start_virtiofsd set it up, otherwise 9p
         if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ]; then
-            if [ "${guest_os}" == "linux" ] && [ -n "${VIRTIOFSD}" ]; then
+            if [ -n "${VIRTIOFSD_SOCKET}" ]; then
                 echo " - virtiofs: On guest: sudo mount -t virtiofs ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
             elif [ "${guest_os}" == "linux" ]; then
                 echo " - 9P:       On guest: sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=512000 ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
@@ -1747,6 +1747,21 @@ function start_virtiofsd() {
         return
     fi
 
+    # The VM is already running: report its transport, do not start another daemon.
+    if [ -n "${VM_PID}" ]; then
+        if [ -S "${VMDIR}/${VMNAME}.virtiofsd-sock" ]; then
+            VIRTIOFSD_SOCKET="${VMDIR}/${VMNAME}.virtiofsd-sock"
+        fi
+        return
+    fi
+
+    # Older QEMU builds lack vhost-user-fs-pci and would abort VM startup.
+    if ! "${QEMU}" -device help 2>&1 | grep -q '"vhost-user-fs-pci"'; then
+        echo " - WARNING! QEMU does not support vhost-user-fs-pci; falling back to 9p."
+        VIRTIOFSD=""
+        return
+    fi
+
     # Skip virtiofs when booting from an ISO (installation). By this point in
     # vm_boot(), quickemu has already cleared $iso when the disk is in use, so
     # a non-empty $iso reliably means we are booting the installer. The
@@ -1769,12 +1784,10 @@ function start_virtiofsd() {
         --translate-gid="squash-guest:0:$(id -g):65536"  # any guest GID in 0..65535 becomes current host GID
     )
 
-    # Capture virtiofsd stderr separately so we can inspect it without
-    # false-matching stale entries from previous runs in the shared VM log.
-    local virtiofsd_stderr
-    virtiofsd_stderr=$(mktemp)
-    echo "${VIRTIOFSD} ${virtiofsd_args[*]} &" >> "${VMDIR}/${VMNAME}.sh"
-    ${VIRTIOFSD} "${virtiofsd_args[@]}" >> "${VMDIR}/${VMNAME}.log" 2>"${virtiofsd_stderr}" &
+    # virtiofsd keeps its own log because QEMU truncates the VM log.
+    local virtiofsd_log="${VMDIR}/${VMNAME}-virtiofsd.log"
+    { printf '%q ' "${VIRTIOFSD}" "${virtiofsd_args[@]}"; echo "&"; } >> "${VMDIR}/${VMNAME}.sh"
+    ${VIRTIOFSD} "${virtiofsd_args[@]}" &> "${virtiofsd_log}" &
 
     # virtiofsd forks: the shell child exits once the daemon child is running.
     # Poll for the socket rather than using a fixed sleep to avoid a race.
@@ -1785,21 +1798,18 @@ function start_virtiofsd() {
     done
 
     if [ ! -S "${VIRTIOFSD_SOCKET}" ]; then
-        if grep -q "Operation not permitted" "${virtiofsd_stderr}" 2>/dev/null; then
+        if grep -q "Operation not permitted" "${virtiofsd_log}" 2>/dev/null; then
             echo " - WARNING! virtiofsd failed to start (insufficient permissions); falling back to 9p."
             echo "            Install the standalone virtiofsd package to enable virtiofs support."
         else
             echo " - WARNING! virtiofsd failed to start; falling back to 9p."
         fi
-        cat "${virtiofsd_stderr}" >> "${VMDIR}/${VMNAME}.log"
-        rm -f "${virtiofsd_stderr}"
+        echo "            See ${virtiofsd_log}"
         VIRTIOFSD=""
         VIRTIOFSD_SOCKET=""
         VIRTIOFSD_PID=""
         return
     fi
-    cat "${virtiofsd_stderr}" >> "${VMDIR}/${VMNAME}.log"
-    rm -f "${virtiofsd_stderr}"
 
     # Resolve the daemon child's PID via the socket to avoid PID reuse issues.
     # Prefer fuser (unambiguous socket owner); fall back to pgrep with a comm
@@ -1817,6 +1827,9 @@ function start_virtiofsd() {
     fi
     echo "${VIRTIOFSD_PID}" > "${VMDIR}/${VMNAME}.virtiofsd-pid"
     echo " - virtiofsd: ${VIRTIOFSD_SOCKET} (${VIRTIOFSD_PID})"
+    # Replace the lock_ports trap so any exit before QEMU starts also stops
+    # virtiofsd. unlock_ports clears the trap once QEMU owns the daemon.
+    trap 'stop_virtiofsd; unlock_ports' EXIT
 }
 
 function stop_virtiofsd() {
@@ -2297,24 +2310,14 @@ function vm_boot() {
         fi
     fi
 
-    # File sharing: prefer virtiofs (shared memory, lower latency) over 9p when
-    # virtiofsd is available; virtiofsd must already be running at this point.
+    # File sharing: virtiofs when start_virtiofsd is running it, otherwise 9p.
     # https://wiki.qemu.org/Documentation/9psetup
     # https://askubuntu.com/questions/772784/9p-libvirt-qemu-share-modes
     if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ] && [ -n "${PUBLIC}" ]; then
         if [ -n "${VIRTIOFSD_SOCKET}" ]; then
-            # Verify QEMU supports vhost-user-fs-pci before using it; older QEMU
-            # builds silently lack the device and would abort VM startup.
-            if ! "${QEMU}" -device help 2>&1 | grep -q '"vhost-user-fs-pci"'; then
-                echo " - WARNING! QEMU does not support vhost-user-fs-pci; falling back to 9p."
-                stop_virtiofsd
-                VIRTIOFSD_SOCKET=""
-            fi
-        fi
-        if [ -n "${VIRTIOFSD_SOCKET}" ]; then
             # virtiofs requires a shared-memory backend; the size mirrors the VM RAM.
             # shellcheck disable=SC2054
-            args+=(-object "memory-backend-file,id=mem,size=${RAM_VM},mem-path=/dev/shm,share=on"
+            args+=(-object "memory-backend-memfd,id=mem,size=${RAM_VM},share=on"
                 -numa node,memdev=mem
                 -chardev "socket,id=char0,path=${VIRTIOFSD_SOCKET}"
                 -device "vhost-user-fs-pci,queue-size=1024,chardev=char0,tag=${PUBLIC_TAG}")
@@ -2430,7 +2433,6 @@ function vm_boot() {
             rm -f "${VMDIR}/${VMNAME}.pid"
             rm -f "${VMDIR}/${VMNAME}.spice"
             rm -f "${VMDIR}/${VMNAME}.sock"
-            stop_virtiofsd
             echo && cat "${VMDIR}/${VMNAME}.log"
             exit 1
         fi
@@ -2834,15 +2836,14 @@ function fileshare_param_check() {
         fi
     fi
 
-    # Prefer virtiofs over 9p when the standalone virtiofsd is available and the
-    # guest is Linux. virtiofs uses shared memory rather than a transport protocol,
-    # giving much lower latency and higher throughput than 9p.
+    # virtiofs="on" replaces 9p with virtiofs for Linux guests.
     # NOTE: only the standalone virtiofsd (Rust) is supported — the legacy
     # QEMU-bundled C daemon (/usr/lib/qemu/virtiofsd) uses incompatible CLI
     # syntax and requires root, so it is intentionally ignored here.
-    if [ -n "${PUBLIC}" ] && [ "${guest_os}" == "linux" ]; then
+    if [ "${virtiofs}" == "on" ] && [ -n "${PUBLIC}" ] && [ "${guest_os}" == "linux" ]; then
         VIRTIOFSD=$(command -v virtiofsd 2>/dev/null)
         if [ ! -x "${VIRTIOFSD}" ]; then
+            echo " - WARNING! virtiofs=\"on\" but virtiofsd was not found; falling back to 9p."
             VIRTIOFSD=""
         fi
     fi
@@ -2926,6 +2927,7 @@ ram=""
 secureboot="off"
 tpm="off"
 usb_devices=()
+virtiofs="off"
 viewer="${viewer:-spicy}"
 viewer_extra_args="${viewer_extra_args:-}"
 vulkan="${vulkan:-off}"

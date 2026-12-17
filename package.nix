@@ -1,5 +1,6 @@
 {
   lib,
+  fetchFromGitHub,
   installShellFiles,
   makeWrapper,
   stdenv,
