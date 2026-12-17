@@ -35,8 +35,8 @@ substitution or trailing commands — is rejected.
 
 # OPTIONS
 
-These are the accepted keys and defaults for the \<vm\>.conf file.
-Any key not listed here is rejected.
+These are the accepted keys and defaults for the \<vm\>.conf file,
+including `vulkan`. Any key not listed here is rejected.
 
 ``` shell
 # Lowercase variables are used in the VM config file only
