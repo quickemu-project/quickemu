@@ -720,6 +720,11 @@ function configure_cpu() {
                     add_cpu_flag "hv_vendor_id=1234567890ab"
                     add_cpu_flag "hv_vpindex"
                 fi
+                # KVM emulates the Intel-only ARCH_CAPABILITIES MSR on AMD hosts and QEMU before 10.1 advertises it.
+                # Windows 11 24H2 and Server 2025 builds 26100.4202 to 26100.4483 stop with UNSUPPORTED_PROCESSOR when they see it.
+                if [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ]; then
+                    add_cpu_flag "arch-capabilities=off"
+                fi
             fi
             # Disable S3 support in the VM to ensure Windows can boot with SecureBoot enabled
             #  - https://wiki.archlinux.org/title/QEMU/Troubleshooting#Virtual_machine_not_booting_when_using_a_Secure_Boot_enabled_OVMF
