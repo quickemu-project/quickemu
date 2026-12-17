@@ -1747,14 +1747,6 @@ function start_virtiofsd() {
         return
     fi
 
-    # The VM is already running: report its transport, do not start another daemon.
-    if [ -n "${VM_PID}" ]; then
-        if [ -S "${VMDIR}/${VMNAME}.virtiofsd-sock" ]; then
-            VIRTIOFSD_SOCKET="${VMDIR}/${VMNAME}.virtiofsd-sock"
-        fi
-        return
-    fi
-
     # Older QEMU builds lack vhost-user-fs-pci and would abort VM startup.
     if ! "${QEMU}" -device help 2>&1 | grep -q '"vhost-user-fs-pci"'; then
         echo "ERROR! QEMU does not support vhost-user-fs-pci, which virtiofs file sharing needs."
@@ -1865,7 +1857,8 @@ function stop_virtiofsd() {
         fi
     fi
 
-    rm -f "${pid_file}" "${socket}"
+    # virtiofsd writes its own PID file next to the socket.
+    rm -f "${pid_file}" "${socket}" "${socket}.pid"
     VIRTIOFSD_PID=""
     VIRTIOFSD_SOCKET=""
 }
@@ -2033,12 +2026,12 @@ function vm_boot() {
     # shellcheck disable=SC2054
     args+=(-device virtio-rng-pci,rng=rng0 -object rng-random,id=rng0,filename=/dev/urandom)
 
-    # macOS doesn't support SPICE
-    if [ "${OS_KERNEL}" == "Linux" ]; then
-        # USB redirection via SPICE needs a SPICE display and a QEMU build
-        # with the spicevmc chardev
-        if { [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; } && \
-            ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
+    # macOS doesn't support SPICE. USB redirection and smartcard passthrough
+    # via SPICE need a SPICE display.
+    if [ "${OS_KERNEL}" == "Linux" ] && \
+        { [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; }; then
+        # USB redirection also needs a QEMU build with the spicevmc chardev
+        if ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
             # shellcheck disable=SC2054
             args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
                 -chardev spicevmc,id=usbredirchardev1,name=usbredir
