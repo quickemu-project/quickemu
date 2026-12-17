@@ -861,11 +861,23 @@ function configure_cpu() {
 
     SMP="-smp cores=${GUEST_CPU_LOGICAL_CORES},threads=${GUEST_CPU_THREADS},sockets=${HOST_CPU_SOCKETS}"
 
-    # cpu_model= from the VM config is a final override of whatever the
-    # guest_os / host probes selected above.
+    # cpu_model= replaces only the model name and keeps guest-specific CPU
+    # flags that the branches above already appended to CPU.
     if [ -n "${cpu_model}" ]; then
+        if [ -n "${CPU}" ] && [[ "${CPU}" == "-cpu "* ]]; then
+            local CPU_SPEC="${CPU#-cpu }"
+            case "${CPU_SPEC}" in
+                *,*)
+                    CPU="-cpu ${cpu_model},${CPU_SPEC#*,}"
+                    ;;
+                *)
+                    CPU="-cpu ${cpu_model}"
+                    ;;
+            esac
+        else
+            CPU="-cpu ${cpu_model}"
+        fi
         CPU_MODEL="${cpu_model}"
-        CPU="-cpu ${CPU_MODEL}"
     fi
 
     echo " - CPU:      ${HOST_CPU_MODEL}"
