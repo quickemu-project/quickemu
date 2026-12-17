@@ -71,13 +71,6 @@ enable copy/paste and USB redirection
 .IP \(bu 2
 \f[CR]sudo apt install spice\-vdagent\f[R]
 .RE
-.IP \(bu 2
-Install the SPICE WebDAV agent (\f[CR]spice\-webdavd\f[R]) in the guest
-to enable file sharing.
-.RS 2
-.IP \(bu 2
-\f[CR]sudo apt install spice\-webdavd\f[R]
-.RE
 .RE
 .SS Ubuntu daily\-live images
 \f[CR]quickget\f[R] can also download/refresh daily\-live images via
@@ -360,9 +353,6 @@ Post\-install:
 .IP \(bu 2
 Install the SPICE agent (\f[CR]spice\-vdagent\f[R]) in the guest to
 enable copy/paste and USB redirection.
-.IP \(bu 2
-Install the SPICE WebDAV agent (\f[CR]spice\-webdavd\f[R]) in the guest
-to enable file sharing.
 .RE
 .SS Supporting old Linux distros
 If you want to run an old Linux , from 2016 or earlier, change the
@@ -612,10 +602,6 @@ System Integrity Protection (SIP)
 File sharing between guest and host is available via \c
 .UR https://wiki.qemu.org/Documentation/9psetup
 virtio\-9p
-.UE \c
-\ and \c
-.UR https://gitlab.gnome.org/GNOME/phodav/-/merge_requests/24
-SPICE webdavd
 .UE \c
 \&.
 .IP \(bu 2

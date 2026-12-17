@@ -82,9 +82,8 @@ Set SSH port manually
 Set SPICE port manually
 .TP
 \f[B]\-\-public\-dir <path>\f[R]
-Expose share directory.
-\(atOptions: \(aq\(aq (default: xdg\-user\-dir PUBLICSHARE), \(aq\(aq,
-\(aqnone\(aq
+Share a host directory with the guest.
+\(atOptions: \(aq<directory>\(aq, \(aqnone\(aq (default: none)
 .TP
 \f[B]\-\-monitor <type>\f[R]
 Set monitor connection type.
@@ -208,18 +207,15 @@ official Ubuntu flavours
 .IP \(bu 2
 Full SPICE support including host/guest clipboard sharing
 .IP \(bu 2
-VirtIO\-webdavd file sharing for Linux and Windows guests
-.IP \(bu 2
-VirtIO\-9p file sharing for Linux and macOS guests
+Opt\-in file sharing with \f[CR]public_dir\f[R]: virtiofs for Linux and
+Windows guests on Linux hosts (\f[I]needs \f[CI]virtiofsd\f[I] on the
+host\f[R]), VirtIO\-9p for all other guests except Windows
 .IP \(bu 2
 \c
 .UR https://wiki.qemu.org/Features/GuestAgent
 QEMU Guest Agent support
 .UE \c
 ; provides access to a system\-level agent via standard QMP commands
-.IP \(bu 2
-Samba file sharing for Linux, macOS and Windows guests (\f[I]if
-\f[CI]smbd\f[I] is installed on the host\f[R])
 .IP \(bu 2
 VirGL acceleration
 .IP \(bu 2
@@ -535,13 +531,6 @@ enable copy/paste and USB redirection
 .IP \(bu 2
 \f[CR]sudo apt install spice\-vdagent\f[R]
 .RE
-.IP \(bu 2
-Install the SPICE WebDAV agent (\f[CR]spice\-webdavd\f[R]) in the guest
-to enable file sharing.
-.RS 2
-.IP \(bu 2
-\f[CR]sudo apt install spice\-webdavd\f[R]
-.RE
 .RE
 .SS Ubuntu daily\-live images
 \f[CR]quickget\f[R] can also download/refresh daily\-live images via
@@ -824,9 +813,6 @@ Post\-install:
 .IP \(bu 2
 Install the SPICE agent (\f[CR]spice\-vdagent\f[R]) in the guest to
 enable copy/paste and USB redirection.
-.IP \(bu 2
-Install the SPICE WebDAV agent (\f[CR]spice\-webdavd\f[R]) in the guest
-to enable file sharing.
 .RE
 .SS Supporting old Linux distros
 If you want to run an old Linux , from 2016 or earlier, change the
@@ -1080,10 +1066,6 @@ File sharing between guest and host is available via \c
 .UR https://wiki.qemu.org/Documentation/9psetup
 virtio\-9p
 .UE \c
-\ and \c
-.UR https://gitlab.gnome.org/GNOME/phodav/-/merge_requests/24
-SPICE webdavd
-.UE \c
 \&.
 .IP \(bu 2
 Copy/paste via SPICE agent is \f[B]not available on macOS\f[R].
@@ -1214,7 +1196,7 @@ Arguments
   \-\-height <height>                 : Set VM screen height; requires \(aq\-\-width\(aq
   \-\-ssh\-port <port>                 : Set SSH port manually
   \-\-spice\-port <port>               : Set SPICE port manually
-  \-\-public\-dir <path>               : Expose share directory. \(atOptions: \(aq\(aq (default: xdg\-user\-dir PUBLICSHARE), \(aq<directory>\(aq, \(aqnone\(aq
+  \-\-public\-dir <path>               : Share a host directory with the guest. \(atOptions: \(aq<directory>\(aq, \(aqnone\(aq (default: none)
   \-\-monitor <type>                  : Set monitor connection type. \(atOptions: \(aqsocket\(aq (default), \(aqtelnet\(aq, \(aqnone\(aq
   \-\-monitor\-telnet\-host <ip/host>   : Set telnet host for monitor. (default: \(aqlocalhost\(aq)
   \-\-monitor\-telnet\-port <port>      : Set telnet port for monitor. (default: \(aq4440\(aq)

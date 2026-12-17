@@ -79,4 +79,4 @@ Pass when all of these are true:
 
 ## QEMU versions
 
-To test another QEMU, put its `bin` directory first on `PATH` before you start quickemu. With the nixpkgs QEMU 8.2.7 (from nixos-24.05), pass `--public-dir none`, because that build hard-codes `/usr/sbin/smbd`.
+To test another QEMU, put its `bin` directory first on `PATH` before you start quickemu.

@@ -45,15 +45,13 @@ ram=""
 secureboot="off"
 tpm="off"
 usb_devices=()
-# options: off, on (virtiofs instead of 9p for Linux guests)
-virtiofs="off"
 viewer=""    # empty: spicy, else remote-viewer, else none, whichever is installed
 viewer_extra_args=""
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
 vulkan="off"
 ssh_port=""
 spice_port=""
-public_dir=""
+public_dir=""  # empty: no file sharing
 monitor="socket"
 monitor_telnet_port="4440"
 monitor_telnet_host="localhost"
@@ -162,48 +160,28 @@ to the VM configuration:
 
 ### File Sharing
 
-All File Sharing options will only expose `~/Public` (or localised
-variations) for the current user to the guest VMs.
-
-#### Samba 🐧 🍏 🪟
-
-If `smbd` is available on the host, Quickemu will automatically enable
-the built-in QEMU support for exposing a Samba share from the host to
-the guest.
-
-You can install the minimal Samba components on Ubuntu using:
+File sharing is off by default. To share a host directory with the
+guest, set `public_dir` in the VM configuration or pass `--public-dir`:
 
 ``` shell
-sudo apt install --no-install-recommends samba
+public_dir="/home/user/Public"
 ```
 
-If everything is set up correctly, the `smbd` address will be printed
-when the virtual machine is started. For example:
+`public_dir="none"` turns file sharing off. Quickemu attaches one
+sharing device, chosen by the host and guest operating systems:
 
-     - smbd:     On guest: smb://10.0.2.4/qemu
+| Guest (`guest_os`)          | Linux host | macOS host |
+|-----------------------------|------------|------------|
+| `linux`                     | virtiofs   | 9p         |
+| `windows`, `windows-server` | virtiofs   | none       |
+| every other guest           | 9p         | 9p         |
 
-If using a Windows guest, right-click on "This PC", click "Add a network
-location", and paste this address, removing `smb:` and replacing forward
-slashes with backslashes (in this example `\\10.0.2.4\qemu`).
+virtiofs needs the standalone Rust `virtiofsd` on the host. When
+`virtiofsd` is not installed, Quickemu stops before boot. virtiofs is
+off while the VM boots from an ISO, and is available after installation.
 
-#### SPICE WebDAV 🐧 🪟
-
-- TBD
-
-#### VirtIO-9P 🐧 🍏
-
-- TBD
-
-#### virtiofs 🐧
-
-For Linux guests, add `virtiofs="on"` to the VM configuration to share
-the folder with virtiofs instead of 9p. virtiofs uses memory shared
-with the host instead of the 9p message protocol. It needs the
-standalone Rust `virtiofsd` on the host and a QEMU build with the
-`vhost-user-fs-pci` device. When either is missing, when `virtiofsd`
-fails to start, or when the VM boots from an ISO, Quickemu falls back
-to 9p. The guest mount command
-is printed when the virtual machine is started. For example:
+Quickemu prints the guest mount command when the virtual machine is
+started. For example:
 
      - virtiofs: On guest: sudo mount -t virtiofs Public-user ~/Public
 

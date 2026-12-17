@@ -25,7 +25,7 @@ Arguments
   --height <height>                 : Set VM screen height. Does nothing without --width
   --ssh-port <port>                 : Set ssh-port manually
   --spice-port <port>               : Set spice-port manually
-  --public-dir <path>               : Expose share directory. @Options: '' (default: xdg-user-dir PUBLICSHARE), '<directory>', 'none'
+  --public-dir <path>               : Share a host directory with the guest. @Options: '<directory>', 'none' (default: none)
   --monitor <type>                  : Set monitor connection type. @Options: 'socket' (default), 'telnet', 'none'
   --monitor-telnet-host <ip/host>   : Set telnet host for monitor. (default: 'localhost')
   --monitor-telnet-port <port>      : Set telnet port for monitor. (default: '4440')
@@ -49,7 +49,6 @@ Arguments
 The following features are available while using the SPICE protocol:
 
 - Copy/paste between the guest and host
-- Host file sharing with the guest
 - USB device redirection
 
 To use SPICE add `--display spice` to the Quickemu invocation, this requires that the `spicy` client is installed, available from the `spice-client-gtk` package in Debian/Ubuntu.
@@ -206,38 +205,29 @@ To set the display resolution on macOS, you will also need to install a 3rd part
 
 # File Sharing
 
-All File Sharing options will only expose `~/Public` (or localised variations) for the current user to the guest VMs.
-
-## Samba
-
-Supported on Linux, macOS and Windows guests. If `smbd` is available on the host, Quickemu will automatically enable the built-in QEMU support for exposing a Samba share from the host to
-the guest.
-
-You can install the minimal Samba components on Ubuntu using:
+File sharing is off by default. To share a host directory with the guest, set `public_dir` in the VM configuration or pass `--public-dir`:
 
 ```shell
-sudo apt-get install --no-install-recommends samba
+public_dir="/home/user/Public"
 ```
 
-If everything is set up correctly, the `smbd` address will be printed when the virtual machine is started. For example:
+`public_dir="none"` turns file sharing off. Quickemu attaches one sharing device, chosen by the host and guest operating systems:
+
+| Guest (`guest_os`)          | Linux host | macOS host |
+|-----------------------------|------------|------------|
+| `linux`                     | virtiofs   | 9p         |
+| `windows`, `windows-server` | virtiofs   | none       |
+| every other guest           | 9p         | 9p         |
+
+virtiofs needs the standalone Rust `virtiofsd` on the host. When `virtiofsd` is not installed, Quickemu stops before boot. virtiofs is off while the VM boots from an ISO, and is available after installation.
+
+Quickemu prints the guest mount command when the virtual machine is started. For example:
 
 ```text
-     - smbd:     On guest: smb://10.0.2.4/qemu
+     - virtiofs: On guest: sudo mount -t virtiofs Public-user ~/Public
 ```
 
-If using a Windows guest, right-click on "This PC", click "Add a network location", and paste this address, removing `smb:` and replacing forward slashes with backslashes (in this example `\\10.0.2.4\qemu`).
-
-## SPICE WebDAV
-
-Supported on Linux and Windows guests.
-
--   TBD
-
-**VirtIO-9P**
-
-Supported on Linux and macOS guests
-
--   TBD
+`virtiofsd` writes its output to `<vm>-virtiofsd.log` in the VM directory.
 
 # Networking
 

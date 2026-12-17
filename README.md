@@ -46,14 +46,12 @@ required to run the virtual machines.
   flavours](https://ubuntu.com/download/flavours)**
 - **Nearly 1000 operating system editions are supported!**
 - Full SPICE support including host/guest clipboard sharing
-- VirtIO-webdavd file sharing for Linux and Windows guests
-- VirtIO-fs file sharing for Linux guests on Linux hosts (*opt-in with `virtiofs="on"`; needs the standalone Rust `virtiofsd` on the host*)
-- VirtIO-9p file sharing for Linux and macOS guests
+- Opt-in file sharing with `public_dir`: virtiofs for Linux and Windows
+  guests on Linux hosts (*needs `virtiofsd` on the host*), VirtIO-9p for
+  all other guests except Windows
 - [QEMU Guest Agent
   support](https://wiki.qemu.org/Features/GuestAgent); provides access
   to a system-level agent via standard QMP commands
-- Samba file sharing for Linux, macOS and Windows guests (*if `smbd`
-  is installed on the host*)
 - VirGL acceleration
 - USB device pass-through
 - Smartcard pass-through
