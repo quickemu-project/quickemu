@@ -3083,9 +3083,35 @@ function get_zorin() {
 }
 
 function unattended_windows() {
+    # ${3} is the VirtIO driver folder: w10 for Windows 10 and 11, 2kNN for Windows Server
+    local DRIVERS="${3:-w10}"
+    local SHELL_KEY="      <ProductKey>W269N-WFGWX-YVC9B-4J6C9-T83GX</ProductKey>"
+    local SETUP_KEY="        <ProductKey>
+          <Key>W269N-WFGWX-YVC9B-4J6C9-T83GX</Key>
+          <WillShowUI>Never</WillShowUI>
+        </ProductKey>"
+    local INSTALL_FROM=""
+    if [[ "${DRIVERS}" == 2k* ]]; then
+        # Server evaluation ISOs need no product key, and Setup asks for an edition
+        # unless one is set. Image 2 is Standard with Desktop Experience.
+        SHELL_KEY=""
+        SETUP_KEY=""
+        INSTALL_FROM="          <InstallFrom>
+            <MetaData wcm:action=\"add\">
+              <Key>/IMAGE/INDEX</Key>
+              <Value>2</Value>
+            </MetaData>
+          </InstallFrom>"
+    fi
+    local SUPPORT_PROVIDER="        <SupportProvider>Quickemu Project</SupportProvider>"
+    if [ "${DRIVERS}" == "2k16" ]; then
+        # Server 2016 does not define this setting and rejects the whole answer file
+        SUPPORT_PROVIDER=""
+    fi
+
     mkdir -p "${1}/unattended" 2>/dev/null
 
-    cat << 'EOF' > "${1}/unattended/autounattend.xml"
+    cat << EOF > "${1}/unattended/autounattend.xml"
 <?xml version="1.0" encoding="utf-8"?>
 <unattend xmlns="urn:schemas-microsoft-com:unattend"
   xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
@@ -3123,11 +3149,11 @@ function unattended_windows() {
         <Model>Quickemu</Model>
         <SupportHours>24/7</SupportHours>
         <SupportPhone></SupportPhone>
-        <SupportProvider>Quickemu Project</SupportProvider>
+${SUPPORT_PROVIDER}
         <SupportURL>https://github.com/quickemu-project/quickemu/issues</SupportURL>
       </OEMInformation>
       <OEMName>Quickemu Project</OEMName>
-      <ProductKey>W269N-WFGWX-YVC9B-4J6C9-T83GX</ProductKey>
+${SHELL_KEY}
     </component>
     <component name="Microsoft-Windows-SQMApi" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
       <CEIPEnabled>0</CEIPEnabled>
@@ -3152,7 +3178,7 @@ EOF
 EOF
     fi
 
-    cat << 'EOF' >> "${1}/unattended/autounattend.xml"
+    cat << EOF >> "${1}/unattended/autounattend.xml"
     <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
       <Diagnostics>
         <OptIn>false</OptIn>
@@ -3225,6 +3251,7 @@ EOF
       </DynamicUpdate>
       <ImageInstall>
         <OSImage>
+${INSTALL_FROM}
           <InstallTo>
             <DiskID>0</DiskID>
             <PartitionID>4</PartitionID>
@@ -3259,10 +3286,7 @@ EOF
         <FullName>Quickemu</FullName>
         <Organization>Quickemu Project</Organization>
         <!-- https://docs.microsoft.com/en-us/windows-server/get-started/kms-client-activation-keys -->
-        <ProductKey>
-          <Key>W269N-WFGWX-YVC9B-4J6C9-T83GX</Key>
-          <WillShowUI>Never</WillShowUI>
-        </ProductKey>
+${SETUP_KEY}
       </UserData>
     </component>
 
@@ -3275,31 +3299,31 @@ EOF
       -->
       <DriverPaths>
         <PathAndCredentials wcm:action="add" wcm:keyValue="1">
-          <Path>E:\qemufwcfg\w10\amd64</Path>
+          <Path>E:\qemufwcfg\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="2">
-          <Path>E:\vioinput\w10\amd64</Path>
+          <Path>E:\vioinput\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="3">
-          <Path>E:\vioscsi\w10\amd64</Path>
+          <Path>E:\vioscsi\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="4">
-          <Path>E:\viostor\w10\amd64</Path>
+          <Path>E:\viostor\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="5">
-          <Path>E:\vioserial\w10\amd64</Path>
+          <Path>E:\vioserial\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="6">
-          <Path>E:\viorng\w10\amd64</Path>
+          <Path>E:\viorng\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="7">
-          <Path>E:\NetKVM\w10\amd64</Path>
+          <Path>E:\NetKVM\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="8">
-          <Path>E:\viofs\w10\amd64</Path>
+          <Path>E:\viofs\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="9">
-          <Path>E:\Balloon\w10\amd64</Path>
+          <Path>E:\Balloon\\${DRIVERS}\amd64</Path>
         </PathAndCredentials>
       </DriverPaths>
     </component>
@@ -3368,7 +3392,7 @@ EOF
           <Order>4</Order>
         </SynchronousCommand>
         <SynchronousCommand wcm:action="add">
-          <CommandLine>pnputil /add-driver E:\viogpudo\w10\amd64\viogpudo.inf /install</CommandLine>
+          <CommandLine>pnputil /add-driver E:\viogpudo\\${DRIVERS}\amd64\viogpudo.inf /install</CommandLine>
           <Description>Install viogpudo driver</Description>
           <Order>5</Order>
         </SynchronousCommand>
@@ -3723,6 +3747,9 @@ function get_windows() {
     case ${RELEASE} in
         10|11)
             unattended_windows "${VM_PATH}" "$(windows_locale "${I18N}")"
+            ;;
+        2016|2019|2022|2025)
+            unattended_windows "${VM_PATH}" "$(windows_locale "${I18N}")" "2k${RELEASE:2}"
             ;;
     esac
 

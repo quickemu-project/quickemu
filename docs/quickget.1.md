@@ -464,7 +464,9 @@ and Windows Server
 [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019),
 and
 [2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022).
-No automated installation is supported for these releases.
+Windows Server 2016 and later install unattended, as Standard with
+Desktop Experience. No automated installation is supported for the
+other releases.
 
 ``` shell
 quickget windows 11
