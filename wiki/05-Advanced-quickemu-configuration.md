@@ -171,6 +171,18 @@ GPU acceleration via VirGL requires the `virtio-vga` or `virtio-vga-gl` device, 
 
 **Recommendation**: For best graphics performance on Linux guests, use `--display sdl` (the default). If you need SPICE features like clipboard sharing and USB redirection, be aware that `--display spice` disables VirGL acceleration.
 
+## OpenGL 4.6 and Vulkan
+
+When VirGL is on, Quickemu also maps host GPU memory into the guest (blob resources) if QEMU supports it and the host runs Linux 6.13 or newer. Guests then get OpenGL 4.6 instead of 4.3. The display line shows `Blob (on)` when this is active.
+
+To give Linux guests Vulkan through Venus, add this to the VM configuration file:
+
+```shell
+vulkan="on"
+```
+
+Venus needs blob resources, and QEMU built with Venus support. The guest needs Linux 5.16 or newer and Mesa 24.2 or newer. Check it in the guest with `vulkaninfo --summary`, which lists a `Virtio-GPU Venus` device.
+
 ## Multiscreen support
 
 To enable multiple virtual monitors, add the `max_outputs` option to your VM configuration file:
