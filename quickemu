@@ -264,17 +264,39 @@ function get_port() {
 # available on macOS.
 function lock_ports() {
     PORTS_LOCK="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/quickemu-ports.lock"
+    local owner=""
     local tries=0
-    # After 10 seconds, assume the lock is stale from a killed quickemu.
-    until mkdir "${PORTS_LOCK}" 2>/dev/null || [ "${tries}" -ge 100 ]; do
-        tries=$((tries+1))
+    until mkdir "${PORTS_LOCK}" 2>/dev/null; do
+        # mkdir cannot succeed, so do not wait for a lock that will never come.
+        if [ ! -d "${PORTS_LOCK%/*}" ] || [ ! -w "${PORTS_LOCK%/*}" ]; then
+            return
+        fi
+        # Wait while the owner lives. Reclaim the lock when the owner is gone,
+        # or when it has no pid file after 2 seconds. The rename is atomic, so
+        # only one waiter reclaims it.
+        owner=$(cat "${PORTS_LOCK}/pid" 2>/dev/null)
+        if [ -n "${owner}" ]; then
+            tries=0
+        else
+            tries=$((tries+1))
+        fi
+        if { [ -n "${owner}" ] && ! kill -0 "${owner}" 2>/dev/null; } || [ "${tries}" -gt 20 ]; then
+            if mv "${PORTS_LOCK}" "${PORTS_LOCK}.$$" 2>/dev/null; then
+                rm -rf "${PORTS_LOCK}.$$"
+            fi
+            tries=0
+        fi
         sleep 0.1
     done
+    echo "$$" > "${PORTS_LOCK}/pid"
     trap unlock_ports EXIT
 }
 
 function unlock_ports() {
-    rmdir "${PORTS_LOCK}" 2>/dev/null
+    # Remove the lock only if this process owns it.
+    if [ "$(cat "${PORTS_LOCK}/pid" 2>/dev/null)" == "$$" ]; then
+        rm -rf "${PORTS_LOCK}"
+    fi
     trap - EXIT
 }
 
