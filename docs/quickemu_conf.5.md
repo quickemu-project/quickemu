@@ -263,7 +263,7 @@ device selection*) support this feature.
 - Start Quickemu with `--display spice` and then
 - Select `Input` -\> `Select USB Device for redirection` from the menu
   to choose which device(s) you want to attach to the guest.
-- \*\*`spicy` (default)
+- \*\*`spicy` (default when installed)
   - \*\*Select `Input` -\> `Select USB Device for redirection` from the
     menu to choose which device(s) you want to attach to the guest.
 - \*\*`remote-viewer`

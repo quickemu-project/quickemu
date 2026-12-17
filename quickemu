@@ -1272,8 +1272,8 @@ function check_cocoa_gl_es_support() {
 RENDER_NODE=""
 
 function check_egl_support() {
-    # OpenGL/VirGL acceleration needs EGL (mesa) and a usable DRM render
-    # node. Without them QEMU reports "EGL is not supported on this platform".
+    # egl-headless needs a usable DRM render node. Without one QEMU reports
+    # "EGL is not supported on this platform".
     [ "${OS_KERNEL}" != "Linux" ] && return 0
 
     # Pick a render node the user can actually open; egl-headless must be
@@ -1287,34 +1287,7 @@ function check_egl_support() {
             break
         fi
     done
-    if [ -z "${RENDER_NODE}" ]; then
-        return 1
-    fi
-
-    if command -v ldconfig >/dev/null 2>&1 && ldconfig -p 2>/dev/null | grep -q 'libEGL\.so'; then
-        return 0
-    fi
-
-    # Also look next to QEMU (Nix) and in common multiarch paths
-    local qemu_real qemu_prefix lib
-    qemu_real=$(realpath "${QEMU}" 2>/dev/null || readlink -f "${QEMU}" 2>/dev/null || echo "${QEMU}")
-    qemu_prefix="$(dirname "${qemu_real}")"
-    qemu_prefix="${qemu_prefix%/bin}"
-
-    for lib in \
-        "${qemu_prefix}/lib/libEGL.so.1" \
-        "${qemu_prefix}/lib64/libEGL.so.1" \
-        /usr/lib/libEGL.so.1 \
-        /usr/lib64/libEGL.so.1 \
-        /usr/lib/x86_64-linux-gnu/libEGL.so.1 \
-        /usr/lib/aarch64-linux-gnu/libEGL.so.1 \
-        /lib/libEGL.so.1 \
-        /lib64/libEGL.so.1
-    do
-        [ -f "${lib}" ] && return 0
-    done
-
-    return 1
+    [ -n "${RENDER_NODE}" ]
 }
 
 function configure_display() {
@@ -2528,10 +2501,11 @@ function display_param_check() {
         fi
     fi
 
-    # Fall back when EGL or a DRM render node is missing so guests still
-    # start on hosts without mesa libEGL.
-    if [ "${gl}" != "off" ] && ! check_egl_support; then
-        echo " - NOTE: EGL is not available, falling back to gl=off"
+    # SPICE builds egl-headless, which needs a DRM render node. Fall back when
+    # none is usable so guests still start. GTK and SDL get GL from the
+    # window system, and QEMU loads libEGL at run time, so check nothing else.
+    if [ "${display}" == "spice" ] && [ "${gl}" != "off" ] && ! check_egl_support; then
+        echo " - NOTE: no usable DRM render node for EGL, falling back to gl=off"
         gl="off"
     fi
 
@@ -2604,12 +2578,15 @@ function viewer_param_check() {
     fi
     # Fall back instead of aborting: spice-gtk / virt-viewer are optional
     # and often missing on minimal hosts.
-    if [ "${viewer}" == "spicy" ] && ! command -v spicy &>/dev/null; then
-        echo " - NOTE: 'spicy' is not installed, falling back to viewer 'none'"
-        viewer="none"
-    elif [ "${viewer}" == "remote-viewer" ] && ! command -v remote-viewer &>/dev/null; then
-        echo " - NOTE: 'remote-viewer' is not installed, falling back to viewer 'none'"
-        viewer="none"
+    if [ "${viewer}" != "none" ] && ! command -v "${viewer}" &>/dev/null; then
+        local fallback="none"
+        if [ "${viewer}" == "spicy" ] && command -v remote-viewer &>/dev/null; then
+            fallback="remote-viewer"
+        elif [ "${viewer}" == "remote-viewer" ] && command -v spicy &>/dev/null; then
+            fallback="spicy"
+        fi
+        echo " - NOTE: '${viewer}' is not installed, falling back to viewer '${fallback}'"
+        viewer="${fallback}"
     fi
 }
 
