@@ -265,6 +265,11 @@ Coreutils
 .UE \c
 .IP \(bu 2
 \c
+.UR https://www.cabextract.org.uk/
+cabextract
+.UE \c
+.IP \(bu 2
+\c
 .UR https://curl.se/
 curl
 .UE \c
@@ -369,6 +374,11 @@ zsync2
 .UR http://www.info-zip.org/UnZip.html
 unzip
 .UE \c
+.IP \(bu 2
+\c
+.UR https://wimlib.net/
+wimlib
+.UE \c
 .PP
 For Ubuntu, Debian, Fedora, Arch and NixOS hosts the native packaging or
 \c
@@ -393,14 +403,14 @@ These should be handled by dependencies in Trixie and later.
 For earlier versions (and their derivatives):
 .IP
 .EX
-sudo apt\-get install bash coreutils curl genisoimage grep jq mesa\-utils ovmf pciutils procps python3 qemu sed socat spice\-client\-gtk swtpm\-tools unzip usbutils util\-linux xrandr zsync
+sudo apt\-get install bash cabextract coreutils curl genisoimage grep jq mesa\-utils ovmf pciutils procps python3 qemu sed socat spice\-client\-gtk swtpm\-tools unzip usbutils util\-linux wimtools xrandr zsync
 .EE
 .SS Install requirements on Fedora hosts
 These are handled natively for Fedora 41 on.
 For earlier versions:
 .IP
 .EX
-sudo dnf install bash coreutils curl edk2\-tools genisoimage grep jq mesa\-demos pciutils procps python3 qemu sed socat spice\-gtk\-tools swtpm unzip usbutils util\-linux uuidgen\-runtime xrandr zsync
+sudo dnf install bash cabextract coreutils curl edk2\-tools genisoimage grep jq mesa\-demos pciutils procps python3 qemu sed socat spice\-gtk\-tools swtpm unzip usbutils util\-linux uuidgen\-runtime wimlib\-utils xrandr zsync
 .EE
 .SS Install requirements on Gentoo
 Please note that you may have to use \f[CR]sys\-firmware/edk2\f[R]
@@ -410,6 +420,7 @@ system is configured.
 .EX
 sudo emerge \-\-ask \-\-noreplace app\-emulation/qemu \(rs
  app\-shells/bash \(rs
+ app\-arch/cabextract \(rs
  sys\-apps/coreutils \(rs
  net\-misc/curl \(rs
  sys\-firmware/edk2\-bin \(rs
@@ -428,7 +439,8 @@ sudo emerge \-\-ask \-\-noreplace app\-emulation/qemu \(rs
  app\-crypt/swtpm \(rs
  x11\-apps/xrandr \(rs
  net\-misc/zsync \(rs
- app\-arch/unzip
+ app\-arch/unzip \(rs
+ app\-arch/wimlib
 .EE
 .SS Install requirements on macOS hosts
 Most users should install Quickemu from the Homebrew tap at \c
@@ -440,7 +452,7 @@ To run Quickemu from a clone of the repository instead, install the same
 requirements as the Homebrew formula:
 .IP
 .EX
-brew install bash cdrtools coreutils gnu\-sed grep jq python qemu socat swtpm zsync
+brew install bash cabextract cdrtools coreutils gnu\-sed grep jq python qemu socat swtpm wimlib zsync
 .EE
 .PP
 Quickemu needs the GNU versions of coreutils, \f[CR]sed\f[R] and
@@ -1089,15 +1101,10 @@ wiki
 Creating Windows guests
 .UE \c
 \ 🪟
-\f[CR]quickget\f[R] can download \c
-.UR https://www.microsoft.com/software-download/windows10
-\f[B]Windows 10\f[R]
-.UE \c
-\ and \c
-.UR https://www.microsoft.com/software-download/windows11
-\f[B]Windows 11\f[R]
-.UE \c
-\ automatically and create an optimised virtual machine configuration.
+\f[CR]quickget\f[R] can download \f[B]Windows 10\f[R] and \f[B]Windows
+11\f[R] automatically and create an optimised virtual machine
+configuration.
+It builds a Pro\-only ISO from Microsoft\(aqs Media Creation Tool files.
 This configuration also includes the \c
 .UR https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/
 VirtIO drivers for Windows

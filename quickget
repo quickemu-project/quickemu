@@ -3631,143 +3631,194 @@ function download_windows_server() {
 }
 
 function download_windows_workstation() {
+    local DIR="${VM_PATH}"
+    local LOCALE=""
+    local RESPONSE=""
+    local DIGEST=""
+    local URL=""
+    local SIZE=""
     local HASH=""
-    local session_id=""
-    local iso_download_page_html=""
-    local product_edition_id=""
-    local language_skuid_table_json=""
-    local sku_id=""
-    local iso_download_link_json=""
-    local iso_download_link=""
+    local ESD=""
+    local HAVE=0
+    local FREE=0
+    local NEED=0
+    local INDEX=""
+    local TREE=""
+    local TOOL=""
+    local TRY=0
+    local CAT=""
+    local EFI_BOOT=()
 
     echo "Downloading Windows ${RELEASE} (${I18N})"
-    # This function is adapted from the Mido project:
-    # https://github.com/ElliotKillick/Mido
-    # Download newer consumer Windows versions from behind gated Microsoft API
+    if [ "${OPERATION}" == "download" ]; then
+        DIR="."
+    fi
+    LOCALE="$(windows_locale "${I18N}")"
+    LOCALE="${LOCALE,,}"
 
-    # Either 10, or 11
-    local windows_version="$1"
-
-    local url="https://www.microsoft.com/en-us/software-download/windows$windows_version"
-    case "$windows_version" in
-        10) url="${url}ISO";;
-    esac
-
-    local user_agent="Mozilla/5.0 (X11; Linux x86_64; rv:100.0) Gecko/20100101 Firefox/100.0"
-    session_id="$(uuidgen)"
-
-    # Get product edition ID for latest release of given Windows version
-    # Product edition ID: This specifies both the Windows release (e.g. 22H2) and edition ("multi-edition" is default, either Home/Pro/Edu/etc., we select "Pro" in the answer files) in one number
-    # This is the *only* request we make that Fido doesn't. Fido manually maintains a list of all the Windows release/edition product edition IDs in its script (see: $WindowsVersions array). This is helpful for downloading older releases (e.g. Windows 10 1909, 21H1, etc.) but we always want to get the newest release which is why we get this value dynamically
-    # Also, keeping a "$WindowsVersions" array like Fido does would be way too much of a maintenance burden
-    # Remove "Accept" header that curl sends by default
-    echo " - Parsing download page: ${url}"
-    iso_download_page_html="$(curl --disable --silent --user-agent "$user_agent" --header "Accept:" --max-filesize 1M --fail --proto =https --tlsv1.2 --http1.1 -- "$url")" || {
-        handle_curl_error $?
-        return $?
-    }
-
-    echo -n " - Getting Product edition ID: "
-    # tr: Filter for only numerics to prevent HTTP parameter injection
-    # head -c was recently added to POSIX: https://austingroupbugs.net/view.php?id=407
-    product_edition_id="$(echo "$iso_download_page_html" | grep -Eo '<option value="[0-9]+">Windows' | cut -d '"' -f 2 | head -n 1 | tr -cd '0-9' | head -c 16)"
-    echo "$product_edition_id"
-
-    echo " - Permit Session ID: $session_id"
-    # Permit Session ID
-    # "org_id" is always the same value
-    curl --disable --silent --output /dev/null --user-agent "$user_agent" --header "Accept:" --max-filesize 100K --fail --proto =https --tlsv1.2 --http1.1 -- "https://vlscppe.microsoft.com/tags?org_id=y6jn8c31&session_id=$session_id" || {
-        # This should only happen if there's been some change to how this API works
-        handle_curl_error $?
-        return $?
-    }
-
-    echo " - Request Microsoft ov-df mdt.js"
-
-    # "instanceId" is always the same value
-    local instanceId="560dc9f3-1aa5-4a2f-b63c-9e18f8d0e175"
-    local mdt_js_response=""
-    local w=""
-    local rticks=""
-    local current_time=""
-
-    mdt_js_response="$(curl --disable --silent --user-agent "$user_agent" --header "Accept:" --max-filesize 100K --fail --proto =https --tlsv1.2 --http1.1 -- "https://ov-df.microsoft.com/mdt.js?instanceId=$instanceId&PageId=si&session_id=$session_id")" || {
-        handle_curl_error $?
-        return $?
-    }
-
-    w="$(echo "$mdt_js_response" | grep -Eo '[?&]w=[A-F0-9]+' | head -1)"
-    w="${w#*=}"
-
-    rticks="$(echo "$mdt_js_response" | grep -Eo 'rticks="?\+?[0-9]+' | head -1)"
-    rticks="${rticks##*[=\"+]}"
-
-    if [ -z "$w" ] || [ -z "$rticks" ]; then
-        echo " - Microsoft ov-df mdt.js response did not contain the expected values"
+    if ! command -v cabextract &>/dev/null; then
+        echo "ERROR! cabextract is missing. Install cabextract and wimlib (wimtools on Debian and Ubuntu, wimlib-utils on Fedora)."
         return 1
     fi
 
-    # Milliseconds since the epoch; %3N is not portable to macOS date
-    current_time="$(date +%s)000"
-
-    curl --disable --silent --output /dev/null --user-agent "$user_agent" --header "Accept:" --max-filesize 100K --fail --proto =https --tlsv1.2 --http1.1 -- "https://ov-df.microsoft.com/?session_id=$session_id&CustomerId=$instanceId&PageId=si&w=$w&mdt=$current_time&rticks=$rticks" || {
-        handle_curl_error $?
-        return $?
-    }
-
-    local profile="606624d44113"
-
-    echo -n " - Getting language SKU ID: "
-    # Get language -> skuID association table
-    language_skuid_table_json="$(curl --disable -s --fail --max-filesize 100K --proto =https --tlsv1.2 --http1.1 "https://www.microsoft.com/software-download-connector/api/getskuinformationbyproductedition?profile=${profile}&ProductEditionId=${product_edition_id}&SKU=undefined&friendlyFileName=undefined&Locale=en-US&sessionID=${session_id}")" || {
-        handle_curl_error $?
-        return $?
-    }
-
-    sku_id="$(echo "${language_skuid_table_json}" | jq -r '.Skus[] | select(.LocalizedLanguage=="'"${I18N}"'" or .Language=="'"${I18N}"'").Id')"
-    echo "$sku_id"
-
-    echo " - Getting ISO download link..."
-    # Get ISO download link
-    # If any request is going to be blocked by Microsoft it's always this last one (the previous requests always seem to succeed)
-    # --referer: Required by Microsoft servers to allow request
-    iso_download_link_json="$(curl --disable -s --fail --referer "$url" "https://www.microsoft.com/software-download-connector/api/GetProductDownloadLinksBySku?profile=${profile}&productEditionId=undefined&SKU=${sku_id}&friendlyFileName=undefined&Locale=en-US&sessionID=${session_id}")"
-
-    local failed=0
-
-    if ! [ "$iso_download_link_json" ]; then
-        # This should only happen if there's been some change to how this API works
-        echo " - Microsoft servers gave us an empty response to our request for an automated download."
-        failed=1
-    fi
-
-    if echo "$iso_download_link_json" | grep -q "Sentinel marked this request as rejected."; then
-        echo " - WARNING! Microsoft blocked the automated download request based on your IP address."
-        failed=1
-    fi
-
-    if [ ${failed} -eq 1 ]; then
-        echo "   Manually download the Windows ${windows_version} ISO using a web browser from: ${url}"
-        echo "   Save the downloaded ISO to: $(realpath "${VM_PATH}")"
-        echo "   Update the config file to reference the downloaded ISO: ./${VM_PATH}.conf"
-        echo "   Continuing with the VM creation process..."
+    echo "[1/6] Getting the Windows ${RELEASE} catalogue"
+    CAT="$(mktemp -d)" || return 1
+    case "${RELEASE}" in
+        11)
+            # The metadata service presents a certificate that chains to this Microsoft root, which is not in common trust stores
+            RESPONSE="$(curl --disable --silent --fail --max-filesize 100K --proto =https --cacert /dev/stdin \
+                --header "Content-Type: application/json" \
+                --data '{"Products":"PN=Windows.Products.Cab.amd64&V=0.0.0.0","DeviceAttributes":"DUScan=1;OSVersion=10.0.26100.1"}' \
+                -- "https://fe3.delivery.mp.microsoft.com/UpdateMetadataService/updates/search/v1/bydeviceinfo" <<'EOF'
+-----BEGIN CERTIFICATE-----
+MIIF7TCCA9WgAwIBAgIQP4vItfyfspZDtWnWbELhRDANBgkqhkiG9w0BAQsFADCB
+iDELMAkGA1UEBhMCVVMxEzARBgNVBAgTCldhc2hpbmd0b24xEDAOBgNVBAcTB1Jl
+ZG1vbmQxHjAcBgNVBAoTFU1pY3Jvc29mdCBDb3Jwb3JhdGlvbjEyMDAGA1UEAxMp
+TWljcm9zb2Z0IFJvb3QgQ2VydGlmaWNhdGUgQXV0aG9yaXR5IDIwMTEwHhcNMTEw
+MzIyMjIwNTI4WhcNMzYwMzIyMjIxMzA0WjCBiDELMAkGA1UEBhMCVVMxEzARBgNV
+BAgTCldhc2hpbmd0b24xEDAOBgNVBAcTB1JlZG1vbmQxHjAcBgNVBAoTFU1pY3Jv
+c29mdCBDb3Jwb3JhdGlvbjEyMDAGA1UEAxMpTWljcm9zb2Z0IFJvb3QgQ2VydGlm
+aWNhdGUgQXV0aG9yaXR5IDIwMTEwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIK
+AoICAQCygEGqNThNE3IyaCJNuLLx/9VSvGzH9dJKjDbu0cJcfoyKrq8TKG/Ac+M6
+ztAlqFo6be+ouFmrEyNozQwph9FvgFyPRH9dkAFSWKxRxV8qh9zc2AodwQO5e7BW
+6KPeZGHCnvjzfLnsDbVU/ky2ZU+I8JxImQxCCwl8MVkXeQZ4KI2JOkwDJb5xalwL
+54RgpJki49KvhKSn+9GY7Qyp3pSJ4Q6g3MDOmT3qCFK7VnnkH4S6Hri0xElcTzFL
+h93dBWcmmYDgcRGjuKVB4qRTufcyKYMME782XgSzS0NHL2vikR7TmE/dQgfI6B0S
+/Jmpaz6SfsjWaTr8ZL22CZ3K/QwLopt3YEsDlKQwaRLWQi3BQUzK3Kr9j1uDRprZ
+/LHR47PJf0h6zSTwQY9cdNCssBAgBkm3xy0hyFfj0IbzA2j70M5xwYmZSmQBbP3s
+MJHPQTySx+W6hh1hhMdfgzlirrSSL0fzC/hV66AfWdC7dJse0Hbm8ukG1xDo+mTe
+acY1logC8Ea4PyeZb8txiSk190gWAjWP1Xl8TQLPX+uKg09FcYj5qQ1OcunCnAfP
+SRtOBA5jUYxe2ADBVSy2xuDCZU7JNDn1nLPEfuhhbhNfFcRf2X7tHc7uROzLLoax
+7Dj2cO2rXBPB2Q8Nx4CyVe0096yb5MPa50c8prWPMd/FS6/r8QIDAQABo1EwTzAL
+BgNVHQ8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUci06AjGQQ7kU
+BU7h6qfHMdEjiTQwEAYJKwYBBAGCNxUBBAMCAQAwDQYJKoZIhvcNAQELBQADggIB
+AH9yzw+3xRXbm8BJyiZb/p4T5tPw0tuXX/JLP02zrhmu7deXoKzvqTqjwkGw5biR
+nhOBJAPmCf0/V0A5ISRW0RAvS0CpNoZLtFNXmvvxfomPEf4YbFGq6O0JlbXlccmh
+6Yd1phV/yX43VF50k8XDZ8wNT2uoFwxtCJJ+i92Bqi1wIcM9BhS7vyRep4TXPw8h
+Ir1LAAbblxzYXtTFC1yHblCk6MM4pPvLLMWSZpuFXst6bJN8gClYW1e1QGm6CHmm
+ZGIVnYeWRbVmIyADixxzoNOieTPgUFmG2y/lAiXqcyqfABTINseSO+lOAOzYVgm5
+M0kS0lQLAausR7aRKX1MtHWAUgHoyoL2n8ysnI8X6i8msKtyrAv+nlEex0NVZ09R
+s1fWtuzuUrc66U7h14GIvE+OdbtLqPA1qibUZ2dJsnBMO5PcHd94kIZysjik0dyS
+TclY6ysSXNQ7roxrsIPlAT/4CTL2kzU0Iq/dNw13CYArzUgA8YyZGUcFAenRv9FO
+0OYoQzeZpApKCNmacXPSqs0xE2N2oTdvkjgefRI8ZjLny23h/FKJ3crWZgWalmG+
+oijHHKOnNlA8OqTfSm7mhzvO6/DggTedEzxSjr25HTTGHdUKaj2YKXCMiSrRq4IQ
+SB/c9O+lxbtVGjhjhE63bK2VVOxlIhBJF7jAHscPrFRH
+-----END CERTIFICATE-----
+EOF
+)"
+            DIGEST="$(jq -r '.[0].FileLocations[0].Digest' <<< "${RESPONSE}" | base64 -d | od -An -tx1 | tr -d ' \n')"
+            # The cab comes over HTTP, so its digest from the metadata service is its only check
+            [ ${#DIGEST} -eq 64 ] \
+                && curl --disable --silent --fail --max-filesize 1M --proto =http,https --output "${CAT}/products.cab" \
+                    -- "$(jq -r '.[0].FileLocations[0].Url' <<< "${RESPONSE}")" \
+                && ( OPERATION="download" check_hash "${CAT}/products.cab" "${DIGEST}" );;
+        10)
+            curl --disable --silent --location --fail --max-filesize 1M --proto =https --proto-redir =https \
+                --output "${CAT}/products.cab" -- "https://go.microsoft.com/fwlink/?LinkId=841361";;
+    esac && cabextract -q -F products.xml -d "${CAT}" "${CAT}/products.cab" 2>/dev/null \
+        && read -r URL SIZE HASH < <(awk -v lang="${LOCALE}" '
+            { sub(/\r$/, "") }
+            /<File id/ { l = e = a = s = h = p = "" }
+            /<LanguageCode>/ { l = $0; gsub(/.*<LanguageCode>|<\/LanguageCode>.*/, "", l) }
+            /<Edition>/ { e = $0; gsub(/.*<Edition>|<\/Edition>.*/, "", e) }
+            /<Architecture>/ { a = $0; gsub(/.*<Architecture>|<\/Architecture>.*/, "", a) }
+            /<Size>/ { s = $0; gsub(/.*<Size>|<\/Size>.*/, "", s) }
+            /<Sha(1|256)>/ { h = $0; gsub(/.*<Sha(1|256)>|<\/Sha(1|256)>.*/, "", h) }
+            /<FilePath>/ { p = $0; gsub(/.*<FilePath>|<\/FilePath>.*/, "", p) }
+            /<\/File>/ && l == lang && e == "Professional" && a == "x64" { print p, s, h; exit }' "${CAT}/products.xml")
+    rm -rf "${CAT}"
+    ESD="${URL##*/}"
+    # The catalogue is untrusted input: SIZE goes into arithmetic and ESD into a file name
+    if ! [[ "${SIZE}" =~ ^[0-9]+$ && "${HASH}" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ && "${ESD}" =~ ^[[:alnum:]._-]+\.esd$ ]]; then
+        echo "ERROR! Could not get a Professional x64 ESD for ${LOCALE} from the Windows ${RELEASE} catalogue."
         return 1
     fi
-
-    # Filter for 64-bit ISO download URL
-    iso_download_link="$(echo "${iso_download_link_json}" | jq -r '.ProductDownloadOptions[].Uri' | grep x64)"
-
-    if ! [ "$iso_download_link" ]; then
-        # This should only happen if there's been some change to the download endpoint web address
-        echo " - Microsoft servers gave us no download link to our request for an automated download. Please manually download this ISO in a web browser: $url"
-        return 1
+    # Some ESD names have no version label, so use the build number instead
+    if [[ "${ESD}" =~ \.([0-9]{2}h[12])_ ]]; then
+        FILE_NAME="Win${RELEASE}_${BASH_REMATCH[1]^^}_Pro_${LOCALE}_x64.iso"
+    else
+        FILE_NAME="Win${RELEASE}_${ESD%%.*}_Pro_${LOCALE}_x64.iso"
     fi
 
-    echo " - URL: ${iso_download_link%%\?*}"
+    if [ "${OPERATION}" == "show" ] || [ "${OPERATION}" == "test" ]; then
+        web_get "${URL}" "${DIR}"
+    fi
 
-    # Download ISO
-    FILE_NAME="$(echo "$iso_download_link" | cut -d'?' -f1 | cut -d'/' -f5)"
-    web_get "${iso_download_link}" "${VM_PATH}" "${FILE_NAME}"
+    if [ -s "${DIR}/${FILE_NAME}" ]; then
+        echo " - ${FILE_NAME} already exists, skipping the download"
+        return 0
+    fi
+
+    for TOOL in wiminfo wimapply wimexport; do
+        if ! command -v "${TOOL}" &>/dev/null; then
+            echo "ERROR! ${TOOL} is missing. Install cabextract and wimlib (wimtools on Debian and Ubuntu, wimlib-utils on Fedora)."
+            return 1
+        fi
+    done
+
+    if [ -f "${DIR}/${ESD}" ]; then
+        HAVE=$(wc -c < "${DIR}/${ESD}")
+        # A partial ESD larger than the catalogue size cannot resume, so start again
+        if [ "${HAVE}" -gt "${SIZE}" ]; then
+            rm -f "${DIR}/${ESD}"
+            HAVE=0
+        fi
+    fi
+    # The ESD, the exported images and the ISO all exist on disk at some point during the build
+    mkdir -p "${DIR}" || return 1
+    FREE=$(df -Pk "${DIR}" | awk 'NR==2 {print $4}')
+    NEED=$(( (SIZE * 5 / 2 - HAVE) / 1024 ))
+    if [ "${FREE}" -lt "${NEED}" ]; then
+        echo "ERROR! Building the Windows ${RELEASE} ISO needs $(( NEED / 1048576 + 1 )) GiB of free space in $(realpath "${DIR}"), but only $(( FREE / 1048576 )) GiB is free."
+        exit 1
+    fi
+
+    if [ "${HAVE}" -eq "${SIZE}" ]; then
+        echo "[2/6] ${ESD} is already downloaded"
+    else
+        echo "[2/6] Downloading ${URL}"
+        # The Microsoft CDN drops long transfers, so resume until curl succeeds
+        until curl --disable --fail --location --proto =http,https --max-filesize "${SIZE}" --continue-at - --progress-bar --output "${DIR}/${ESD}" -- "${URL}"; do
+            TRY=$((TRY + 1))
+            if [ "${TRY}" -ge 10 ]; then
+                echo "ERROR! Failed to download ${URL}. Run quickget again to continue the download."
+                exit 1
+            fi
+        done
+    fi
+
+    echo "[3/6] Checking ${ESD}"
+    ( check_hash "${ESD}" "${HASH}" ) || { rm -f "${DIR}/${ESD}"; exit 1; }
+
+    # ESD images: 1 is the setup media, 2 is Windows PE, 3 is Windows Setup, then the editions
+    TREE="${DIR}/${FILE_NAME%.iso}"
+    rm -rf "${TREE}"
+    if mkisofs --help 2>&1 | grep -q eltorito-platform; then
+        EFI_BOOT=(-eltorito-alt-boot -eltorito-platform efi -b efi/microsoft/boot/efisys.bin -no-emul-boot)
+    else
+        # cdrkit genisoimage
+        EFI_BOOT=(-eltorito-alt-boot -e efi/microsoft/boot/efisys.bin -no-emul-boot -allow-limited-size)
+    fi
+    if echo "[4/6] Extracting the setup media" \
+        && wimapply "${DIR}/${ESD}" 1 "${TREE}" \
+        && echo "[5/6] Exporting Windows PE, Windows Setup and Windows ${RELEASE} Pro" \
+        && wimexport "${DIR}/${ESD}" 2 "${TREE}/sources/boot.wim" --compress=LZX \
+        && wimexport "${DIR}/${ESD}" 3 "${TREE}/sources/boot.wim" --compress=LZX --boot \
+        && INDEX=$(wiminfo "${DIR}/${ESD}" | awk '/^Index:/{i=$2} /^Edition ID:/{if ($3 == "Professional" && !found++) print i}') \
+        && [ -n "${INDEX}" ] \
+        && wimexport "${DIR}/${ESD}" "${INDEX}" "${TREE}/sources/install.esd" --compress=LZMS --solid \
+        && rm -f "${DIR}/${ESD}" \
+        && echo "[6/6] Building ${FILE_NAME}" \
+        && mkisofs -iso-level 4 -udf -D -N -relaxed-filenames -joliet-long -V CCCOMA_X64FRE \
+            -b boot/etfsboot.com -no-emul-boot -boot-load-size 8 "${EFI_BOOT[@]}" \
+            -o "${DIR}/${FILE_NAME}.part" "${TREE}" \
+        && mv "${DIR}/${FILE_NAME}.part" "${DIR}/${FILE_NAME}"; then
+        rm -rf "${TREE}"
+    else
+        echo "ERROR! Failed to build ${FILE_NAME}."
+        rm -rf "${TREE}" "${DIR}/${FILE_NAME}.part"
+        return 1
+    fi
 }
 
 function get_windows() {
@@ -3780,6 +3831,11 @@ function get_windows() {
         if [ "${OPERATION}" == "test" ] || [ "${OPERATION}" == "show" ]; then
             test_result "${OS}" "${RELEASE}" "${EDITION}" "" "FAIL" "(no ISO download link)"
             exit 0
+        fi
+        if [ "${OS}" == "windows" ]; then
+            echo "   Download the Windows ${RELEASE} ISO in a web browser from: https://www.microsoft.com/software-download/windows${RELEASE/10/10ISO}"
+            echo "   Save it as: $(realpath "${VM_PATH}")/${FILE_NAME:-windows-${RELEASE}.iso}"
+            echo "   Continuing with the VM creation process..."
         fi
     }
 

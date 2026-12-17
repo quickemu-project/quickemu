@@ -216,6 +216,7 @@ requirements manually:
   SPICE & VirtFS support**
 - [bash](https://www.gnu.org/software/bash/) (*4.0 or newer*)
 - [Coreutils](https://www.gnu.org/software/coreutils/)
+- [cabextract](https://www.cabextract.org.uk/)
 - [curl](https://curl.se/)
 - [EDK II](https://github.com/tianocore/edk2)
 - [gawk](https://www.gnu.org/software/gawk/)
@@ -237,6 +238,7 @@ requirements manually:
 - [xrandr](https://gitlab.freedesktop.org/xorg/app/xrandr)
 - [zsync](http://zsync.moria.org.uk/) (or [zsync2](https://github.com/AppImageCommunity/zsync2))
 - [unzip](http://www.info-zip.org/UnZip.html)
+- [wimlib](https://wimlib.net/)
 
 For Ubuntu, Debian, Fedora, Arch and NixOS hosts the native packaging or
 [ppa](https://launchpad.net/~flexiondotorg/+archive/ubuntu/quickemu),
@@ -254,7 +256,7 @@ These should be handled by dependencies in Trixie and later. For earlier
 versions (and their derivatives):
 
 ``` shell
-sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux xrandr zsync
+sudo apt-get install bash cabextract coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux wimtools xrandr zsync
 ```
 
 #### Install requirements on Fedora hosts
@@ -262,7 +264,7 @@ sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pci
 These are handled natively for Fedora 41 on. For earlier versions:
 
 ``` shell
-sudo dnf install bash coreutils curl edk2-tools genisoimage grep jq mesa-demos pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux uuidgen-runtime xrandr zsync
+sudo dnf install bash cabextract coreutils curl edk2-tools genisoimage grep jq mesa-demos pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux uuidgen-runtime wimlib-utils xrandr zsync
 ```
 
 ### Install requirements on Gentoo
@@ -274,6 +276,7 @@ configured.
 ``` shell
 sudo emerge --ask --noreplace app-emulation/qemu \
  app-shells/bash \
+ app-arch/cabextract \
  sys-apps/coreutils \
  net-misc/curl \
  sys-firmware/edk2-bin \
@@ -292,7 +295,8 @@ sudo emerge --ask --noreplace app-emulation/qemu \
  app-crypt/swtpm \
  x11-apps/xrandr \
  net-misc/zsync \
- app-arch/unzip
+ app-arch/unzip \
+ app-arch/wimlib
 ```
 
 #### Install requirements on macOS hosts
@@ -302,7 +306,7 @@ Most users should install Quickemu from the Homebrew tap at <https://brew.wimpys
 To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cdrtools coreutils gnu-sed grep jq python qemu socat swtpm zsync
+brew install bash cabextract cdrtools coreutils gnu-sed grep jq python qemu socat swtpm wimlib zsync
 ```
 
 Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:
@@ -724,10 +728,9 @@ project
 
 ## [Creating Windows guests](https://github.com/quickemu-project/quickemu/wiki/04-Create-Windows-virtual-machines) 🪟
 
-`quickget` can download [**Windows
-10**](https://www.microsoft.com/software-download/windows10) and
-[**Windows 11**](https://www.microsoft.com/software-download/windows11)
-automatically and create an optimised virtual machine configuration.
+`quickget` can download **Windows 10** and **Windows 11**
+automatically and create an optimised virtual machine configuration. It
+builds a Pro-only ISO from Microsoft's Media Creation Tool files.
 This configuration also includes the [VirtIO drivers for
 Windows](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/).
 

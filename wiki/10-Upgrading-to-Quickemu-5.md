@@ -1,6 +1,6 @@
 # Upgrading to Quickemu 5
 
-Quickemu 5 makes file sharing opt-in, removes Samba and SPICE WebDAV, moves Linux and Windows guests on Linux hosts to virtiofs, and changes two USB behaviours. Existing VMs keep working, but several settings need action. Quickemu never edits your VM configuration files.
+Quickemu 5 makes file sharing opt-in, removes Samba and SPICE WebDAV, moves Linux and Windows guests on Linux hosts to virtiofs, changes two USB behaviours, and downloads Windows 10 and 11 from a new source. Existing VMs keep working, but several settings need action. Quickemu never edits your VM configuration files.
 
 Each section below says who is affected and what to do.
 
@@ -102,5 +102,15 @@ Quickemu chooses the USB controller for each guest. It prints a warning when it 
 Quickemu now attaches the SPICE redirection devices only for the `spice`, `spice-app` and `none` displays.
 
 **What to do:** list the device in `usb_devices`, which works with every display. To redirect from the viewer, use `--display spice`.
+
+## Windows 10 and 11 download from the ESD catalogue
+
+**Who is affected:** everyone who runs `quickget windows 10` or `quickget windows 11`.
+
+`quickget` no longer reads Microsoft's ISO download page, which blocks some hosts. It downloads the Media Creation Tool ESD file, checks its hash, and builds a Pro-only ISO. The ISO is named like `Win11_26H2_Pro_en-gb_x64.iso`, and the VM configuration uses that name. Windows 11 is now 26H2. Home and other editions are not available. Existing VMs are unaffected.
+
+`quickget` needs `wimlib` and `cabextract`. The Quickemu packages install them. The build needs about 16.5 GB of free disk space for Windows 11.
+
+**What to do:** when you install from source, install `wimlib` and `cabextract` (see [Installation](01-Installation)). Keep enough free disk space. If `quickget` cannot build the ISO, it prints the name to use when you download the ISO in a browser.
 
 <!-- TODO(WW-953): USB passthrough on macOS hosts. Add the result and the action when the spike reports. -->
