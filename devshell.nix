@@ -28,6 +28,7 @@ mkShell {
         swtpm
         unzip
         util-linux
+        wimlib
         xorg.xrandr
         zsync
       ]
