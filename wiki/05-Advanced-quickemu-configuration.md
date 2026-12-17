@@ -352,7 +352,7 @@ The USB device nodes must be writable by your user. If they are not, `quickemu` 
 
 ## SPICE redirection
 
-When `display` is `spice`, `spice-app` or `none`, a SPICE viewer can attach USB devices to the running guest. It does not require any elevated permission. With the `gtk` or `sdl` display, use `usb_devices` instead.
+When `display` is `spice`, `spice-app` or `none`, a SPICE viewer can attach USB devices to the running guest. It does not require any elevated permission. With `spice-app`, QEMU opens the viewer, so use the menu in that viewer. With the `gtk` or `sdl` display, use `usb_devices` instead.
 
 Both `spicy` from [spice-gtk](https://www.spice-space.org/spice-gtk.html) and `remote-viewer` from [virt-viewer](https://gitlab.com/virt-viewer/virt-viewer) support this feature. Start Quickemu with `--display spice`, then choose the device(s) to attach to the guest:
 

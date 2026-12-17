@@ -276,7 +276,8 @@ device(s) access permissions, like this:
 
 When `display` is `spice`, `spice-app` or `none`, a SPICE viewer can
 attach USB devices to the running guest. It does not require any
-elevated permission. With the `gtk` or `sdl` display, use `usb_devices`
+elevated permission. With `spice-app`, QEMU opens the viewer, so use the
+menu in that viewer. With the `gtk` or `sdl` display, use `usb_devices`
 instead.
 
 Both `spicy` from
