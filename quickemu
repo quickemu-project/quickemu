@@ -2974,7 +2974,7 @@ function parse_vm_config() {
     local -a ELEMENTS=()
     local -a TOKENS=()
 
-    if [ ! -r "${VM_CONFIG_FILE}" ]; then
+    if [ ! -f "${VM_CONFIG_FILE}" ] || [ ! -r "${VM_CONFIG_FILE}" ]; then
         echo "ERROR! Cannot read VM configuration '${VM_CONFIG_FILE}'."
         exit 1
     fi

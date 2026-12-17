@@ -87,8 +87,9 @@ keyboard="usb"
 keyboard_layout="en-us"
 # options: ps2, usb, tablet, virtio
 mouse="tablet"
-# options: hda-duplex, hda-micro, hda-output
+# options: ac97, es1370, ich9-intel-hda, intel-hda, sb16, usb-audio, virtio-sound-pci, none
 sound_card=""
+# options: hda-duplex, hda-micro, hda-output
 sound_duplex="hda-micro"
 ```
 
