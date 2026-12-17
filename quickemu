@@ -1857,7 +1857,8 @@ function stop_virtiofsd() {
         fi
     fi
 
-    rm -f "${pid_file}" "${socket}"
+    # virtiofsd writes its own PID file next to the socket.
+    rm -f "${pid_file}" "${socket}" "${socket}.pid"
     VIRTIOFSD_PID=""
     VIRTIOFSD_SOCKET=""
 }
