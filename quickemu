@@ -1592,7 +1592,7 @@ function configure_file_sharing() {
         esac
 
         # 9P
-        if [ "${guest_os}" != "windows" ] || [ "${guest_os}" == "windows-server" ]; then
+        if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ]; then
             echo -n " - 9P:       On guest: "
             if [ "${guest_os}" == "linux" ]; then
                 echo "sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=512000 ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
@@ -2106,7 +2106,7 @@ function vm_boot() {
 
     # https://wiki.qemu.org/Documentation/9psetup
     # https://askubuntu.com/questions/772784/9p-libvirt-qemu-share-modes
-    if [ "${guest_os}" != "windows" ] || [ "${guest_os}" == "windows-server" ] && [ -n "${PUBLIC}" ]; then
+    if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ] && [ -n "${PUBLIC}" ]; then
         # shellcheck disable=SC2054
         args+=(-fsdev local,id=fsdev0,path="${PUBLIC}",security_model=mapped-xattr
             -device virtio-9p-pci,fsdev=fsdev0,mount_tag="${PUBLIC_TAG}")
