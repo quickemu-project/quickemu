@@ -1526,7 +1526,13 @@ function configure_audio() {
     # Build the sound hardware configuration
     case ${sound_card} in
         ich9-intel-hda|intel-hda) SOUND="-device ${sound_card} -device ${sound_duplex},audiodev=audio0";;
-        usb-audio) SOUND="-device ${sound_card},audiodev=audio0";;
+        usb-audio)
+            if [ "${usb_controller}" == "xhci" ]; then
+                SOUND="-device ${sound_card},audiodev=audio0"
+            else
+                # usb-audio is full speed, so it cannot attach to EHCI; give it its own UHCI controller
+                SOUND="-device ich9-usb-uhci1,id=usbaudio -device ${sound_card},audiodev=audio0,bus=usbaudio.0"
+            fi;;
         virtio-sound-pci) SOUND="-device ${sound_card},audiodev=audio0";;
         ac97|es1370|sb16) SOUND="-device ${sound_card},audiodev=audio0";;
         none) SOUND="";;
@@ -2603,8 +2609,9 @@ function sound_card_param_check() {
         exit 1
     fi
 
-    # USB audio requires xhci controller
-    if [ "${sound_card}" == "usb-audio" ]; then
+    # USB audio requires xhci controller, except macOS Mojave and Catalina, which have no
+    # xHCI driver for QEMU's controllers; configure_audio gives them a UHCI controller
+    if [ "${sound_card}" == "usb-audio" ] && [[ ! "${macos_release}" =~ ^(mojave|catalina)$ ]]; then
         usb_controller="xhci";
     fi
 
@@ -3074,9 +3081,14 @@ if [ -n "${VM}" ] && [ -e "${VM}" ]; then
                 ;;
             macos)
                 case "${macos_release,,}" in
-                    catalina|big-sur|monterey|ventura|sonoma|sequoia|tahoe)
-                        # macOS has a native virtio-sound driver: duplex from Big Sur, output only on Catalina
+                    big-sur|monterey|ventura|sonoma|sequoia|tahoe)
+                        # macOS has a native duplex virtio-sound driver from Big Sur
                         sound_card="virtio-sound-pci"
+                        ;;
+                    mojave|catalina)
+                        # Mojave has no virtio-sound or HDA driver, and Catalina's virtio-sound is mono;
+                        # the macOS USB audio driver gives both stereo output
+                        sound_card="usb-audio"
                         ;;
                     *)
                         sound_card="intel-hda"
