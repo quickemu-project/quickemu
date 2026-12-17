@@ -1821,10 +1821,6 @@ EOF
             macos)
                 echo "disk_size=\"128G\"" >> "${CONF_FILE}"
                 echo "macos_release=\"${RELEASE}\"" >> "${CONF_FILE}"
-                # https://github.com/quickemu-project/quickemu/issues/438
-                if [ "${RELEASE}" == "monterey" ]; then
-                    echo "cpu_cores=2" >> "${CONF_FILE}"
-                fi
                 ;;
             elementary)
                 case "${RELEASE}" in
