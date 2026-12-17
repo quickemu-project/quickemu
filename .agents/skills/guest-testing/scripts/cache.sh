@@ -14,6 +14,8 @@
 set -euo pipefail
 
 CACHE="${QUICKEMU_TEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/quickemu-test}"
+# VM directories link to cached ISOs, so the links need an absolute target
+[[ "${CACHE}" == /* ]] || CACHE="${PWD}/${CACHE}"
 
 function usage() {
     sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "${0}"
