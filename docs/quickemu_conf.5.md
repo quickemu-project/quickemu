@@ -46,6 +46,9 @@ secureboot="off"
 tpm="off"
 usb_devices=()
 viewer="spicy"
+viewer_extra_args=""
+# options: off, on (Venus Vulkan for Linux guests with VirGL)
+vulkan="off"
 ssh_port=""
 spice_port=""
 public_dir=""
@@ -241,8 +244,7 @@ So you can generate your own MAC addresses with:
 ### USB redirection
 
 Quickemu supports USB redirection via SPICE pass-through and host
-pass-through. Quickemu supports USB redirection via SPICE pass-through
-and host pass-through.
+pass-through.
 
 **NOTE!** When a USB device is redirected from the host, it will not be
 usable by host operating system until the guest redirection is stopped.
@@ -272,6 +274,18 @@ device selection*) support this feature.
 
 To ensure that this functionality works as expected, make sure that you
 have installed the necessary SPICE Guest Tools on the virtual machine.
+
+Automatic redirection of specific devices can be configured in the
+configuration file by setting the `viewer_extra_args` variable.
+
+For example (in the configuration file):
+
+    viewer_extra_args="--spice-usbredir-redirect-on-connect=-1,0x1234,0x5678,-1,1"
+
+Where `0x1234` and `0x5678` are example USB VID and PID, respectively.
+
+The string format is described at:
+<https://www.spice-space.org/usbredir.html#filter-string-format>.
 
 ##### Enabling SPICE redirection on NixOS
 
@@ -310,7 +324,7 @@ like this:
 
      - USB:      Host pass-through requested:
                   - Sennheiser Communications EPOS GTW 270 on bus 001 device 005 needs permission changes:
-                    sudo chown -v root:user /dev/bus/usb/001/005
+                    sudo chown -v user:root /dev/bus/usb/001/005
                     ERROR! USB permission changes are required 👆
 
 ### TPM

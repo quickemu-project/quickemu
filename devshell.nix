@@ -17,6 +17,7 @@ mkShell {
         gnugrep
         gnused
         jq
+        pandoc
         pciutils
         procps
         python3
@@ -27,6 +28,7 @@ mkShell {
         swtpm
         unzip
         util-linux
+        wimlib
         xorg.xrandr
         zsync
       ]
@@ -39,6 +41,7 @@ mkShell {
         OVMF
         OVMFFull
       ]
+      ++ import ./nix/loader.nix { inherit pkgs; }
     );
 
   inputsFrom = with pkgs; [
@@ -46,6 +49,7 @@ mkShell {
   ];
 
   shellHook = ''
+    ${import ./nix/hooks.nix { inherit pkgs; }}
     echo "**********************************************************************"
     echo "* 'direnv reload' to update '.direnv/bin/quickemu' for testing  *"
     echo "**********************************************************************"

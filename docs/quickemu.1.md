@@ -75,7 +75,7 @@ You can also pass optional parameters
 :   Do not commit any changes to disk/snapshot.
 
 **--viewer \<viewer\>**
-:   Choose an alternative viewer. @Options: 'spicy' (default),
+:   Choose an alternative SPICE viewer. @Options: 'spicy' (default),
     'remote-viewer', 'none'
 
 **--width \<width\>**
@@ -240,7 +240,7 @@ requirements manually:
 - [swtpm](https://github.com/stefanberger/swtpm)
 - [xdg-user-dirs](https://www.freedesktop.org/wiki/Software/xdg-user-dirs/)
 - [xrandr](https://gitlab.freedesktop.org/xorg/app/xrandr)
-- [zsync](http://zsync.moria.org.uk/)
+- [zsync](http://zsync.moria.org.uk/) (or [zsync2](https://github.com/AppImageCommunity/zsync2))
 - [unzip](http://www.info-zip.org/UnZip.html)
 
 For Ubuntu, Debian, Fedora, Arch and NixOS hosts the native packaging or
@@ -259,7 +259,7 @@ These should be handled by dependencies in Trixie and later. For earlier
 versions (and their derivatives):
 
 ``` shell
-sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux xdg-user-dirs xrandr zsync 
+sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux xdg-user-dirs xrandr zsync
 ```
 
 #### Install requirements on Fedora hosts
@@ -272,8 +272,8 @@ sudo dnf install bash coreutils curl edk2-tools genisoimage grep jq mesa-demos p
 
 ### Install requirements on Gentoo
 
-Please note that you may have to use `sys-firmware/edk2-ovmf` instead of
-`sys-firmware/edk2-ovmf-bin` - depending on how your system is
+Please note that you may have to use `sys-firmware/edk2` instead of
+`sys-firmware/edk2-bin` - depending on how your system is
 configured.
 
 ``` shell
@@ -281,7 +281,7 @@ sudo emerge --ask --noreplace app-emulation/qemu \
  app-shells/bash \
  sys-apps/coreutils \
  net-misc/curl \
- sys-firmware/edk2-ovmf-bin \
+ sys-firmware/edk2-bin \
  sys-apps/gawk \
  sys-apps/grep \
  x11-apps/mesa-progs \
@@ -303,10 +303,18 @@ sudo emerge --ask --noreplace app-emulation/qemu \
 
 #### Install requirements on macOS hosts
 
-Install the Quickemu requirements using brew:
+Most users should install Quickemu from the Homebrew tap at <https://brew.wimpys.world/#quickemu>, which installs every requirement.
+
+To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cdrtools coreutils jq python3 qemu usbutils samba socat swtpm zsync
+brew install bash cdrtools coreutils gnu-sed grep jq python qemu socat swtpm zsync
+```
+
+Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:
+
+``` shell
+export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gnu-sed)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
 ```
 
 Now clone the project:
@@ -362,7 +370,7 @@ quickemu --vm ubuntu-22.04.conf
 
 ### Ubuntu daily-live images
 
-`quickget` can also download/refresh daily-live images via `zsync` for
+`quickget` can also download/refresh daily-live images via `zsync` (or `zsync2`) for
 Ubuntu developers and testers.
 
 ``` shell
@@ -504,7 +512,6 @@ Further information is available from the project
 - `proxmox-ve` (Proxmox VE)
 - `pureos` (PureOS)
 - `reactos` (ReactOS)
-- `rebornos` (RebornOS)
 - `rockylinux` (Rocky Linux)
 - `siduction` (Siduction)
 - `slackware` (Slackware)
@@ -673,7 +680,7 @@ There are some considerations when running macOS via Quickemu.
 - `quickemu` will automatically download the required
   [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader and
   OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
-- Optimised by default, but no GPU acceleration is available.
+- Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
   - Host CPU vendor is detected and guest CPU is optimised accordingly.
   - [VirtIO Block
     Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is
@@ -689,7 +696,11 @@ There are some considerations when running macOS via Quickemu.
   - XHCI (USB 3.0) on macOS Big Sur and newer.
 - Display resolution can be changed via `quickemu` using `--width` and
   `--height` command line arguments.
-- **Full Duplex audio requires [VoodooHDA
+- Audio uses the native VirtIO sound driver (`virtio-sound-pci`) on
+  macOS Big Sur and newer, with input and output.
+- Audio on macOS Mojave and Catalina uses an emulated USB audio device
+  (`usb-audio`) with stereo output and no input.
+- **Audio on High Sierra and earlier requires [VoodooHDA
   OC](https://github.com/chris1111/VoodooHDA-OC) or pass-through a USB
   audio-device to the macOS guest VM**.
   - NOTE! [Gatekeeper](https://disable-gatekeeper.github.io/) and
@@ -739,9 +750,12 @@ and Windows Server
 [2012-r2](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2012-r2),
 [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016),
 [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019),
+[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022),
 and
-[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022).
-No automated installation is supported for these releases.
+[2025](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
+Windows Server 2016 and later install unattended, as Standard with
+Desktop Experience. No automated installation is supported for the
+other releases.
 
 ``` shell
 quickget windows 11
@@ -784,7 +798,7 @@ Arguments
   --snapshot delete <tag>           : Delete a snapshot.
   --snapshot info                   : Show disk/snapshot info.
   --status-quo                      : Do not commit any changes to disk/snapshot.
-  --viewer <viewer>                 : Choose an alternative viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'
+  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'
   --width <width>                   : Set VM screen width; requires '--height'
   --height <height>                 : Set VM screen height; requires '--width'
   --ssh-port <port>                 : Set SSH port manually

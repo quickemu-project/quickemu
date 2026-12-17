@@ -86,7 +86,7 @@ quickemu --vm ubuntu-22.04.conf
 
 ### Ubuntu daily-live images
 
-`quickget` can also download/refresh daily-live images via `zsync` for
+`quickget` can also download/refresh daily-live images via `zsync` (or `zsync2`) for
 Ubuntu developers and testers.
 
 ``` shell
@@ -228,7 +228,6 @@ Further information is available from the project
 - `proxmox-ve` (Proxmox VE)
 - `pureos` (PureOS)
 - `reactos` (ReactOS)
-- `rebornos` (RebornOS)
 - `rockylinux` (Rocky Linux)
 - `siduction` (Siduction)
 - `slackware` (Slackware)
@@ -397,7 +396,7 @@ There are some considerations when running macOS via Quickemu.
 - `quickemu` will automatically download the required
   [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader and
   OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
-- Optimised by default, but no GPU acceleration is available.
+- Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
   - Host CPU vendor is detected and guest CPU is optimised accordingly.
   - [VirtIO Block
     Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is
@@ -413,7 +412,10 @@ There are some considerations when running macOS via Quickemu.
   - XHCI (USB 3.0) on macOS Big Sur and newer.
 - Display resolution can be changed via `quickemu` using `--width` and
   `--height` command line arguments.
-- **Full Duplex audio requires [VoodooHDA
+- Audio uses the native VirtIO sound driver (`virtio-sound-pci`) on
+  macOS Catalina and newer. It is duplex on Big Sur and newer, and
+  output only on Catalina.
+- **Audio on Mojave and earlier requires [VoodooHDA
   OC](https://github.com/chris1111/VoodooHDA-OC) or pass-through a USB
   audio-device to the macOS guest VM**.
   - NOTE! [Gatekeeper](https://disable-gatekeeper.github.io/) and
@@ -463,9 +465,12 @@ and Windows Server
 [2012-r2](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2012-r2),
 [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016),
 [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019),
+[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022),
 and
-[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022).
-No automated installation is supported for these releases.
+[2025](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
+Windows Server 2016 and later install unattended, as Standard with
+Desktop Experience. No automated installation is supported for the
+other releases.
 
 ``` shell
 quickget windows 11
