@@ -842,8 +842,14 @@ function releases_kali() {
 }
 
 function releases_kanlinux() {
+    # Only list releases that still ship the ISO quickget downloads.
+    # Tags/release notes may remain after assets are pruned from GitHub.
     #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://api.github.com/repos/kan-linux/kan/releases" | jq -r '.[].tag_name' | sed 's/^v//' | sort -rV)
+    echo $(web_pipe "https://api.github.com/repos/kan-linux/kan/releases?per_page=100" \
+        | jq -r '.[] | .tag_name as $t | ($t | sub("^v"; "")) as $v
+            | select(any(.assets[]?; .name == ("kan-linux-" + $v + "-x86_64.iso")))
+            | $v' \
+        | sort -rV)
 }
 
 function releases_kdeneon() {
