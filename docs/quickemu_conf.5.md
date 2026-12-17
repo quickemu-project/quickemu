@@ -27,6 +27,8 @@ These are the options and defaults for the \<vm\>.conf file
 # Lowercase variables are used in the VM config file only
 boot="efi"
 cpu_cores=""
+# QEMU CPU model; empty = auto
+cpu_model=""
 disk_img=""
 disk_size=""
 display=""
