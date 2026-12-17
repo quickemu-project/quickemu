@@ -2026,12 +2026,12 @@ function vm_boot() {
     # shellcheck disable=SC2054
     args+=(-device virtio-rng-pci,rng=rng0 -object rng-random,id=rng0,filename=/dev/urandom)
 
-    # macOS doesn't support SPICE
-    if [ "${OS_KERNEL}" == "Linux" ]; then
-        # USB redirection via SPICE needs a SPICE display and a QEMU build
-        # with the spicevmc chardev
-        if { [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; } && \
-            ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
+    # macOS doesn't support SPICE. USB redirection and smartcard passthrough
+    # via SPICE need a SPICE display.
+    if [ "${OS_KERNEL}" == "Linux" ] && \
+        { [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; }; then
+        # USB redirection also needs a QEMU build with the spicevmc chardev
+        if ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
             # shellcheck disable=SC2054
             args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
                 -chardev spicevmc,id=usbredirchardev1,name=usbredir
