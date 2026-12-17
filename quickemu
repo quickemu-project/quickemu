@@ -3137,7 +3137,7 @@ function vm_config_array_key() {
 # so this is defence in depth against any later misuse of the value.
 function vm_config_value_clean() {
     case "${1}" in
-        *'$'*|*'`'*|*'\'*|*'"'*) return 1;;
+        *'$'*|*'`'*|*'\'*|*'"'*|*';'*|*'&'*|*'|'*|*'<'*|*'>'*|*'('*|*')'*) return 1;;
         *) return 0;;
     esac
 }
