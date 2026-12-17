@@ -4212,6 +4212,10 @@ if [ -n "${2}" ]; then
         get_ubuntu
     elif [[ "${OS}" == "windows"* ]]; then
         I18N="English International"
+        # Server evaluation media has no English International ISO, so default to the en-US ISO and answer file
+        if [ "${OS}" == "windows-server" ]; then
+            I18N="English (United States)"
+        fi
         "languages_${OS}"
         if [ -n "${3}" ]; then
             I18N="${3}"
