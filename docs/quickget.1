@@ -545,7 +545,13 @@ OSX\-KVM
 .UE \c
 \&.
 .IP \(bu 2
-Optimised by default, but no GPU acceleration is available.
+Optimised by default.
+On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer
+guests use the \f[CR]apple\-gfx\-pci\f[R] display device for Metal GPU
+acceleration.
+This is untested.
+Other hosts and releases use \f[CR]vmware\-svga\f[R], with no GPU
+acceleration.
 .RS 2
 .IP \(bu 2
 Host CPU vendor is detected and guest CPU is optimised accordingly.

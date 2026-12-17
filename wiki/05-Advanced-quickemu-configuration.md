@@ -168,7 +168,8 @@ GPU acceleration via VirGL requires a virtio GPU device. When VirGL is on, Quick
 | Windows | `spice-app` | virtio-vga | Yes |
 | Windows | `spice` | qxl-vga | No |
 | Windows | `none` | qxl-vga | No |
-| macOS | All | vmware-svga | No |
+| macOS | All (Intel Mac host, Big Sur or newer, QEMU 10.0+; untested) | apple-gfx-pci | No (Metal acceleration) |
+| macOS | All (other hosts and releases) | vmware-svga | No |
 | BSD | All | VGA | No |
 
 If QEMU has no GTK support, Quickemu falls back to `sdl`. Local `spice` renders VirGL through an `egl-headless` display, so it keeps clipboard sharing and USB redirection. Remote SPICE access cannot use VirGL.
