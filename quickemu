@@ -636,11 +636,6 @@ function configure_cpu() {
         fi
     fi
 
-    # Honour cpu_model= from the VM config; it overrides the auto-detected model
-    if [ -n "${cpu_model}" ]; then
-        CPU_MODEL="${cpu_model}"
-    fi
-
     CPU="-cpu ${CPU_MODEL}"
     reset_cpu_flags
 
@@ -865,6 +860,14 @@ function configure_cpu() {
     fi
 
     SMP="-smp cores=${GUEST_CPU_LOGICAL_CORES},threads=${GUEST_CPU_THREADS},sockets=${HOST_CPU_SOCKETS}"
+
+    # cpu_model= from the VM config is a final override of whatever the
+    # guest_os / host probes selected above.
+    if [ -n "${cpu_model}" ]; then
+        CPU_MODEL="${cpu_model}"
+        CPU="-cpu ${CPU_MODEL}"
+    fi
+
     echo " - CPU:      ${HOST_CPU_MODEL}"
     echo " - CPU VM:   ${CPU_MODEL%%,*}, ${HOST_CPU_SOCKETS} Socket(s), ${GUEST_CPU_LOGICAL_CORES} Core(s), ${GUEST_CPU_THREADS} Thread(s)"
 
@@ -1708,7 +1711,14 @@ function configure_tpm() {
             --terminate
             --tpmstate dir="${VMDIR}"
             --tpm2)
-        echo "${SWTPM} ${tpm_args[*]} &" >> "${VMDIR}/${VMNAME}.sh"
+        {
+            printf '%q' "${SWTPM}"
+            local SWTPM_ARG
+            for SWTPM_ARG in "${tpm_args[@]}"; do
+                printf ' %q' "${SWTPM_ARG}"
+            done
+            printf ' &\n'
+        } >> "${VMDIR}/${VMNAME}.sh"
         ${SWTPM} "${tpm_args[@]}" >> "${VMDIR}/${VMNAME}.log" &
         echo " - TPM:      ${VMDIR}/${VMNAME}.swtpm-sock (${!})"
         sleep 0.25
@@ -2411,17 +2421,21 @@ function vm_boot() {
 
     # Write the launcher script with each argument shell-quoted so values
     # from the VM config (e.g. extra_args) cannot inject extra commands.
+    # Break lines only in front of options (raw args starting with `-`),
+    # never after quoting, so paths like "/tmp/foo -bar.qcow2" stay intact.
     if [ -z "${VM_PID}" ]; then
         rm -f "${VMDIR}/${VMNAME}.sock"
         {
             printf '%q' "${QEMU}"
             local SHELL_ARG
             for SHELL_ARG in "${args[@]}"; do
-                printf ' %q' "${SHELL_ARG}"
+                case "${SHELL_ARG}" in
+                    -*) printf ' \\\n    %q' "${SHELL_ARG}";;
+                    *) printf ' %q' "${SHELL_ARG}";;
+                esac
             done
             printf ' 2>/dev/null\n'
         } >> "${VMDIR}/${VMNAME}.sh"
-        sed -i -e 's/ -/ \\\n    -/g' "${VMDIR}/${VMNAME}.sh"
         ${QEMU} "${args[@]}" &> "${VMDIR}/${VMNAME}.log" &
         VM_PID=$!
         sleep 0.25
