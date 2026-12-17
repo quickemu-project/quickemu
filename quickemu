@@ -1671,7 +1671,7 @@ function configure_file_sharing() {
     if [ "${PUBLIC_TRANSPORT}" == "virtiofs" ] && [ -n "${VIRTIOFSD_SOCKET}" ]; then
         if [ "${guest_os}" == "linux" ]; then
             echo " - virtiofs: On guest: sudo mount -t virtiofs ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
-            echo "             Guests set up with Quickemu 4 or older mounted this share with 9p: change the mount type to virtiofs."
+            echo "             Guests set up with Quickemu 4 or older: change the mount type to virtiofs and remove the 9p options (trans, version and msize)."
         else
             echo " - virtiofs: On guest: the share is drive Z:, or the next free letter below it"
             echo "             VMs installed with Quickemu 4 or older need WinFsp and the VirtIO-FS service first."
