@@ -31,8 +31,10 @@ Unknown keys are an error.
 Scalar values must not contain \f[CR]$\f[R], \f[CR]\(ga\f[R],
 \f[CR]\(rs\f[R] or the quote character in use; list items are limited to
 \f[CR][A\-Za\-z0\-9._:/+\-]\f[R].
-Anything else \(em including shell syntax, command substitution or
-trailing commands \(em is rejected.
+Unquoted values may not contain spaces or shell metacharacters, and
+trailing commands or command substitution are rejected.
+Quoted values are stored as data and are shell\-quoted again when the
+launcher script is written.
 .SH OPTIONS
 These are the accepted keys and defaults for the <vm>.conf file,
 including \f[CR]vulkan\f[R].
