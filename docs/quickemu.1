@@ -1051,10 +1051,13 @@ Display resolution can be changed via \f[CR]quickemu\f[R] using
 \f[CR]\-\-width\f[R] and \f[CR]\-\-height\f[R] command line arguments.
 .IP \(bu 2
 Audio uses the native VirtIO sound driver
-(\f[CR]virtio\-sound\-pci\f[R]) on macOS Catalina and newer.
-It is duplex on Big Sur and newer, and output only on Catalina.
+(\f[CR]virtio\-sound\-pci\f[R]) on macOS Big Sur and newer, with input
+and output.
 .IP \(bu 2
-\f[B]Audio on Mojave and earlier requires \c
+Audio on macOS Mojave and Catalina uses an emulated USB audio device
+(\f[CR]usb\-audio\f[R]) with stereo output and no input.
+.IP \(bu 2
+\f[B]Audio on High Sierra and earlier requires \c
 .UR https://github.com/chris1111/VoodooHDA-OC
 VoodooHDA OC
 .UE \c
