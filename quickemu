@@ -263,7 +263,15 @@ function get_port() {
 # two VMs cannot pick the same free port. mkdir is atomic and, unlike flock,
 # available on macOS.
 function lock_ports() {
-    PORTS_LOCK="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/quickemu-ports.lock"
+    local dir=""
+    # Use the first usable directory. A per-user name stops another user's lock
+    # in a shared /tmp from blocking this run.
+    for dir in "${XDG_RUNTIME_DIR}" "${TMPDIR}" /tmp; do
+        if [ -d "${dir}" ] && [ -w "${dir}" ]; then
+            break
+        fi
+    done
+    PORTS_LOCK="${dir}/quickemu-ports-$(id -u).lock"
     local owner=""
     local tries=0
     until mkdir "${PORTS_LOCK}" 2>/dev/null; do
