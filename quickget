@@ -3562,21 +3562,30 @@ function download_windows_workstation() {
     # "instanceId" is always the same value
     local instanceId="560dc9f3-1aa5-4a2f-b63c-9e18f8d0e175"
     local mdt_js_response=""
+    local w=""
+    local rticks=""
+    local current_time=""
 
-    mdt_js_response="$(curl --disable --silent --user-agent "$user_agent" --header "Accept:" --max-filesize 100K --fail --proto =https --tlsv1.2 --http1.1 -- "https://ov-df.microsoft.com/mdt.js?instanceId={$instanceId}&PageId=si&session_id=$session_id")" || {
+    mdt_js_response="$(curl --disable --silent --user-agent "$user_agent" --header "Accept:" --max-filesize 100K --fail --proto =https --tlsv1.2 --http1.1 -- "https://ov-df.microsoft.com/mdt.js?instanceId=$instanceId&PageId=si&session_id=$session_id")" || {
         handle_curl_error $?
         return $?
     }
 
-    local w="$(echo "$mdt_js_response" | grep -Eo '[?&]w=[A-F0-9]+' | head -1)"
+    w="$(echo "$mdt_js_response" | grep -Eo '[?&]w=[A-F0-9]+' | head -1)"
     w="${w#*=}"
 
-    local rticks="$(echo "$mdt_js_response" | grep -Eo 'rticks="?\+?[0-9]+' | head -1)"
+    rticks="$(echo "$mdt_js_response" | grep -Eo 'rticks="?\+?[0-9]+' | head -1)"
     rticks="${rticks##*[=\"+]}"
 
-    local current_time="$(date +%s%3N)"
+    if [ -z "$w" ] || [ -z "$rticks" ]; then
+        echo " - Microsoft ov-df mdt.js response did not contain the expected values"
+        return 1
+    fi
 
-    curl --disable --silent --user-agent "$user_agent" --header "Accept:" --max-filesize 100K --fail --proto =https --tlsv1.2 --http1.1 -- "https://ov-df.microsoft.com/?session_id={$session_id}&CustomerId={$instanceId}&PageId=si&w={$w}&mdt={$current_time}&rticks={$rticks}" || {
+    # Milliseconds since the epoch; %3N is not portable to macOS date
+    current_time="$(date +%s)000"
+
+    curl --disable --silent --output /dev/null --user-agent "$user_agent" --header "Accept:" --max-filesize 100K --fail --proto =https --tlsv1.2 --http1.1 -- "https://ov-df.microsoft.com/?session_id=$session_id&CustomerId=$instanceId&PageId=si&w=$w&mdt=$current_time&rticks=$rticks" || {
         handle_curl_error $?
         return $?
     }
