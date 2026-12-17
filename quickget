@@ -3710,7 +3710,13 @@ function get_windows() {
         download_windows_server "windows-server-${RELEASE}"
     else
         download_windows_workstation "${RELEASE}"
-    fi
+    fi || {
+        # Without this, --check goes on to test the VirtIO driver URL and reports PASS
+        if [ "${OPERATION}" == "test" ] || [ "${OPERATION}" == "show" ]; then
+            test_result "${OS}" "${RELEASE}" "${EDITION}" "" "FAIL" "(no ISO download link)"
+            exit 0
+        fi
+    }
 
     if [ "${OPERATION}" == "download" ]; then
         exit 0
