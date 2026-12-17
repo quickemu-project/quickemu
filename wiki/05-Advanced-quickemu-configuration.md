@@ -36,7 +36,6 @@ Arguments
   --keyboard <type>                 : Set keyboard. @Options: 'usb' (default), 'ps2', 'virtio'
   --keyboard_layout <layout>        : Set keyboard layout.
   --mouse <type>                    : Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'
-  --usb-controller <type>           : Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'
   --sound-card <type>               : Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370', 'sb16', 'none'
   --extra_args <arguments>          : Pass additional arguments to qemu
   --version                         : Print version
@@ -323,21 +322,44 @@ If you created your Windows 10 or Windows 11 virtual machine with `quickget`, th
 
 # USB redirection
 
-Quickemu supports USB redirection via SPICE pass-through and host pass-through.
+Quickemu passes host USB devices through to the guest with the `usb_devices` setting. With a SPICE display, a SPICE viewer can also redirect devices while the VM runs.
 
 **NOTE!** When a USB device is redirected from the host, it will not be usable by host operating system until the guest redirection is stopped. Therefore, do not redirect the input devices, such as the keyboard and mouse, as it will be difficult (or impossible) to revert the situation.
 
-## SPICE redirection (recommended)
+Quickemu chooses the USB controller for each guest. The `usb_controller` setting and the `--usb-controller` option are ignored.
 
-Using SPICE for USB pass-through is easiest as it doesn't require any elevated permission:
+## Host pass-through
 
-Both `spicy` from [spice-gtk](https://www.spice-space.org/spice-gtk.html) (*Input -> Select USB Devices for redirection*) and `remote-viewer` from [virt-viewer](https://gitlab.com/virt-viewer/virt-viewer) (*File -> USB device selection*) support this feature.
+Add a `usb_devices` line to your virtual machine configuration. It works with every display. For example:
 
-- Start Quickemu with `--display spice` and then
-- **`spicy` (default)
-  - **Select `Input` -\> `Select USB Device for redirection` from the menu to choose which device(s) you want to attach to the guest.
-- **`remote-viewer`
-  - **Select `File` -\> `USB device selection` from the menu to choose which device(s) you want to attach to the guest.
+```shell
+usb_devices=("046d:082d" "046d:085e")
+```
+
+In the example above:
+
+- The USB device with vendor_id `046d` and product_id `082d` will be exposed to the guest.
+- The USB device with vendor_id `046d` and product_id `085e` will be exposed to the guest.
+
+The USB device nodes must be writable by your user. If they are not, `quickemu` will display the appropriate commands to modify the USB device(s) access permissions, like this:
+
+```text
+     - USB:      Host pass-through requested:
+                  - Sennheiser Communications EPOS GTW 270 on bus 001 device 005 needs permission changes:
+                    sudo chown -v user:root /dev/bus/usb/001/005
+                    ERROR! USB permission changes are required 👆
+```
+
+## SPICE redirection
+
+When `display` is `spice`, `spice-app` or `none`, a SPICE viewer can attach USB devices to the running guest. It does not require any elevated permission. With the `gtk` or `sdl` display, use `usb_devices` instead.
+
+Both `spicy` from [spice-gtk](https://www.spice-space.org/spice-gtk.html) and `remote-viewer` from [virt-viewer](https://gitlab.com/virt-viewer/virt-viewer) support this feature. Start Quickemu with `--display spice`, then choose the device(s) to attach to the guest:
+
+- `spicy` (default)
+  - Select `Input` -> `Select USB Device for redirection` from the menu.
+- `remote-viewer`
+  - Select `File` -> `USB device selection` from the menu.
 
 To ensure that this functionality works as expected, make sure that you have installed the necessary SPICE Guest Tools on the virtual machine.
 
@@ -353,31 +375,6 @@ You need to enable SPICE USB Redirection, by adding the following to your config
 
 ```nix
 virtualisation.spiceUSBRedirection.enable = true;
-```
-
-## Host redirection (*NOT recommended*)
-
-**USB host redirection is not recommended**; it is provided purely for backward compatibility with older versions of Quickemu. Using SPICE is preferred; see above.
-
-Add an additional line to your virtual machine configuration. For example:
-
-```shell
-usb_devices=("046d:082d" "046d:085e")
-```
-
-In the example above:
-
-- The USB device with vendor_id `046d` and product_id `082d` will be exposed to the guest.
-- The USB device with vendor_id `046d` and product_id `085e` will be exposed to the guest.
-
-If the USB devices are not writable, `quickemu` will display the appropriate commands to modify the USB device(s) access permissions,
-like this:
-
-```text
-     - USB:      Host pass-through requested:
-                  - Sennheiser Communications EPOS GTW 270 on bus 001 device 005 needs permission changes:
-                    sudo chown -v user:root /dev/bus/usb/001/005
-                    ERROR! USB permission changes are required 👆
 ```
 
 # TPM

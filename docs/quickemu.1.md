@@ -126,9 +126,6 @@ You can also pass optional parameters
 **--mouse \<type\>**
 :   Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'
 
-**--usb-controller \<type\>**
-:   Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'
-
 **--sound-card \<type\>**
 :   Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370',
     'sb16', 'none'
@@ -809,7 +806,6 @@ Arguments
   --keyboard <type>                 : Set keyboard. @Options: 'usb' (default), 'ps2', 'virtio'
   --keyboard_layout <layout>        : Set keyboard layout: 'en-us' (default)
   --mouse <type>                    : Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'
-  --usb-controller <type>           : Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'
   --sound-card <type>               : Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370', 'sb16', 'usb-audio', 'virtio-sound-pci', 'none'
   --sound-duplex <type>             : Set sound card duplex. @Options: 'hda-micro' (default: speaker/mic), 'hda-duplex' (line-in/line-out), 'hda-output' (output-only)
   --extra_args <arguments>          : Pass additional arguments to qemu

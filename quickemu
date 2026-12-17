@@ -1157,7 +1157,7 @@ function configure_os_quirks() {
         windows-server) NET_DEVICE="e1000";;
         *bsd|linux*|windows) NET_DEVICE="virtio-net-pci";;
         freedos) NET_DEVICE="pcnet";;
-        *solaris) usb_controller="xhci";;
+        *solaris) USB_CONTROLLER="xhci";;
         reactos) NET_DEVICE="e1000"
                  keyboard="ps2";;
         macos)
@@ -1174,14 +1174,14 @@ function configure_os_quirks() {
                     NET_DEVICE="virtio-net-pci"
                     USB_HOST_PASSTHROUGH_CONTROLLER="nec-usb-xhci"
                     GUEST_TWEAKS+=" -global nec-usb-xhci.msi=off"
-                    usb_controller="xhci";;
+                    USB_CONTROLLER="xhci";;
                 big-sur)
                     BALLOON="-device virtio-balloon"
                     MAC_DISK_DEV="virtio-blk-pci"
                     NET_DEVICE="virtio-net-pci"
                     USB_HOST_PASSTHROUGH_CONTROLLER="nec-usb-xhci"
                     GUEST_TWEAKS+=" -global nec-usb-xhci.msi=off"
-                    usb_controller="xhci";;
+                    USB_CONTROLLER="xhci";;
                 *)
                     # Backwards compatibility if no macos_release is specified.
                     # Also safe catch all for High Sierra and Mojave
@@ -1551,7 +1551,7 @@ function configure_audio() {
     case ${sound_card} in
         ich9-intel-hda|intel-hda) SOUND="-device ${sound_card} -device ${sound_duplex},audiodev=audio0";;
         usb-audio)
-            if [ "${usb_controller}" == "xhci" ]; then
+            if [ "${USB_CONTROLLER}" == "xhci" ]; then
                 SOUND="-device ${sound_card},audiodev=audio0"
             else
                 # usb-audio is full speed, so it cannot attach to EHCI; give it its own UHCI controller
@@ -2030,9 +2030,10 @@ function vm_boot() {
 
     # macOS doesn't support SPICE
     if [ "${OS_KERNEL}" == "Linux" ]; then
-        # USB redirection via SPICE needs a QEMU build with the spicevmc
-        # chardev; skip it when SPICE support is not compiled in
-        if ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
+        # USB redirection via SPICE needs a SPICE display and a QEMU build
+        # with the spicevmc chardev
+        if { [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; } && \
+            ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
             # shellcheck disable=SC2054
             args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
                 -chardev spicevmc,id=usbredirchardev1,name=usbredir
@@ -2056,17 +2057,12 @@ function vm_boot() {
     fi
 
     # setup usb-controller
-    if [ "${usb_controller}" == "ehci" ]; then
-        # shellcheck disable=SC2054
-        args+=(-device usb-ehci,id=input)
-    elif [ "${usb_controller}" == "xhci" ]; then
+    if [ "${USB_CONTROLLER}" == "xhci" ]; then
         # shellcheck disable=SC2054
         args+=(-device qemu-xhci,id=input)
-    elif [ "${usb_controller}" == "none" ]; then
-        # add nothing
-        :
     else
-        echo " - WARNING!  Unknown usb-controller value: '${usb_controller}'"
+        # shellcheck disable=SC2054
+        args+=(-device usb-ehci,id=input)
     fi
 
     # setup keyboard
@@ -2664,7 +2660,6 @@ function usage() {
     echo "  --keyboard <type>                 : Set keyboard. @Options: 'usb' (default), 'ps2', 'virtio'"
     echo "  --keyboard_layout <layout>        : Set keyboard layout: 'en-us' (default)"
     echo "  --mouse <type>                    : Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'"
-    echo "  --usb-controller <type>           : Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'"
     echo "  --sound-card <type>               : Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370', 'sb16', 'usb-audio', 'virtio-sound-pci', 'none'"
     echo "  --sound-duplex <type>             : Set sound card duplex. @Options: 'hda-micro' (default: speaker/mic), 'hda-duplex' (line-in/line-out), 'hda-output' (output-only)"
     echo "  --extra_args <arguments>          : Pass additional arguments to qemu"
@@ -2676,7 +2671,7 @@ function display_param_check() {
     if [ -n "${BRAILLE}" ]; then
         display="sdl"
         # XHCI supports USB 1.1/2.0/3.0; required for full-speed braille devices
-        usb_controller="xhci"
+        USB_CONTROLLER="xhci"
     fi
 
     # Fallback to SDL if GTK display is not available
@@ -2757,7 +2752,7 @@ function sound_card_param_check() {
     # USB audio requires xhci controller, except macOS Mojave and Catalina, which have no
     # xHCI driver for QEMU's controllers; configure_audio gives them a UHCI controller
     if [ "${sound_card}" == "usb-audio" ] && [[ ! "${macos_release}" =~ ^(mojave|catalina)$ ]]; then
-        usb_controller="xhci";
+        USB_CONTROLLER="xhci";
     fi
 
     #name "hda-duplex", bus HDA, desc "HDA Audio Codec, duplex (line-out, line-in)"
@@ -2965,8 +2960,6 @@ monitor_telnet_host="${monitor_telnet_host:-localhost}"
 serial="${serial:-}"
 serial_telnet_port="${serial_telnet_port:-6660}"
 serial_telnet_host="${serial_telnet_host:-localhost}"
-# options: ehci (USB2.0), xhci (USB3.0)
-usb_controller="${usb_controller:-ehci}"
 keyboard="${keyboard:-usb}"
 keyboard_layout="${keyboard_layout:-en-us}"
 mouse="${mouse:-tablet}"
@@ -2996,6 +2989,7 @@ SNAPSHOT_TAG=""
 SOCKET_MONITOR=""
 SOCKET_SERIAL=""
 STATUS_QUO=""
+USB_CONTROLLER="ehci"
 USB_PASSTHROUGH=""
 VM=""
 VMDIR=""
@@ -3176,8 +3170,6 @@ else
                 mouse="${2}"
                 shift 2;;
             -usb-controller|--usb-controller)
-                SHORTCUT_OPTIONS+="--usb-controller ${2} "
-                usb_controller="${2}"
                 shift 2;;
             -extra_args|--extra_args)
                 SHORTCUT_OPTIONS+="--extra_args ${2} "
