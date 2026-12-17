@@ -152,24 +152,26 @@ quickemu --vm ubuntu-22.04-desktop.conf --width 1920 --height 1080
 
 Quickemu selects the display device based on the guest OS and the `--display` option. **Not all combinations support GPU acceleration (VirGL).**
 
-GPU acceleration via VirGL requires the `virtio-vga` or `virtio-vga-gl` device, which is only available with certain display backends:
+GPU acceleration via VirGL requires a virtio GPU device. When VirGL is on, Quickemu uses the GL variant of the device, for example `virtio-vga-gl`. Only some display backends support it:
 
 | Guest OS | Display Backend | GPU Device | VirGL Acceleration |
 |----------|-----------------|------------|-------------------|
-| Linux | `sdl` (default) | virtio-vga | Yes |
-| Linux | `gtk` | virtio-vga | Yes |
-| Linux | `spice-app` | virtio-vga | Yes |
-| Linux | `spice` | virtio-gpu | No |
+| Linux | `gtk` (default) | virtio-vga | Yes |
+| Linux | `sdl` | virtio-vga | Yes |
+| Linux | `spice-app` | virtio-gpu | Yes |
+| Linux | `spice` (local) | virtio-gpu | Yes |
+| Linux | `spice` (`--access remote`) | virtio-gpu | No |
 | Linux | `none` | virtio-gpu | No |
-| Windows | `sdl` (default) | virtio-vga | Yes |
+| Windows | `gtk` (default) | virtio-vga | Yes |
+| Windows | `sdl` | virtio-vga | Yes |
 | Windows | `cocoa` | virtio-vga | Yes |
 | Windows | `spice-app` | virtio-vga | Yes |
-| Windows | `gtk` | qxl-vga | No |
 | Windows | `spice` | qxl-vga | No |
-| macOS | All | VGA | No |
+| Windows | `none` | qxl-vga | No |
+| macOS | All | vmware-svga | No |
 | BSD | All | VGA | No |
 
-**Recommendation**: For best graphics performance on Linux guests, use `--display sdl` (the default). If you need SPICE features like clipboard sharing and USB redirection, be aware that `--display spice` disables VirGL acceleration.
+If QEMU has no GTK support, Quickemu falls back to `sdl`. Local `spice` renders VirGL through an `egl-headless` display, so it keeps clipboard sharing and USB redirection. Remote SPICE access cannot use VirGL.
 
 ## OpenGL 4.6 and Vulkan
 
