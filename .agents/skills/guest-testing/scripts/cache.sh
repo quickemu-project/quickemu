@@ -65,7 +65,10 @@ function vm() {
     local ENTRY="${CACHE}/${1}"
     local DIR="" FILE="" GUEST="" RELEASE="" ISO="" FIXED_ISO=""
     [ -d "${ENTRY}" ] || { echo "ERROR! No cache entry ${ENTRY}"; exit 1; }
-    IFS=- read -r GUEST RELEASE _ <<< "${1}"
+    case "${1}" in
+        windows-server-*) GUEST="windows-server"; RELEASE="${1#windows-server-}"; RELEASE="${RELEASE%%-*}";;
+        *) IFS=- read -r GUEST RELEASE _ <<< "${1}";;
+    esac
     mkdir "${2}"
     DIR="$(cd "${2}" && pwd)"
     for FILE in "${ENTRY}"/*; do
