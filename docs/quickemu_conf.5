@@ -201,7 +201,10 @@ T}
 .TE
 .PP
 virtiofs needs the standalone Rust \f[CR]virtiofsd\f[R] on the host.
-When \f[CR]virtiofsd\f[R] is not installed, Quickemu stops before boot.
+When \f[CR]virtiofsd\f[R] is not installed, or exits during start\-up,
+Quickemu stops before boot.
+A common cause of the exit is a host that blocks unprivileged user
+namespaces, such as Ubuntu 24.04 with AppArmor.
 virtiofs is off while the VM boots from an ISO, and is available after
 installation.
 .PP
