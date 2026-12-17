@@ -218,7 +218,7 @@ public_dir="/home/user/Public"
 | `windows`, `windows-server` | virtiofs   | none       |
 | every other guest           | 9p         | 9p         |
 
-virtiofs needs the standalone Rust `virtiofsd` on the host. When `virtiofsd` is not installed, Quickemu stops before boot. virtiofs is off while the VM boots from an ISO, and is available after installation.
+virtiofs needs the standalone Rust `virtiofsd` on the host. When `virtiofsd` is not installed, or exits during start-up, Quickemu stops before boot. A common cause of the exit is a host that blocks unprivileged user namespaces, such as Ubuntu 24.04 with AppArmor. virtiofs is off while the VM boots from an ISO, and is available after installation.
 
 Quickemu prints the guest mount command when the virtual machine is started. For example:
 

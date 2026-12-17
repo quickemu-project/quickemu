@@ -1786,27 +1786,30 @@ function start_virtiofsd() {
     local virtiofsd_log="${VMDIR}/${VMNAME}-virtiofsd.log"
     { printf '%q ' "${VIRTIOFSD}" "${virtiofsd_args[@]}"; echo "&"; } >> "${VMDIR}/${VMNAME}.sh"
     ${VIRTIOFSD} "${virtiofsd_args[@]}" &> "${virtiofsd_log}" &
+    local virtiofsd_bg=$!
 
-    # virtiofsd forks: the shell child exits once the daemon child is running.
-    # Poll for the socket rather than using a fixed sleep to avoid a race.
+    # virtiofsd creates the socket before it sets up its sandbox, and the
+    # started process exits if the sandbox fails. Poll for the socket, then
+    # wait briefly and check that the started process is still alive.
     local i
     for i in $(seq 1 20); do
         [ -S "${VIRTIOFSD_SOCKET}" ] && break
         sleep 0.1
     done
+    sleep 0.5
 
-    if [ ! -S "${VIRTIOFSD_SOCKET}" ]; then
-        if grep -q "Operation not permitted" "${virtiofsd_log}" 2>/dev/null; then
-            echo " - WARNING! virtiofsd failed to start (insufficient permissions); falling back to 9p."
-            echo "            Install the standalone virtiofsd package to enable virtiofs support."
+    if [ ! -S "${VIRTIOFSD_SOCKET}" ] || ! kill -0 "${virtiofsd_bg}" 2>/dev/null; then
+        VIRTIOFSD_PID="${virtiofsd_bg}"
+        stop_virtiofsd
+        if grep -q "sandbox" "${virtiofsd_log}" 2>/dev/null; then
+            echo "ERROR! virtiofsd could not set up its sandbox, so it cannot share ${PUBLIC}."
+            echo "       The host probably blocks unprivileged user namespaces, as Ubuntu 24.04 does with AppArmor."
         else
-            echo " - WARNING! virtiofsd failed to start; falling back to 9p."
+            echo "ERROR! virtiofsd stopped before QEMU started, so it cannot share ${PUBLIC}."
         fi
-        echo "            See ${virtiofsd_log}"
-        VIRTIOFSD=""
-        VIRTIOFSD_SOCKET=""
-        VIRTIOFSD_PID=""
-        return
+        echo "       See ${virtiofsd_log}"
+        echo "       To boot without file sharing, set public_dir=\"none\"."
+        exit 1
     fi
 
     # Resolve the daemon child's PID via the socket to avoid PID reuse issues.
