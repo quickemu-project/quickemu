@@ -143,8 +143,8 @@ Quickemu automatically selects the correct sound card based on macOS version:
 
 | macOS Version | Sound Card | Notes |
 |---------------|------------|-------|
-| Big Sur, Monterey, Ventura, Sonoma, Sequoia, Tahoe | `virtio-sound-pci` | Native VirtIO driver, duplex (2 inputs, 2 outputs) |
-| Catalina | `virtio-sound-pci` | Native VirtIO driver, output only (1 channel) |
+| Big Sur, Monterey, Ventura, Sonoma, Sequoia, Tahoe | `virtio-sound-pci` | Native VirtIO driver, duplex (2 input and 2 output channels) |
+| Catalina | `virtio-sound-pci` | Native VirtIO driver, output only (1 output channel) |
 | Mojave and earlier | `intel-hda` | No native driver, requires VoodooHDA kext |
 
 **Key points:**
