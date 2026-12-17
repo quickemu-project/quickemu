@@ -680,7 +680,7 @@ There are some considerations when running macOS via Quickemu.
 - `quickemu` will automatically download the required
   [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader and
   OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
-- Optimised by default, but no GPU acceleration is available.
+- Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
   - Host CPU vendor is detected and guest CPU is optimised accordingly.
   - [VirtIO Block
     Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is

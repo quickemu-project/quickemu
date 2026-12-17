@@ -1326,7 +1326,16 @@ function configure_display() {
             fi;;
         macos)
             # macOS has native VMware display driver support; aligns with OSX-KVM
-            DISPLAY_DEVICE="vmware-svga";;
+            DISPLAY_DEVICE="vmware-svga"
+            # Intel Mac hosts can use ParavirtualizedGraphics (QEMU 10.0+) for Big Sur and newer guests
+            if [ "${OS_KERNEL}" == "Darwin" ] && [ "${ARCH_HOST}" == "x86_64" ]; then
+                case ${macos_release} in
+                    big-sur|monterey|ventura|sonoma|sequoia|tahoe)
+                        if "${QEMU}" -device help 2>&1 | grep -q '"apple-gfx-pci"'; then
+                            DISPLAY_DEVICE="apple-gfx-pci"
+                        fi;;
+                esac
+            fi;;
         windows|windows-server)
             case ${display} in
                 none|spice) DISPLAY_DEVICE="qxl-vga";;
@@ -1422,6 +1431,10 @@ function configure_display() {
       none|spice|spice-app) VGA="-vga none";;
       *) VGA="";;
     esac
+    # QEMU adds a default VGA beside apple-gfx-pci, which is not a VGA device
+    if [ "${DISPLAY_DEVICE}" == "apple-gfx-pci" ]; then
+        VGA="-vga none"
+    fi
 
     # Build the video configuration
     VIDEO="${VGA:+${VGA} }-device ${DISPLAY_DEVICE}"
