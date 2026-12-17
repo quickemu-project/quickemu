@@ -412,7 +412,10 @@ There are some considerations when running macOS via Quickemu.
   - XHCI (USB 3.0) on macOS Big Sur and newer.
 - Display resolution can be changed via `quickemu` using `--width` and
   `--height` command line arguments.
-- **Full Duplex audio requires [VoodooHDA
+- Audio uses the native VirtIO sound driver (`virtio-sound-pci`) on
+  macOS Catalina and newer. It is duplex on Big Sur and newer, and
+  output only on Catalina.
+- **Audio on Mojave and earlier requires [VoodooHDA
   OC](https://github.com/chris1111/VoodooHDA-OC) or pass-through a USB
   audio-device to the macOS guest VM**.
   - NOTE! [Gatekeeper](https://disable-gatekeeper.github.io/) and

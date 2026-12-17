@@ -1044,7 +1044,11 @@ XHCI (USB 3.0) on macOS Big Sur and newer.
 Display resolution can be changed via \f[CR]quickemu\f[R] using
 \f[CR]\-\-width\f[R] and \f[CR]\-\-height\f[R] command line arguments.
 .IP \(bu 2
-\f[B]Full Duplex audio requires \c
+Audio uses the native VirtIO sound driver
+(\f[CR]virtio\-sound\-pci\f[R]) on macOS Catalina and newer.
+It is duplex on Big Sur and newer, and output only on Catalina.
+.IP \(bu 2
+\f[B]Audio on Mojave and earlier requires \c
 .UR https://github.com/chris1111/VoodooHDA-OC
 VoodooHDA OC
 .UE \c
