@@ -2919,7 +2919,7 @@ function monitor_send_cmd {
 }
 
 # Allowlisted VM configuration keys (see docs/quickemu_conf.5)
-VM_CONFIG_KEYS="arch boot bridge cpu_cores cpu_model disk_format disk_img disk_size display extra_args fixed_iso floppy gl guest_os height img iso keyboard keyboard_layout macaddr macos_release max_outputs monitor monitor_cmd monitor_telnet_host monitor_telnet_port mouse network port_forwards preallocation public_dir ram secureboot serial serial_telnet_host serial_telnet_port sound_card sound_duplex spice_port ssh_port tpm usb_controller usb_devices viewer viewer_extra_args width"
+VM_CONFIG_KEYS="arch boot bridge cpu_cores cpu_model disk_format disk_img disk_size display extra_args fixed_iso floppy gl guest_os height img iso keyboard keyboard_layout macaddr macos_release max_outputs monitor monitor_cmd monitor_telnet_host monitor_telnet_port mouse network port_forwards preallocation public_dir ram secureboot serial serial_telnet_host serial_telnet_port sound_card sound_duplex spice_port ssh_port tpm usb_controller usb_devices viewer viewer_extra_args vulkan width"
 VM_CONFIG_ARRAY_KEYS="port_forwards usb_devices"
 
 function vm_config_error() {
