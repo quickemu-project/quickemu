@@ -12,7 +12,7 @@ Install a macOS or Windows guest without a display, drive it from the host, and 
 - Never delete cached images. Windows ISO pages block a host IP after repeat downloads, so a lost image can be hard to get again.
 - When the image is in the cache, create the test VM with `scripts/cache.sh vm`, never with quickget.
 - Run every guest with `--display none`. Judge progress by screendumps (`guest.py VM_DIR shot FILE.png`), never by desktop screenshots.
-- Keep VM directory paths short. QMP and the guest agent use UNIX sockets in the VM directory, and a socket path is limited to 108 bytes.
+- Keep VM directory paths short. QMP and the guest agent use UNIX sockets in the VM directory, and a socket path is limited to 108 bytes on Linux and 104 bytes on macOS.
 - On NixOS, run `.direnv/bin/quickemu` from the dev shell (`nix develop`). After a change to `quickemu`, run `direnv reload` to update it.
 
 ## Scripts
@@ -36,11 +36,11 @@ Chain `guest.py` actions with `::`, for example `guest.py VM_DIR key meta_l+spc 
 3. Add `ram="8G"` (or the size the guest needs) to `VM_DIR.conf`, because `cache.sh` does not set RAM.
 4. Start the guest: `quickemu --vm VM_DIR.conf --display none`.
 
-To get a Windows 11 image when the ISO page blocks the host, run `cache.sh esd LOCALE`, then `cache.sh iso LOCALE`. The Media Creation Tool ESD still downloads when the page blocks. A VPN is the other route. wimlib and mkisofs come from the dev shell. The new entry holds only the Windows ISO, so copy `virtio-win.iso` and `unattended.iso` into it from a quickget VM directory for the same release and locale.
+To get a Windows 11 image when the ISO page blocks the host, run `cache.sh esd LOCALE`, then `cache.sh iso LOCALE`, with LOCALE `en-gb` or `de-de`. The Media Creation Tool ESD still downloads when the page blocks. A VPN is the other route. wimlib and mkisofs come from the dev shell. The new entry holds only the Windows ISO, so copy `virtio-win.iso` and `unattended.iso` into it from a quickget VM directory for the same release and locale.
 
 ## Windows
 
-quickget's answer file installs Windows unattended. To test a change to the answer file, run `scripts/mk-unattended.sh ./quickget VM_DIR LOCALE [DRIVERS]` before the first boot. LOCALE is a Windows locale such as `en-GB`. DRIVERS is the VirtIO driver folder: `w10` (the default) for Windows 10 and 11, `2k16` to `2k25` for Windows Server.
+quickget's answer file installs Windows unattended. To test a change to the answer file, run `scripts/mk-unattended.sh ./quickget VM_DIR LOCALE [DRIVERS]` before the first boot. LOCALE is the locale as quickget writes it, such as `en-GB`, not the lowercase form that `cache.sh` takes. DRIVERS is the VirtIO driver folder: `w10` (the default) for Windows 10 and 11, `2k16` to `2k25` for Windows Server.
 
 When `guest.py VM_DIR ping` exits 0, run the checks:
 
