@@ -1747,14 +1747,6 @@ function start_virtiofsd() {
         return
     fi
 
-    # The VM is already running: report its transport, do not start another daemon.
-    if [ -n "${VM_PID}" ]; then
-        if [ -S "${VMDIR}/${VMNAME}.virtiofsd-sock" ]; then
-            VIRTIOFSD_SOCKET="${VMDIR}/${VMNAME}.virtiofsd-sock"
-        fi
-        return
-    fi
-
     # Older QEMU builds lack vhost-user-fs-pci and would abort VM startup.
     if ! "${QEMU}" -device help 2>&1 | grep -q '"vhost-user-fs-pci"'; then
         echo "ERROR! QEMU does not support vhost-user-fs-pci, which virtiofs file sharing needs."
