@@ -2088,7 +2088,7 @@ function vm_boot() {
 
     # Braille requires SDL, so disable for macOS
     if [ -n "${BRAILLE}" ] && [ "${OS_KERNEL}" == "Linux" ]; then
-        if ${QEMU} -chardev help | grep -q braille; then
+        if ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*braille[[:space:]]*$'; then
             # shellcheck disable=SC2054
             #args+=(-chardev braille,id=brltty
             #       -device usb-braille,id=usbbrl,chardev=brltty)
