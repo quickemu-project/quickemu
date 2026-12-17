@@ -1,0 +1,82 @@
+---
+name: guest-testing
+description: Installs and checks macOS and Windows guests headless with the bundled QMP, guest agent and image cache scripts. Use when testing a quickemu or quickget change on a macOS or Windows guest, or comparing QEMU versions.
+---
+
+# Guest testing
+
+Install a macOS or Windows guest without a display, drive it from the host, and record pass or fail against the criteria below.
+
+## Rules
+
+- Never delete cached images. Windows ISO pages block a host IP after repeat downloads, so a lost image can be hard to get again.
+- When the image is in the cache, create the test VM with `scripts/cache.sh vm`, never with quickget.
+- Run every guest with `--display none`. Judge progress by screendumps (`guest.py VM_DIR shot FILE.png`), never by desktop screenshots.
+- Keep VM directory paths short. QMP and the guest agent use UNIX sockets in the VM directory, and a socket path is limited to 108 bytes.
+- On NixOS, run `.direnv/bin/quickemu` from the dev shell (`nix develop`). After a change to `quickemu`, run `direnv reload` to update it.
+
+## Scripts
+
+All scripts are in `scripts/`. Read the header or docstring of a script for its full usage.
+
+| Script | Use |
+|---|---|
+| `cache.sh` | `esd LOCALE` and `iso LOCALE` build a Windows 11 ISO, `vm NAME VM_DIR` creates a VM from a cache entry |
+| `guest.py` | Screendumps, keys, typing, clicks and power through `qmp.sock`. `ping` and `ps` through the guest agent |
+| `mac-install.sh` | From the Recovery main window, erases the 128 GB disk and runs `startosinstall` |
+| `mk-unattended.sh` | Rebuilds `unattended.iso` from a given quickget, to test answer-file changes |
+| `win-check.ps1` | Windows report: devices, problem devices, agent services, network, drives, edition |
+
+Chain `guest.py` actions with `::`, for example `guest.py VM_DIR key meta_l+spc :: wait 2 :: type Terminal.app :: key ret`.
+
+## Create a test VM
+
+1. Make sure that the cache has an entry. A cache entry is the files that quickget puts in a VM directory (see the `cache.sh` header). Put an unused `OVMF_VARS-1920x1080.fd` in a macOS entry. `cache.sh vm` copies it, so the guest never writes to the cached file.
+2. Run `scripts/cache.sh vm NAME VM_DIR`. It writes `VM_DIR.conf` with `extra_args` for `qmp.sock`.
+3. Add `ram="8G"` (or the size the guest needs) to `VM_DIR.conf`, because `cache.sh` does not set RAM.
+4. Start the guest: `quickemu --vm VM_DIR.conf --display none`.
+
+To get a Windows 11 image when the ISO page blocks the host, run `cache.sh esd LOCALE`, then `cache.sh iso LOCALE`. The Media Creation Tool ESD still downloads when the page blocks. A VPN is the other route. wimlib and mkisofs come from the dev shell. The new entry holds only the Windows ISO, so copy `virtio-win.iso` and `unattended.iso` into it from a quickget VM directory for the same release and locale.
+
+## Windows
+
+quickget's answer file installs Windows unattended. To test a change to the answer file, run `scripts/mk-unattended.sh ./quickget VM_DIR LOCALE [DRIVERS]` before the first boot. LOCALE is a Windows locale such as `en-GB`. DRIVERS is the VirtIO driver folder: `w10` (the default) for Windows 10 and 11, `2k16` to `2k25` for Windows Server.
+
+When `guest.py VM_DIR ping` exits 0, run the checks:
+
+```sh
+scripts/guest.py VM_DIR ps "$(cat scripts/win-check.ps1)"
+```
+
+Pass when all of these are true:
+
+- Setup completes with no prompts and reaches the desktop.
+- The report lists no problem devices.
+- The network is up: `Internet: 200`.
+- The `QEMU-GA` and `spice-agent` services are running.
+
+## macOS
+
+1. Wait for the Recovery main window. On Big Sur and Catalina, open Terminal from the Utilities menu first, because those releases ignore shift+cmd+T.
+2. Run `scripts/mac-install.sh VM_DIR`.
+3. After the first reboot of `startosinstall`, the default OpenCore entry boots Recovery again. Quit QEMU (`guest.py VM_DIR quit`) and start quickemu again. The default entry is then the installer.
+4. In Setup Assistant, pick United States. A UK region selects a British layout, and `guest.py type` then types the wrong characters.
+5. After login, close Keyboard Setup Assistant if it appears. Open Terminal through Spotlight with `Terminal.app`, because `Terminal` can match a web result first.
+
+Run checks in Terminal with `guest.py type`, and read the results from a screendump:
+
+```sh
+curl -sI https://www.apple.com | head -1
+system_profiler SPDisplaysDataType SPAudioDataType
+```
+
+Pass when all of these are true:
+
+- The install completes and reaches the desktop.
+- The network is up: HTTP 200.
+- The resolution is 1920x1080.
+- Audio devices are listed, on releases that support the configured sound card.
+
+## QEMU versions
+
+To test another QEMU, put its `bin` directory first on `PATH` before you start quickemu. With the nixpkgs QEMU 8.2.7 (from nixos-24.05), pass `--public-dir none`, because that build hard-codes `/usr/sbin/smbd`.
