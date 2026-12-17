@@ -45,7 +45,7 @@ ram=""
 secureboot="off"
 tpm="off"
 usb_devices=()
-viewer="spicy"
+viewer=""    # empty: spicy, else remote-viewer, else none, whichever is installed
 viewer_extra_args=""
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
 vulkan="off"
