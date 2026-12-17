@@ -3005,14 +3005,9 @@ if [ -n "${VM}" ] && [ -e "${VM}" ]; then
                 ;;
             macos)
                 case "${macos_release,,}" in
-                    monterey|ventura|sonoma|sequoia|tahoe)
-                        # macOS 12+ (Monterey onwards) supports virtio-sound-pci natively
+                    catalina|big-sur|monterey|ventura|sonoma|sequoia|tahoe)
+                        # macOS has a native virtio-sound driver: duplex from Big Sur, output only on Catalina
                         sound_card="virtio-sound-pci"
-                        ;;
-                    big-sur)
-                        # Big Sur uses VirtIO but usb-audio/VoodooHDA don't work reliably
-                        # Fall back to ich9-intel-hda which may work with VoodooHDA
-                        sound_card="ich9-intel-hda"
                         ;;
                     *)
                         sound_card="intel-hda"
