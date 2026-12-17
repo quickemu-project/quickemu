@@ -1421,8 +1421,8 @@ function configure_display() {
     # Build the video configuration
     VIDEO="${VGA:+${VGA} }-device ${DISPLAY_DEVICE}"
 
-    # ARM64 needs ramfb for UEFI boot display before virtio-gpu driver loads
-    if [ "${ARCH_VM}" == "aarch64" ]; then
+    # The aarch64 firmware drives virtio-gpu, so only other display devices need ramfb for the boot screens
+    if [ "${ARCH_VM}" == "aarch64" ] && [[ "${DISPLAY_DEVICE}" != virtio-gpu* ]]; then
         VIDEO="-device ramfb ${VIDEO}"
     fi
 
