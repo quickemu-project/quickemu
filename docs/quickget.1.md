@@ -475,6 +475,8 @@ quickemu --vm windows-11.conf
 
 - Complete the installation as you normally would.
 - All relevant drivers and services should be installed automatically.
+- On a Linux host with `public_dir` set, the shared folder is drive
+  `Z:` from the first start after installation.
 - A local administrator user account is automatically created, with
   these credentials:
   - Username: `Quickemu`
