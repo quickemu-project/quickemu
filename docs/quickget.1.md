@@ -445,10 +445,9 @@ project
 
 ## [Creating Windows guests](https://github.com/quickemu-project/quickemu/wiki/04-Create-Windows-virtual-machines) 🪟
 
-`quickget` can download [**Windows
-10**](https://www.microsoft.com/software-download/windows10) and
-[**Windows 11**](https://www.microsoft.com/software-download/windows11)
-automatically and create an optimised virtual machine configuration.
+`quickget` can download **Windows 10** and **Windows 11**
+automatically and create an optimised virtual machine configuration. It
+builds a Pro-only ISO from Microsoft's Media Creation Tool files.
 This configuration also includes the [VirtIO drivers for
 Windows](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/).
 

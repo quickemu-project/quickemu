@@ -5,6 +5,7 @@ class Quickemu < Formula
 
   depends_on :macos
   depends_on "bash"
+  depends_on "cabextract"
   depends_on "cdrtools"
   depends_on "coreutils"
   depends_on "gnu-sed"
@@ -14,6 +15,7 @@ class Quickemu < Formula
   depends_on "qemu"
   depends_on "socat"
   depends_on "swtpm"
+  depends_on "wimlib"
   depends_on "zsync"
 
   def install
@@ -23,12 +25,14 @@ class Quickemu < Formula
       Formula["coreutils"].opt_libexec/"gnubin",
       Formula["gnu-sed"].opt_libexec/"gnubin",
       Formula["grep"].opt_libexec/"gnubin",
+      Formula["cabextract"].opt_bin,
       Formula["cdrtools"].opt_bin,
       Formula["jq"].opt_bin,
       Formula["python@3.14"].opt_libexec/"bin",
       Formula["qemu"].opt_bin,
       Formula["socat"].opt_bin,
       Formula["swtpm"].opt_bin,
+      Formula["wimlib"].opt_bin,
       Formula["zsync"].opt_bin,
       opt_bin,
     ]

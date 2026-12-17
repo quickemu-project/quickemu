@@ -9,7 +9,7 @@ Install a macOS or Windows guest without a display, drive it from the host, and 
 
 ## Rules
 
-- Never delete cached images. Windows ISO pages block a host IP after repeat downloads, so a lost image can be hard to get again.
+- Never delete cached images. Microsoft blocks a host IP after repeat downloads of Windows ISOs, so a lost image can be hard to get again.
 - When the image is in the cache, create the test VM with `scripts/cache.sh vm`, never with quickget.
 - Run every guest with `--display none`. Judge progress by screendumps (`guest.py VM_DIR shot FILE.png`), never by desktop screenshots.
 - Keep VM directory paths short. QMP and the guest agent use UNIX sockets in the VM directory, and a socket path is limited to 108 bytes on Linux and 104 bytes on macOS.
@@ -21,7 +21,7 @@ All scripts are in `scripts/`. Read the header or docstring of a script for its 
 
 | Script | Use |
 |---|---|
-| `cache.sh` | `esd LOCALE` and `iso LOCALE` build a Windows 11 ISO, `vm NAME VM_DIR` creates a VM from a cache entry |
+| `cache.sh` | `vm NAME VM_DIR` creates a VM from a cache entry |
 | `guest.py` | Screendumps, keys, typing, clicks and power through `qmp.sock`. `ping` and `ps` through the guest agent |
 | `mac-install.sh` | From the Recovery main window, erases the 128 GB disk and runs `startosinstall` |
 | `mk-unattended.sh` | Rebuilds `unattended.iso` from a given quickget, to test answer-file changes |
@@ -36,7 +36,7 @@ Chain `guest.py` actions with `::`, for example `guest.py VM_DIR key meta_l+spc 
 3. Add `ram="8G"` (or the size the guest needs) to `VM_DIR.conf`, because `cache.sh` does not set RAM.
 4. Start the guest: `quickemu --vm VM_DIR.conf --display none`.
 
-To get a Windows 11 image when the ISO page blocks the host, run `cache.sh esd LOCALE`, then `cache.sh iso LOCALE`, with LOCALE `en-gb` or `de-de`. The Media Creation Tool ESD still downloads when the page blocks. A VPN is the other route. wimlib and mkisofs come from the dev shell. The new entry holds only the Windows ISO, so copy `virtio-win.iso` and `unattended.iso` into it from a quickget VM directory for the same release and locale.
+To get a Windows image when Microsoft blocks the host, run `quickget windows N LANGUAGE`. It downloads the Media Creation Tool ESD, which the block does not affect, and builds the ISO. Then copy the ISO, `virtio-win.iso` and `unattended.iso` from the VM directory into a cache entry `windows-N-<locale>/`, such as `windows-11-en-gb/`.
 
 ## Windows
 

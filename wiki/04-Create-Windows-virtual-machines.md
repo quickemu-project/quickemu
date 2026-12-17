@@ -1,9 +1,13 @@
 # Automatically create Windows guests
 
-`quickget` can download [**Windows 10**](https://www.microsoft.com/software-download/windows10) and [**Windows 11**](https://www.microsoft.com/software-download/windows11) automatically and create an optimised virtual machine configuration.
+`quickget` can download **Windows 10** and **Windows 11** automatically and create an optimised virtual machine configuration.
 This configuration also includes the [VirtIO drivers for Windows](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/).
 
 `quickget` can also download Windows Server [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016), [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019), [2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022), and [2025](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
+
+`quickget` downloads Microsoft's Media Creation Tool ESD files for Windows 10 and 11, checks their hash, and builds a Pro-only ISO named like `Win11_26H2_Pro_en-gb_x64.iso`. The build needs `wimlib` and `cabextract`, and about 2.5 times the ESD size in free disk space (about 16.5 GB for Windows 11). When the ISO already exists, `quickget` skips the download and the conversion. When a download stops, run `quickget` again to resume it.
+
+If the catalogue request or the conversion fails, `quickget` prints the manual steps. Download the ISO in a web browser from Microsoft, and save it in the VM directory under the name that `quickget` prints.
 
 **NOTE!** Windows Server installs unattended as Standard with Desktop Experience, with the VirtIO guest drivers and agents. It uses emulated IDE disks and Intel E1000 network devices instead of VirtIO storage and networking.
 

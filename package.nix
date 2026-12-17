@@ -5,6 +5,7 @@
   makeWrapper,
   stdenv,
   testers,
+  cabextract,
   cdrtools,
   curl,
   gawk,
@@ -22,6 +23,7 @@
   unzip,
   usbutils,
   util-linux,
+  wimlib,
   xrandr,
   zsync,
   OVMF ? null,
@@ -30,6 +32,7 @@
 }:
 let
   runtimePaths = [
+    cabextract
     cdrtools
     curl
     gawk
@@ -44,6 +47,7 @@ let
     swtpm
     unzip
     util-linux
+    wimlib
     xrandr
     zsync
   ]

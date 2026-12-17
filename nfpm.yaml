@@ -48,6 +48,7 @@ overrides:
       arch: all
     depends:
       - bash (>= 4.0)
+      - cabextract
       - coreutils
       - curl
       - genisoimage
@@ -66,6 +67,7 @@ overrides:
       - util-linux
       - uuid-runtime
       - base-files (<< 13~) | virtiofsd
+      - wimtools
       - x11-xserver-utils
       - zsync
     suggests:
@@ -75,6 +77,7 @@ overrides:
       arch: noarch
     depends:
       - bash
+      - cabextract
       - coreutils
       - curl
       - edk2-ovmf
@@ -97,6 +100,7 @@ overrides:
       - usbutils
       - util-linux
       - virtiofsd
+      - wimlib-utils
       - xrandr
       - zsync
   apk:
@@ -104,6 +108,7 @@ overrides:
       arch: noarch
     depends:
       - bash
+      - cabextract
       - coreutils
       - curl
       - gawk
@@ -122,6 +127,7 @@ overrides:
       - usbutils
       - util-linux
       - virtiofsd
+      - wimlib
       - xrandr
   archlinux:
     archlinux:
@@ -129,6 +135,7 @@ overrides:
       packager: "Martin Wimpress <code@wimpress.io>"
     depends:
       - bash
+      - cabextract
       - cdrtools
       - coreutils
       - curl
@@ -149,5 +156,6 @@ overrides:
       - usbutils
       - util-linux
       - virtiofsd
+      - wimlib
       - xorg-xrandr
       - zsync

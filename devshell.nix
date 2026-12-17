@@ -11,6 +11,7 @@ mkShell {
     with pkgs;
     (
       [
+        cabextract
         cdrtools
         curl
         gawk
