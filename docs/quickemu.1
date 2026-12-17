@@ -351,11 +351,6 @@ swtpm
 .UE \c
 .IP \(bu 2
 \c
-.UR https://www.freedesktop.org/wiki/Software/xdg-user-dirs/
-xdg\-user\-dirs
-.UE \c
-.IP \(bu 2
-\c
 .UR https://gitlab.freedesktop.org/xorg/app/xrandr
 xrandr
 .UE \c
@@ -398,14 +393,14 @@ These should be handled by dependencies in Trixie and later.
 For earlier versions (and their derivatives):
 .IP
 .EX
-sudo apt\-get install bash coreutils curl genisoimage grep jq mesa\-utils ovmf pciutils procps python3 qemu sed socat spice\-client\-gtk swtpm\-tools unzip usbutils util\-linux xdg\-user\-dirs xrandr zsync
+sudo apt\-get install bash coreutils curl genisoimage grep jq mesa\-utils ovmf pciutils procps python3 qemu sed socat spice\-client\-gtk swtpm\-tools unzip usbutils util\-linux xrandr zsync
 .EE
 .SS Install requirements on Fedora hosts
 These are handled natively for Fedora 41 on.
 For earlier versions:
 .IP
 .EX
-sudo dnf install bash coreutils curl edk2\-tools genisoimage grep jq mesa\-demos pciutils procps python3 qemu sed socat spice\-gtk\-tools swtpm unzip usbutils util\-linux uuidgen\-runtime xdg\-user\-dirs xrandr zsync
+sudo dnf install bash coreutils curl edk2\-tools genisoimage grep jq mesa\-demos pciutils procps python3 qemu sed socat spice\-gtk\-tools swtpm unzip usbutils util\-linux uuidgen\-runtime xrandr zsync
 .EE
 .SS Install requirements on Gentoo
 Please note that you may have to use \f[CR]sys\-firmware/edk2\f[R]
@@ -431,7 +426,6 @@ sudo emerge \-\-ask \-\-noreplace app\-emulation/qemu \(rs
  net\-misc/socat \(rs
  app\-emulation/spice \(rs
  app\-crypt/swtpm \(rs
- x11\-misc/xdg\-user\-dirs \(rs
  x11\-apps/xrandr \(rs
  net\-misc/zsync \(rs
  app\-arch/unzip

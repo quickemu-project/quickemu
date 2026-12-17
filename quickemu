@@ -1671,8 +1671,10 @@ function configure_file_sharing() {
     if [ "${PUBLIC_TRANSPORT}" == "virtiofs" ] && [ -n "${VIRTIOFSD_SOCKET}" ]; then
         if [ "${guest_os}" == "linux" ]; then
             echo " - virtiofs: On guest: sudo mount -t virtiofs ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
+            echo "             Guests set up with Quickemu 4 or older: change the mount type to virtiofs and remove the 9p options (trans, version and msize)."
         else
-            echo " - virtiofs: On guest: start the VirtIO-FS service (needs WinFsp); the share is drive Z:"
+            echo " - virtiofs: On guest: the share is drive Z:, or the next free letter below it"
+            echo "             VMs installed with Quickemu 4 or older need WinFsp and the VirtIO-FS service first."
         fi
     elif [ "${PUBLIC_TRANSPORT}" == "9p" ]; then
         if [ "${guest_os}" == "linux" ]; then
@@ -3180,6 +3182,7 @@ else
                 mouse="${2}"
                 shift 2;;
             -usb-controller|--usb-controller)
+                echo " - WARNING! ${1} is ignored: Quickemu chooses the USB controller. Remove it from your command or desktop shortcut."
                 shift 2;;
             -extra_args|--extra_args)
                 SHORTCUT_OPTIONS+="--extra_args ${2} "
@@ -3345,6 +3348,10 @@ else
     echo "ERROR! Virtual machine configuration not found."
     usage
     exit 1
+fi
+
+if [ -n "${usb_controller:-}" ]; then
+    echo " - WARNING! usb_controller is ignored: Quickemu chooses the USB controller. Remove the usb_controller line from ${VM}"
 fi
 
 display_param_check

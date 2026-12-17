@@ -140,7 +140,6 @@ requirements manually:
 -   [socat](http://www.dest-unreach.org/socat/)
 -   [spicy](https://gitlab.freedesktop.org/spice/spice-gtk)
 -   [swtpm](https://github.com/stefanberger/swtpm)
--   [xdg-user-dirs](https://www.freedesktop.org/wiki/Software/xdg-user-dirs/)
 -   [xrandr](https://gitlab.freedesktop.org/xorg/app/xrandr)
 -   [zsync](http://zsync.moria.org.uk/)
 -   [unzip](http://www.info-zip.org/UnZip.html)
@@ -153,7 +152,7 @@ These should be handled by dependencies in Trixie and later. For earlier version
 
 
 ``` shell
-sudo apt-get install bash coreutils curl gdisk genisoimage grep jq mesa-utils mtools ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux uuidgen-runtime xdg-user-dirs xrandr zsync 
+sudo apt-get install bash coreutils curl gdisk genisoimage grep jq mesa-utils mtools ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux uuidgen-runtime xrandr zsync 
 ```
 
 ### Install requirements on Fedora
@@ -164,7 +163,7 @@ These are handled natively for Fedora 41 on. For earlier versions:
 # it may be needed to add additional installation sources to obtain some packages
 # for example zsync is no longer in the fedora repo, but can be obtained from copr
 #sudo dnf copr enable elxreno/zsync -y 
-sudo dnf install bash coreutils curl edk2-tools gdisk genisoimage grep jq mesa-demos mtools pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux xdg-user-dirs xrandr zsync
+sudo dnf install bash coreutils curl edk2-tools gdisk genisoimage grep jq mesa-demos mtools pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux xrandr zsync
 ```
 
 ### Install requirements on Gentoo
@@ -192,7 +191,6 @@ sudo emerge --ask --noreplace app-emulation/qemu \
  net-misc/socat \
  app-emulation/spice \
  app-crypt/swtpm \
- x11-misc/xdg-user-dirs \
  x11-apps/xrandr \
  net-misc/zsync \
  app-arch/unzip
