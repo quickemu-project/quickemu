@@ -14,6 +14,8 @@ quickemu --vm windows-11.conf
 
 -   Complete the installation as you normally would.
 -   All relevant drivers and services should be installed automatically.
+-   On a Linux host with `public_dir` set, the shared folder is drive
+    `Z:` from the first start after installation.
 -   A local administrator user account is automatically created, with
     these credentials:
     -   Username: `Quickemu`
@@ -84,12 +86,12 @@ ls windows-11/unattended/
 
 ```xml
 <FirstLogonCommands>
-  <!-- Existing commands are here with Order 1-7 -->
+  <!-- Existing commands are here with Order 1-8 -->
   
   <SynchronousCommand wcm:action="add">
     <CommandLine>powershell -ExecutionPolicy Bypass -File F:\setup.ps1</CommandLine>
     <Description>Run custom setup script</Description>
-    <Order>8</Order>
+    <Order>9</Order>
   </SynchronousCommand>
 </FirstLogonCommands>
 ```
