@@ -1227,6 +1227,50 @@ function languages_windows() {
     "Slovenian" "Spanish" "Spanish (Mexico)" "Swedish" "Thai" "Turkish" "Ukrainian")
 }
 
+# Map a Windows download language to the locale of its ISO
+function windows_locale() {
+    case "${1}" in
+        "Arabic") echo "ar-SA";;
+        "Brazilian Portuguese") echo "pt-BR";;
+        "Bulgarian") echo "bg-BG";;
+        "Chinese (Simplified)") echo "zh-CN";;
+        "Chinese (Traditional)") echo "zh-TW";;
+        "Croatian") echo "hr-HR";;
+        "Czech") echo "cs-CZ";;
+        "Danish") echo "da-DK";;
+        "Dutch") echo "nl-NL";;
+        "English (United States)") echo "en-US";;
+        "English International") echo "en-GB";;
+        "Estonian") echo "et-EE";;
+        "Finnish") echo "fi-FI";;
+        "French") echo "fr-FR";;
+        "French Canadian") echo "fr-CA";;
+        "German") echo "de-DE";;
+        "Greek") echo "el-GR";;
+        "Hebrew") echo "he-IL";;
+        "Hungarian") echo "hu-HU";;
+        "Italian") echo "it-IT";;
+        "Japanese") echo "ja-JP";;
+        "Korean") echo "ko-KR";;
+        "Latvian") echo "lv-LV";;
+        "Lithuanian") echo "lt-LT";;
+        "Norwegian") echo "nb-NO";;
+        "Polish") echo "pl-PL";;
+        "Portuguese") echo "pt-PT";;
+        "Romanian") echo "ro-RO";;
+        "Russian") echo "ru-RU";;
+        "Serbian Latin") echo "sr-Latn-RS";;
+        "Slovak") echo "sk-SK";;
+        "Slovenian") echo "sl-SI";;
+        "Spanish") echo "es-ES";;
+        "Spanish (Mexico)") echo "es-MX";;
+        "Swedish") echo "sv-SE";;
+        "Thai") echo "th-TH";;
+        "Turkish") echo "tr-TR";;
+        "Ukrainian") echo "uk-UA";;
+    esac
+}
+
 function releases_windows-server() {
     echo 2022 2019 2016
 }
@@ -3091,6 +3135,24 @@ function unattended_windows() {
   </settings>
 
   <settings pass="windowsPE">
+EOF
+
+    # Setup stops at the language page unless the language matches the ISO
+    if [ -n "${2}" ]; then
+        cat << EOF >> "${1}/unattended/autounattend.xml"
+    <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+      <SetupUILanguage>
+        <UILanguage>${2}</UILanguage>
+      </SetupUILanguage>
+      <InputLocale>${2}</InputLocale>
+      <SystemLocale>${2}</SystemLocale>
+      <UILanguage>${2}</UILanguage>
+      <UserLocale>${2}</UserLocale>
+    </component>
+EOF
+    fi
+
+    cat << 'EOF' >> "${1}/unattended/autounattend.xml"
     <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
       <Diagnostics>
         <OptIn>false</OptIn>
@@ -3209,6 +3271,7 @@ function unattended_windows() {
            This makes the VirtIO drivers available to Windows, assuming that
            the VirtIO driver disk is available as drive E:
            https://github.com/virtio-win/virtio-win-pkg-scripts/blob/master/README.md
+           qxldod is left out because loading it in WinPE blanks the display.
       -->
       <DriverPaths>
         <PathAndCredentials wcm:action="add" wcm:keyValue="1">
@@ -3227,18 +3290,15 @@ function unattended_windows() {
           <Path>E:\vioserial\w10\amd64</Path>
         </PathAndCredentials>
         <PathAndCredentials wcm:action="add" wcm:keyValue="6">
-          <Path>E:\qxldod\w10\amd64</Path>
-        </PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="7">
           <Path>E:\viorng\w10\amd64</Path>
         </PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="8">
+        <PathAndCredentials wcm:action="add" wcm:keyValue="7">
           <Path>E:\NetKVM\w10\amd64</Path>
         </PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="9">
+        <PathAndCredentials wcm:action="add" wcm:keyValue="8">
           <Path>E:\viofs\w10\amd64</Path>
         </PathAndCredentials>
-        <PathAndCredentials wcm:action="add" wcm:keyValue="10">
+        <PathAndCredentials wcm:action="add" wcm:keyValue="9">
           <Path>E:\Balloon\w10\amd64</Path>
         </PathAndCredentials>
       </DriverPaths>
@@ -3662,7 +3722,7 @@ function get_windows() {
     rm -f "${VM_PATH}/unattended.iso"
     case ${RELEASE} in
         10|11)
-            unattended_windows "${VM_PATH}"
+            unattended_windows "${VM_PATH}" "$(windows_locale "${I18N}")"
             ;;
     esac
 
