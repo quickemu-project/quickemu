@@ -191,11 +191,12 @@ TBD
 .SS virtiofs 🐧
 For Linux guests, add \f[CR]virtiofs=\(dqon\(dq\f[R] to the VM
 configuration to share the folder with virtiofs instead of 9p.
-virtiofs is faster than 9p.
-It needs the standalone \f[CR]virtiofsd\f[R] on the host and a QEMU
+virtiofs uses memory shared with the host instead of the 9p message
+protocol.
+It needs the standalone Rust \f[CR]virtiofsd\f[R] on the host and a QEMU
 build with the \f[CR]vhost\-user\-fs\-pci\f[R] device.
-When either is missing, or when the VM boots from an ISO, Quickemu falls
-back to 9p.
+When either is missing, when \f[CR]virtiofsd\f[R] fails to start, or
+when the VM boots from an ISO, Quickemu falls back to 9p.
 The guest mount command is printed when the virtual machine is started.
 For example:
 .IP
