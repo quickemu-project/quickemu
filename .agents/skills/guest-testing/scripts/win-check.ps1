@@ -15,4 +15,4 @@ try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 http://www.msftconn
 "--- Drives"
 Get-CimInstance Win32_LogicalDisk | ForEach-Object { "{0} {1} {2}" -f $_.DeviceID, $_.DriveType, $_.VolumeName }
 "--- Activation/edition"
-(Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL" | Select-Object -First 1 | ForEach-Object { "{0} status={1}" -f $_.Name, $_.LicenseStatus })
+(Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" | Select-Object -First 1 | ForEach-Object { "{0} status={1}" -f $_.Name, $_.LicenseStatus })
