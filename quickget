@@ -1272,7 +1272,7 @@ function windows_locale() {
 }
 
 function releases_windows-server() {
-    echo 2022 2019 2016
+    echo 2025 2022 2019 2016
 }
 
 function languages_windows-server() {
@@ -3158,6 +3158,20 @@ ${SHELL_KEY}
     <component name="Microsoft-Windows-SQMApi" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
       <CEIPEnabled>0</CEIPEnabled>
     </component>
+    <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+      <RunSynchronous>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <Description>Do not ask whether the PC should be discoverable on the new network</Description>
+          <Path>reg add HKLM\SYSTEM\CurrentControlSet\Control\Network\NewNetworkWindowOff /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Description>Do not open Server Manager at logon on Windows Server</Description>
+          <Path>reg add HKLM\SOFTWARE\Microsoft\ServerManager /v DoNotOpenServerManagerAtLogon /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+      </RunSynchronous>
+    </component>
   </settings>
 
   <settings pass="windowsPE">
@@ -3552,22 +3566,37 @@ function download_windows_server() {
     esac
 
     echo " - Getting download link.."
-    iso_download_links="$(echo "$iso_download_page_html" | grep -o "https://go.microsoft.com/fwlink/p/?LinkID=[0-9]\+&clcid=0x[0-9a-z]\+&culture=${CULTURE}&country=${COUNTRY}")" || {
-        # This should only happen if there's been some change to the download endpoint web address
-        echo " - Windows server download page gave us no download link"
-        return 1
-    }
+    iso_download_links="$(echo "$iso_download_page_html" | grep -o "https://go.microsoft.com/fwlink/p/?LinkID=[0-9]\+&clcid=0x[0-9a-z]\+&culture=${CULTURE}&country=${COUNTRY}")"
 
-    # Limit untrusted size for input validation
-    iso_download_links="$(echo "$iso_download_links" | head -c 1024)"
+    if [ -n "$iso_download_links" ]; then
+        # Limit untrusted size for input validation
+        iso_download_links="$(echo "$iso_download_links" | head -c 1024)"
 
-    case "$enterprise_type" in
-        # Select x64 download link
-        "enterprise") iso_download_link=$(echo "$iso_download_links" | head -n 2 | tail -n 1) ;;
-        # Select x64 LTSC download link
-        "ltsc") iso_download_link=$(echo "$iso_download_links" | head -n 4 | tail -n 1) ;;
-        *) iso_download_link="$iso_download_links" ;;
-    esac
+        case "$enterprise_type" in
+            # Select x64 download link
+            "enterprise") iso_download_link=$(echo "$iso_download_links" | head -n 2 | tail -n 1) ;;
+            # Select x64 LTSC download link
+            "ltsc") iso_download_link=$(echo "$iso_download_links" | head -n 4 | tail -n 1) ;;
+            *) iso_download_link="$iso_download_links" ;;
+        esac
+    else
+        # The Windows Server 2025 page lists every language under culture=en-us,
+        # so follow each link until one resolves to an ISO in the wanted language
+        local link=""
+        iso_download_link=""
+        for link in $(echo "$iso_download_page_html" | grep -oE "https://go.microsoft.com/fwlink/\?linkid=[0-9]+(&amp;|&)clcid=0x409(&amp;|&)culture=en-us(&amp;|&)country=us" | sed 's/&amp;/\&/g' | sort -u | head -n 16); do
+            iso_download_link="$(curl --disable --silent --location --output /dev/null --write-out "%{url_effective}" --head --fail --proto =https --tlsv1.2 --http1.1 -- "$link")" || iso_download_link=""
+            if [[ "${iso_download_link,,}" == *"_x64fre_${CULTURE}.iso" ]]; then
+                break
+            fi
+            iso_download_link=""
+        done
+        if [ -z "$iso_download_link" ]; then
+            # This should only happen if there's been some change to the download endpoint web address
+            echo " - Windows server download page gave us no download link"
+            return 1
+        fi
+    fi
 
     # Follow redirect so proceeding log message is useful
     # This is a request we make this Fido doesn't
@@ -3734,7 +3763,13 @@ function get_windows() {
         download_windows_server "windows-server-${RELEASE}"
     else
         download_windows_workstation "${RELEASE}"
-    fi
+    fi || {
+        # Without this, --check goes on to test the VirtIO driver URL and reports PASS
+        if [ "${OPERATION}" == "test" ] || [ "${OPERATION}" == "show" ]; then
+            test_result "${OS}" "${RELEASE}" "${EDITION}" "" "FAIL" "(no ISO download link)"
+            exit 0
+        fi
+    }
 
     if [ "${OPERATION}" == "download" ]; then
         exit 0

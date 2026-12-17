@@ -720,6 +720,11 @@ function configure_cpu() {
                     add_cpu_flag "hv_vendor_id=1234567890ab"
                     add_cpu_flag "hv_vpindex"
                 fi
+                # KVM emulates the Intel-only ARCH_CAPABILITIES MSR on AMD hosts and QEMU before 10.1 advertises it.
+                # Windows 11 24H2 and Server 2025 builds 26100.4202 to 26100.4483 stop with UNSUPPORTED_PROCESSOR when they see it.
+                if [ "${HOST_CPU_VENDOR}" == "AuthenticAMD" ]; then
+                    add_cpu_flag "arch-capabilities=off"
+                fi
             fi
             # Disable S3 support in the VM to ensure Windows can boot with SecureBoot enabled
             #  - https://wiki.archlinux.org/title/QEMU/Troubleshooting#Virtual_machine_not_booting_when_using_a_Secure_Boot_enabled_OVMF
@@ -1421,8 +1426,8 @@ function configure_display() {
     # Build the video configuration
     VIDEO="${VGA:+${VGA} }-device ${DISPLAY_DEVICE}"
 
-    # ARM64 needs ramfb for UEFI boot display before virtio-gpu driver loads
-    if [ "${ARCH_VM}" == "aarch64" ]; then
+    # The aarch64 firmware drives virtio-gpu, so only other display devices need ramfb for the boot screens
+    if [ "${ARCH_VM}" == "aarch64" ] && [[ "${DISPLAY_DEVICE}" != virtio-gpu* ]]; then
         VIDEO="-device ramfb ${VIDEO}"
     fi
 
@@ -1592,7 +1597,7 @@ function configure_file_sharing() {
         esac
 
         # 9P
-        if [ "${guest_os}" != "windows" ] || [ "${guest_os}" == "windows-server" ]; then
+        if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ]; then
             echo -n " - 9P:       On guest: "
             if [ "${guest_os}" == "linux" ]; then
                 echo "sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=512000 ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
@@ -2106,7 +2111,7 @@ function vm_boot() {
 
     # https://wiki.qemu.org/Documentation/9psetup
     # https://askubuntu.com/questions/772784/9p-libvirt-qemu-share-modes
-    if [ "${guest_os}" != "windows" ] || [ "${guest_os}" == "windows-server" ] && [ -n "${PUBLIC}" ]; then
+    if [ "${guest_os}" != "windows" ] && [ "${guest_os}" != "windows-server" ] && [ -n "${PUBLIC}" ]; then
         # shellcheck disable=SC2054
         args+=(-fsdev local,id=fsdev0,path="${PUBLIC}",security_model=mapped-xattr
             -device virtio-9p-pci,fsdev=fsdev0,mount_tag="${PUBLIC_TAG}")
@@ -3005,14 +3010,9 @@ if [ -n "${VM}" ] && [ -e "${VM}" ]; then
                 ;;
             macos)
                 case "${macos_release,,}" in
-                    monterey|ventura|sonoma|sequoia|tahoe)
-                        # macOS 12+ (Monterey onwards) supports virtio-sound-pci natively
+                    catalina|big-sur|monterey|ventura|sonoma|sequoia|tahoe)
+                        # macOS has a native virtio-sound driver: duplex from Big Sur, output only on Catalina
                         sound_card="virtio-sound-pci"
-                        ;;
-                    big-sur)
-                        # Big Sur uses VirtIO but usb-audio/VoodooHDA don't work reliably
-                        # Fall back to ich9-intel-hda which may work with VoodooHDA
-                        sound_card="ich9-intel-hda"
                         ;;
                     *)
                         sound_card="intel-hda"

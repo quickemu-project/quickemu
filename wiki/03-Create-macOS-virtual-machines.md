@@ -143,17 +143,16 @@ Quickemu automatically selects the correct sound card based on macOS version:
 
 | macOS Version | Sound Card | Notes |
 |---------------|------------|-------|
-| Monterey, Ventura, Sonoma, Sequoia, Tahoe | `virtio-sound-pci` | Native VirtIO driver, works out-of-the-box |
-| Big Sur | `ich9-intel-hda` | Requires VoodooHDA kext; unreliable from 11.3+ |
-| Catalina and earlier | `intel-hda` | Requires VoodooHDA kext |
+| Big Sur, Monterey, Ventura, Sonoma, Sequoia, Tahoe | `virtio-sound-pci` | Native VirtIO driver, duplex (2 input and 2 output channels) |
+| Catalina | `virtio-sound-pci` | Native VirtIO driver, output only (1 output channel) |
+| Mojave and earlier | `intel-hda` | No native driver, requires VoodooHDA kext |
 
 **Key points:**
 
--   macOS 12 (Monterey) and later include a native VirtIO sound driver, so audio works without additional software.
--   VoodooHDA stopped working reliably from macOS 11.3 onwards when injected via OpenCore.
--   Big Sur audio remains problematic as a transitional version between the old HDA approach and native VirtIO support.
--   For Big Sur and earlier, install [VoodooHDA OC](https://github.com/chris1111/VoodooHDA-OC) for audio support. Note that [Gatekeeper](https://disable-gatekeeper.github.io/) and [System Integrity Protection (SIP)](https://developer.apple.com/documentation/security/disabling_and_enabling_system_integrity_protection) must be disabled to install it.
--   Alternatively, pass through a USB audio device to the macOS guest VM for reliable audio on any version.
+-   macOS Big Sur and later include a native VirtIO sound driver with output and microphone input, so audio works without additional software.
+-   macOS Catalina's VirtIO sound driver provides output only. Microphone input is not available.
+-   macOS has no driver for QEMU's HDA codecs, so Mojave and earlier have no audio unless you install [VoodooHDA OC](https://github.com/chris1111/VoodooHDA-OC). Note that [Gatekeeper](https://disable-gatekeeper.github.io/) and [System Integrity Protection (SIP)](https://developer.apple.com/documentation/security/disabling_and_enabling_system_integrity_protection) must be disabled to install it.
+-   Alternatively, pass through a USB audio device to the macOS guest VM.
 
 ## TSC instability on AMD Ryzen mobile CPUs
 
