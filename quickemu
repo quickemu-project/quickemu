@@ -2852,8 +2852,15 @@ function fileshare_param_check() {
     # NOTE: only the standalone virtiofsd (Rust) is supported — the legacy
     # QEMU-bundled C daemon (/usr/lib/qemu/virtiofsd) uses incompatible CLI
     # syntax and requires root, so it is intentionally ignored here.
+    # Debian, Ubuntu and Fedora install virtiofsd in /usr/libexec, and Arch
+    # in /usr/lib, outside PATH.
     if [ "${PUBLIC_TRANSPORT}" == "virtiofs" ] && [ -z "${VM_PID}" ]; then
         VIRTIOFSD=$(command -v virtiofsd 2>/dev/null)
+        local candidate
+        for candidate in /usr/libexec/virtiofsd /usr/lib/virtiofsd; do
+            [ -x "${VIRTIOFSD}" ] && break
+            VIRTIOFSD="${candidate}"
+        done
         if [ ! -x "${VIRTIOFSD}" ]; then
             echo "ERROR! File sharing with ${guest_os} guests needs virtiofsd."
             echo "       Install the virtiofsd package, or set public_dir=\"none\"."
