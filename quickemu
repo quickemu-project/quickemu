@@ -1904,7 +1904,7 @@ function vm_boot() {
     if [ "${OS_KERNEL}" == "Linux" ]; then
         # USB redirection via SPICE needs a QEMU build with the spicevmc
         # chardev; skip it when SPICE support is not compiled in
-        if ${QEMU} -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
+        if ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
             # shellcheck disable=SC2054
             args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
                 -chardev spicevmc,id=usbredirchardev1,name=usbredir
