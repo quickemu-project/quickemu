@@ -11,4 +11,5 @@ This wiki describes how to get up and running with Quickemu and also covers more
 - [**Alternative frontends**](https://github.com/quickemu-project/quickemu/wiki/07-Alternative-frontends) 🧑‍💻
 - [**References**](https://github.com/quickemu-project/quickemu/wiki/08-References) 📚️
 - [**macOS Host Support**](https://github.com/quickemu-project/quickemu/wiki/09-macOS-Host-Support) 🍎
+- [**Upgrading to Quickemu 5**](https://github.com/quickemu-project/quickemu/wiki/10-Upgrading-to-Quickemu-5) ⬆️
 

@@ -10,3 +10,4 @@
 - [Alternative frontends](07-Alternative-frontends)
 - [References](08-References)
 - [macOS Host Support](09-macOS-Host-Support)
+- [Upgrading to Quickemu 5](10-Upgrading-to-Quickemu-5)

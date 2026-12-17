@@ -35,7 +35,6 @@ mkShell {
         mesa-demos
         usbutils
         virtiofsd
-        xdg-user-dirs
       ]
       ++ lib.optionals (OVMF != null && OVMFFull != null) [
         OVMF

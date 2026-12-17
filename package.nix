@@ -22,7 +22,6 @@
   unzip,
   usbutils,
   util-linux,
-  xdg-user-dirs,
   xrandr,
   zsync,
   OVMF ? null,
@@ -53,7 +52,6 @@ let
     OVMF
     OVMFFull
     usbutils
-    xdg-user-dirs
     virtiofsd
   ];
   # Extract version using builtins.split to avoid regex backtracking on large files.

@@ -65,8 +65,8 @@ overrides:
       - usbutils
       - util-linux
       - uuid-runtime
+      - base-files (<< 13~) | virtiofsd
       - x11-xserver-utils
-      - xdg-user-dirs
       - zsync
     suggests:
       - virt-viewer
@@ -96,7 +96,7 @@ overrides:
       - unzip
       - usbutils
       - util-linux
-      - xdg-user-dirs
+      - virtiofsd
       - xrandr
       - zsync
   apk:
@@ -121,7 +121,7 @@ overrides:
       - unzip
       - usbutils
       - util-linux
-      - xdg-user-dirs
+      - virtiofsd
       - xrandr
   archlinux:
     archlinux:
@@ -148,6 +148,6 @@ overrides:
       - unzip
       - usbutils
       - util-linux
-      - xdg-user-dirs
+      - virtiofsd
       - xorg-xrandr
       - zsync
