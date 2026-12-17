@@ -35,6 +35,8 @@ ram=\(dq\(dq
 secureboot=\(dqoff\(dq
 tpm=\(dqoff\(dq
 usb_devices=()
+# options: off, on (virtiofs instead of 9p for Linux guests)
+virtiofs=\(dqoff\(dq
 viewer=\(dq\(dq    # empty: spicy, else remote\-viewer, else none, whichever is installed
 viewer_extra_args=\(dq\(dq
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
@@ -186,6 +188,24 @@ TBD
 .SS VirtIO\-9P 🐧 🍏
 .IP \(bu 2
 TBD
+.SS virtiofs 🐧
+For Linux guests, add \f[CR]virtiofs=\(dqon\(dq\f[R] to the VM
+configuration to share the folder with virtiofs instead of 9p.
+virtiofs uses memory shared with the host instead of the 9p message
+protocol.
+It needs the standalone Rust \f[CR]virtiofsd\f[R] on the host and a QEMU
+build with the \f[CR]vhost\-user\-fs\-pci\f[R] device.
+When either is missing, when \f[CR]virtiofsd\f[R] fails to start, or
+when the VM boots from an ISO, Quickemu falls back to 9p.
+The guest mount command is printed when the virtual machine is started.
+For example:
+.IP
+.EX
+ \- virtiofs: On guest: sudo mount \-t virtiofs Public\-user \(ti/Public
+.EE
+.PP
+\f[CR]virtiofsd\f[R] writes its output to \f[CR]<vm>\-virtiofsd.log\f[R]
+in the VM directory.
 .SS Networking
 .SS Port forwarding
 Add an additional line to your virtual machine configuration.

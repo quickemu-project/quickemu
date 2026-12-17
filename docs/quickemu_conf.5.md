@@ -45,6 +45,8 @@ ram=""
 secureboot="off"
 tpm="off"
 usb_devices=()
+# options: off, on (virtiofs instead of 9p for Linux guests)
+virtiofs="off"
 viewer=""    # empty: spicy, else remote-viewer, else none, whichever is installed
 viewer_extra_args=""
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
@@ -191,6 +193,22 @@ slashes with backslashes (in this example `\\10.0.2.4\qemu`).
 #### VirtIO-9P 🐧 🍏
 
 - TBD
+
+#### virtiofs 🐧
+
+For Linux guests, add `virtiofs="on"` to the VM configuration to share
+the folder with virtiofs instead of 9p. virtiofs uses memory shared
+with the host instead of the 9p message protocol. It needs the
+standalone Rust `virtiofsd` on the host and a QEMU build with the
+`vhost-user-fs-pci` device. When either is missing, when `virtiofsd`
+fails to start, or when the VM boots from an ISO, Quickemu falls back
+to 9p. The guest mount command
+is printed when the virtual machine is started. For example:
+
+     - virtiofs: On guest: sudo mount -t virtiofs Public-user ~/Public
+
+`virtiofsd` writes its output to `<vm>-virtiofsd.log` in the VM
+directory.
 
 ### Networking
 

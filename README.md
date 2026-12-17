@@ -47,6 +47,7 @@ required to run the virtual machines.
 - **Nearly 1000 operating system editions are supported!**
 - Full SPICE support including host/guest clipboard sharing
 - VirtIO-webdavd file sharing for Linux and Windows guests
+- VirtIO-fs file sharing for Linux guests on Linux hosts (*opt-in with `virtiofs="on"`; needs the standalone Rust `virtiofsd` on the host*)
 - VirtIO-9p file sharing for Linux and macOS guests
 - [QEMU Guest Agent
   support](https://wiki.qemu.org/Features/GuestAgent); provides access
