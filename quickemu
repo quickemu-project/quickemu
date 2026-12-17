@@ -860,6 +860,30 @@ function configure_cpu() {
     fi
 
     SMP="-smp cores=${GUEST_CPU_LOGICAL_CORES},threads=${GUEST_CPU_THREADS},sockets=${HOST_CPU_SOCKETS}"
+
+    # cpu_model= from the VM config replaces only the model name and keeps
+    # guest-specific CPU flags that the branches above already appended.
+    if [ -n "${cpu_model}" ]; then
+        if [[ ! "${cpu_model}" =~ ^[A-Za-z0-9._:+,-]+$ ]]; then
+            echo "ERROR! cpu_model='${cpu_model}' contains unsupported characters."
+            exit 1
+        fi
+        if [ -n "${CPU}" ] && [[ "${CPU}" == "-cpu "* ]]; then
+            local CPU_SPEC="${CPU#-cpu }"
+            case "${CPU_SPEC}" in
+                *,*)
+                    CPU="-cpu ${cpu_model},${CPU_SPEC#*,}"
+                    ;;
+                *)
+                    CPU="-cpu ${cpu_model}"
+                    ;;
+            esac
+        else
+            CPU="-cpu ${cpu_model}"
+        fi
+        CPU_MODEL="${cpu_model}"
+    fi
+
     echo " - CPU:      ${HOST_CPU_MODEL}"
     echo " - CPU VM:   ${CPU_MODEL%%,*}, ${HOST_CPU_SOCKETS} Socket(s), ${GUEST_CPU_LOGICAL_CORES} Core(s), ${GUEST_CPU_THREADS} Thread(s)"
 
