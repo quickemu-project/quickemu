@@ -134,7 +134,7 @@ There are some considerations when running macOS via Quickemu.
     -   UHCI (USB 2.0) on macOS Catalina and earlier.
     -   XHCI (USB 3.0) on macOS Big Sur and newer.
 -   Display resolution can be changed via `quickemu` using `--width` and `--height` command line arguments.
--   File sharing between guest and host is available via [virtio-9p](https://wiki.qemu.org/Documentation/9psetup).
+-   File sharing between guest and host uses [virtio-9p](https://wiki.qemu.org/Documentation/9psetup). File sharing is opt-in: set `public_dir` in the VM configuration or pass `--public-dir` to enable it.
 -   Copy/paste via SPICE agent is **not available on macOS**.
 
 ## Audio support

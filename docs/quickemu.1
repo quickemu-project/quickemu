@@ -1062,11 +1062,13 @@ System Integrity Protection (SIP)
 \ need to be disabled to install VoodooHDA OC
 .RE
 .IP \(bu 2
-File sharing between guest and host is available via \c
+File sharing between guest and host uses \c
 .UR https://wiki.qemu.org/Documentation/9psetup
 virtio\-9p
 .UE \c
 \&.
+File sharing is opt\-in: set \f[CR]public_dir\f[R] in the VM
+configuration or pass \f[CR]\-\-public\-dir\f[R] to enable it.
 .IP \(bu 2
 Copy/paste via SPICE agent is \f[B]not available on macOS\f[R].
 .SH macOS App Store

@@ -701,8 +701,10 @@ There are some considerations when running macOS via Quickemu.
     [System Integrity Protection
     (SIP)](https://developer.apple.com/documentation/security/disabling_and_enabling_system_integrity_protection)
     need to be disabled to install VoodooHDA OC
-- File sharing between guest and host is available via
-  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup).
+- File sharing between guest and host uses
+  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup). File sharing
+  is opt-in: set `public_dir` in the VM configuration or pass
+  `--public-dir` to enable it.
 - Copy/paste via SPICE agent is **not available on macOS**.
 
 # macOS App Store
