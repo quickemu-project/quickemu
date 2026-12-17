@@ -1324,6 +1324,28 @@ function check_cocoa_gl_es_support() {
     return 1
 }
 
+# DRM render node selected for egl-headless / VirGL (empty if none)
+RENDER_NODE=""
+
+function check_egl_support() {
+    # egl-headless needs a usable DRM render node. Without one QEMU reports
+    # "EGL is not supported on this platform".
+    [ "${OS_KERNEL}" != "Linux" ] && return 0
+
+    # Pick a render node the user can actually open; egl-headless must be
+    # given the same node we validated here.
+    RENDER_NODE=""
+    local node
+    for node in /dev/dri/renderD*; do
+        [ -e "${node}" ] || continue
+        if [ -r "${node}" ] && [ -w "${node}" ]; then
+            RENDER_NODE="${node}"
+            break
+        fi
+    done
+    [ -n "${RENDER_NODE}" ]
+}
+
 function configure_display() {
     # Determine which audio driver to use: PipeWire, PulseAudio, or ALSA
     # Socket detection is more reliable than process detection on headless servers
@@ -1422,7 +1444,7 @@ function configure_display() {
             # for VirGL. Don't use gl=on in SPICE itself as it blocks the main loop.
             if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
                 if [ "${gl}" == "on" ]; then
-                    DISPLAY_RENDER="egl-headless,rendernode=/dev/dri/renderD128"
+                    DISPLAY_RENDER="egl-headless,rendernode=${RENDER_NODE:-/dev/dri/renderD128}"
                 else
                     DISPLAY_RENDER="none"
                 fi
@@ -2034,15 +2056,20 @@ function vm_boot() {
 
     # macOS doesn't support SPICE
     if [ "${OS_KERNEL}" == "Linux" ]; then
+        # USB redirection via SPICE needs a QEMU build with the spicevmc
+        # chardev; skip it when SPICE support is not compiled in
+        if ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
+            # shellcheck disable=SC2054
+            args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
+                -chardev spicevmc,id=usbredirchardev1,name=usbredir
+                -device usb-redir,chardev=usbredirchardev1,id=usbredirdev1
+                -chardev spicevmc,id=usbredirchardev2,name=usbredir
+                -device usb-redir,chardev=usbredirchardev2,id=usbredirdev2
+                -chardev spicevmc,id=usbredirchardev3,name=usbredir
+                -device usb-redir,chardev=usbredirchardev3,id=usbredirdev3)
+        fi
         # shellcheck disable=SC2054
-        args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
-            -chardev spicevmc,id=usbredirchardev1,name=usbredir
-            -device usb-redir,chardev=usbredirchardev1,id=usbredirdev1
-            -chardev spicevmc,id=usbredirchardev2,name=usbredir
-            -device usb-redir,chardev=usbredirchardev2,id=usbredirdev2
-            -chardev spicevmc,id=usbredirchardev3,name=usbredir
-            -device usb-redir,chardev=usbredirchardev3,id=usbredirdev3
-            -device pci-ohci,id=smartpass
+        args+=(-device pci-ohci,id=smartpass
             -device usb-ccid)
 
         if ${QEMU} -device help | grep -q "passthrough smartcard"; then
@@ -2653,7 +2680,7 @@ function usage() {
     echo "  --snapshot delete <tag>           : Delete a snapshot."
     echo "  --snapshot info                   : Show disk/snapshot info."
     echo "  --status-quo                      : Do not commit any changes to disk/snapshot."
-    echo "  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'"
+    echo "  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy', 'remote-viewer', 'none' (default: first installed, else 'none')"
     echo "  --width <width>                   : Set VM screen width; requires '--height'"
     echo "  --height <height>                 : Set VM screen height; requires '--width'"
     echo "  --ssh-port <port>                 : Set SSH port manually"
@@ -2715,6 +2742,14 @@ function display_param_check() {
         else
             gl="on"
         fi
+    fi
+
+    # SPICE builds egl-headless, which needs a DRM render node. Fall back when
+    # none is usable so guests still start. GTK and SDL get GL from the
+    # window system, and QEMU loads libEGL at run time, so check nothing else.
+    if [ "${display}" == "spice" ] && [ "${gl}" != "off" ] && ! check_egl_support; then
+        echo " - NOTE: no usable DRM render node for EGL, falling back to gl=off"
+        gl="off"
     fi
 
     # Enable grab-on-hover for SDL: https://github.com/quickemu-project/quickemu/issues/541
@@ -2785,12 +2820,17 @@ function viewer_param_check() {
         echo "ERROR! Requested viewer '${viewer}' is not recognised."
         exit 1
     fi
-    if [ "${viewer}" == "spicy" ] && ! command -v spicy &>/dev/null; then
-        echo "ERROR! Requested 'spicy' as viewer, but 'spicy' is not installed."
-        exit 1
-    elif [ "${viewer}" == "remote-viewer" ] && ! command -v remote-viewer &>/dev/null; then
-        echo "ERROR! Requested 'remote-viewer' as viewer, but 'remote-viewer' is not installed."
-        exit 1
+    # Fall back instead of aborting: spice-gtk / virt-viewer are optional
+    # and often missing on minimal hosts.
+    if [ "${viewer}" != "none" ] && ! command -v "${viewer}" &>/dev/null; then
+        local fallback="none"
+        if [ "${viewer}" == "spicy" ] && command -v remote-viewer &>/dev/null; then
+            fallback="remote-viewer"
+        elif [ "${viewer}" == "remote-viewer" ] && command -v spicy &>/dev/null; then
+            fallback="spicy"
+        fi
+        echo " - NOTE: '${viewer}' is not installed, falling back to viewer '${fallback}'"
+        viewer="${fallback}"
     fi
 }
 
@@ -2928,7 +2968,16 @@ secureboot="off"
 tpm="off"
 usb_devices=()
 virtiofs="off"
-viewer="${viewer:-spicy}"
+# Prefer a SPICE viewer that is actually installed (spice-gtk is optional)
+if [ -z "${viewer}" ]; then
+    if command -v spicy &>/dev/null; then
+        viewer="spicy"
+    elif command -v remote-viewer &>/dev/null; then
+        viewer="remote-viewer"
+    else
+        viewer="none"
+    fi
+fi
 viewer_extra_args="${viewer_extra_args:-}"
 vulkan="${vulkan:-off}"
 width="${width:-}"

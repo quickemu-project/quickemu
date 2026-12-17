@@ -37,7 +37,7 @@ tpm=\(dqoff\(dq
 usb_devices=()
 # options: off, on (virtiofs instead of 9p for Linux guests)
 virtiofs=\(dqoff\(dq
-viewer=\(dqspicy\(dq
+viewer=\(dq\(dq    # empty: spicy, else remote\-viewer, else none, whichever is installed
 viewer_extra_args=\(dq\(dq
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
 vulkan=\(dqoff\(dq
@@ -277,7 +277,7 @@ Start Quickemu with \f[CR]\-\-display spice\f[R] and then
 Select \f[CR]Input\f[R] \-> \f[CR]Select USB Device for redirection\f[R]
 from the menu to choose which device(s) you want to attach to the guest.
 .IP \(bu 2
-**\f[CR]spicy\f[R] (default)
+**\f[CR]spicy\f[R] (default when installed)
 .RS 2
 .IP \(bu 2
 **Select \f[CR]Input\f[R] \->

@@ -47,7 +47,7 @@ tpm="off"
 usb_devices=()
 # options: off, on (virtiofs instead of 9p for Linux guests)
 virtiofs="off"
-viewer="spicy"
+viewer=""    # empty: spicy, else remote-viewer, else none, whichever is installed
 viewer_extra_args=""
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
 vulkan="off"
@@ -283,7 +283,7 @@ device selection*) support this feature.
 - Start Quickemu with `--display spice` and then
 - Select `Input` -\> `Select USB Device for redirection` from the menu
   to choose which device(s) you want to attach to the guest.
-- \*\*`spicy` (default)
+- \*\*`spicy` (default when installed)
   - \*\*Select `Input` -\> `Select USB Device for redirection` from the
     menu to choose which device(s) you want to attach to the guest.
 - \*\*`remote-viewer`
