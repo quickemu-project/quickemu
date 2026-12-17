@@ -284,7 +284,7 @@ function configure_usb() {
                 echo "             o ${USB_NAME} on bus ${USB_BUS} device ${USB_DEV} is accessible."
             else
                 echo "             x ${USB_NAME} on bus ${USB_BUS} device ${USB_DEV} needs permission changes:"
-                echo "               sudo chown -v root:${USER} /dev/bus/usb/${USB_BUS}/${USB_DEV}"
+                echo "               sudo chown -v ${USER}:root /dev/bus/usb/${USB_BUS}/${USB_DEV}"
                 USB_NOT_READY=1
             fi
             USB_PASSTHROUGH="${USB_PASSTHROUGH} -device usb-host,bus=hostpass.0,vendorid=0x${VENDOR_ID},productid=0x${PRODUCT_ID}"
@@ -870,6 +870,17 @@ function is_firmware_qcow2() {
     [ "$magic" = "514649fb" ] && echo "true" || echo "false"
 }
 
+function is_valid_macos_firmware() {
+    local firmware="${1}" size
+    [ -f "${firmware}" ] && [ -r "${firmware}" ] || return 1
+    [ "$(is_firmware_qcow2 "${firmware}")" = "true" ] && return 0
+
+    size=$(wc -c < "${firmware}") || return 1
+    (( size > 0 && size % 4096 == 0 )) || return 1
+
+    ! head -c 512 < "${firmware}" | LC_ALL=C grep -aiEq '^[[:space:]]*(<!doctype[[:space:]]+html|<html([[:space:]]|>))'
+}
+
 # Derive QEMU share path from binary location
 # Handles Nix, Homebrew, MacPorts, system packages, custom builds
 function get_qemu_share_path() {
@@ -936,6 +947,16 @@ function configure_bios() {
             echo "ERROR! macOS ${MAC_MISSING} was not found."
             echo "       Use 'quickget' to download the required files."
             exit 1
+        fi
+        if [ "${ARCH_VM}" = "x86_64" ]; then
+            local firmware
+            for firmware in "${EFI_CODE}" "${EFI_VARS}"; do
+                if ! is_valid_macos_firmware "${firmware}"; then
+                    echo "ERROR! Invalid macOS EFI firmware: ${firmware}"
+                    echo "       Move this file aside, then run 'quickget' to download a replacement."
+                    exit 1
+                fi
+            done
         fi
         BOOT_STATUS="EFI (macOS), OVMF ($(basename "${EFI_CODE}")), SecureBoot (${secureboot})."
     elif [[ "${boot}" == *"efi"* ]]; then
@@ -1323,7 +1344,12 @@ function configure_display() {
                 DISPLAY_RENDER="${display}"
                 [ "${gl}" == "on" ] && gl="off"
             fi;;
-        gtk)        DISPLAY_RENDER="${display},grab-on-hover=on,zoom-to-fit=off,gl=${gl}";;
+        gtk)
+            if [ -n "${FULLSCREEN}" ]; then
+                DISPLAY_RENDER="${display},grab-on-hover=on,zoom-to-fit=off,gl=${gl},full-screen=on"
+            else
+                DISPLAY_RENDER="${display},grab-on-hover=on,zoom-to-fit=off,gl=${gl}"
+            fi;;
         none)       DISPLAY_RENDER="none"
                     gl="off";;  # No display backend means no GL context
         spice)
@@ -1356,10 +1382,31 @@ function configure_display() {
             virtio-vga)     GL_DEVICE="virtio-vga-gl";;
         esac
 
+        local GPU_BLOB="off"
+        local GPU_VENUS="off"
         if "${QEMU}" -device help 2>&1 | grep -q "\"${GL_DEVICE}\""; then
             DISPLAY_DEVICE="${GL_DEVICE}"
+            # Blob resources map host GPU memory into the guest, which lifts guest
+            # OpenGL from 4.3 to 4.6 and is required for Venus (Vulkan).
+            # KVM can only map that memory from Linux 6.13.
+            local GL_PROPS=""
+            local KERNEL_MAJOR=""
+            local KERNEL_MINOR=""
+            GL_PROPS=$("${QEMU}" -device "${GL_DEVICE},help" 2>&1)
+            IFS=. read -r KERNEL_MAJOR KERNEL_MINOR _ <<< "$(uname -r)"
+            KERNEL_MINOR="${KERNEL_MINOR%%[!0-9]*}"
+            if [ "${OS_KERNEL}" == "Linux" ] && \
+               { [ "${KERNEL_MAJOR}" -gt 6 ] || { [ "${KERNEL_MAJOR}" -eq 6 ] && [ "${KERNEL_MINOR:-0}" -ge 13 ]; }; } && \
+               grep -q "^  blob=" <<< "${GL_PROPS}" && grep -q "^  hostmem=" <<< "${GL_PROPS}"; then
+                GPU_BLOB="on"
+                DISPLAY_DEVICE="${DISPLAY_DEVICE},hostmem=4G,blob=true"
+                if [ "${vulkan}" == "on" ] && grep -q "^  venus=" <<< "${GL_PROPS}"; then
+                    GPU_VENUS="on"
+                    DISPLAY_DEVICE="${DISPLAY_DEVICE},venus=true"
+                fi
+            fi
         fi
-        echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE}, GL (${gl}), VirGL (on)"
+        echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE%%,*}, GL (${gl}), VirGL (on), Blob (${GPU_BLOB}), Venus (${GPU_VENUS})"
     else
         echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE}, GL (${gl}), VirGL (off)"
     fi
@@ -1392,7 +1439,7 @@ function configure_display() {
     # Allocate VRAM to VGA devices
     # Note: virtio devices (virtio-vga, virtio-gpu-pci, and their -gl variants) use
     # dynamic memory management and don't require explicit VRAM allocation via parameters.
-    # They use QEMU's default max_hostmem setting (256 MiB) which is sufficient for most use cases.
+    # With blob resources, hostmem sizes the host-visible region instead (see above).
     case ${DISPLAY_DEVICE} in
         bochs-display) VIDEO="${VIDEO},vgamem=67108864";;
         qxl|qxl-vga) VIDEO="${VIDEO},ram_size=65536,vram_size=65536,vgamem_mb=64";;
@@ -1491,7 +1538,7 @@ function configure_ports() {
                 SPICE+=",port=${spice_port},addr=${SPICE_ADDR}"
                 echo "spice,${spice_port}" >> "${VMDIR}/${VMNAME}.ports"
                 echo "${spice_port}" > "${VMDIR}/${VMNAME}.spice"
-                echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\" --port ${spice_port}"
+                echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\"${SPICE_ADDR:+ --host ${SPICE_ADDR}} --port ${spice_port}"
                 if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
                     echo -n " --spice-shared-dir ${PUBLIC}"
                 fi
@@ -1522,7 +1569,7 @@ function configure_ports() {
             SPICE+=",port=${spice_port},addr=${SPICE_ADDR}"
             echo "spice,${spice_port}" >> "${VMDIR}/${VMNAME}.ports"
             echo "${spice_port}" > "${VMDIR}/${VMNAME}.spice"
-            echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\" --port ${spice_port}"
+            echo -n " - SPICE:    On host:  spicy --title \"${VMNAME}\"${SPICE_ADDR:+ --host ${SPICE_ADDR}} --port ${spice_port}"
             if [ "${guest_os}" != "macos" ] && [ -n "${PUBLIC}" ]; then
                 echo -n " --spice-shared-dir ${PUBLIC}"
             fi
@@ -1548,7 +1595,7 @@ function configure_file_sharing() {
         if [ "${guest_os}" != "windows" ] || [ "${guest_os}" == "windows-server" ]; then
             echo -n " - 9P:       On guest: "
             if [ "${guest_os}" == "linux" ]; then
-                echo "sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=104857600 ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
+                echo "sudo mount -t 9p -o trans=virtio,version=9p2000.L,msize=512000 ${PUBLIC_TAG} ~/$(basename "${PUBLIC}")"
             elif [ "${guest_os}" == "macos" ]; then
                 # PUBLICSHARE needs to be world writeable for seamless integration with
                 # macOS. Test if it is world writeable, and prompt what to do if not.
@@ -1910,8 +1957,12 @@ function vm_boot() {
             MAC=",mac=${macaddr}"
         fi
 
+        # Use qemu-bridge-helper from PATH when present, otherwise QEMU's built-in default
+        local BRIDGE_HELPER=""
+        BRIDGE_HELPER=$(command -v qemu-bridge-helper)
+
         # shellcheck disable=SC2054,SC2206
-        args+=(-nic bridge,br=${network},model=${NET_DEVICE}${MAC})
+        args+=(-nic "bridge,br=${network}${BRIDGE_HELPER:+,helper=${BRIDGE_HELPER}},model=${NET_DEVICE}${MAC}")
     else
         echo " - Network:  User (${NET_DEVICE})"
         # shellcheck disable=SC2054,SC2206
@@ -1960,7 +2011,7 @@ function vm_boot() {
         args+=(-boot order=d
             -drive if=ide,index=2,media=cdrom,file="${iso}")
         iso=""
-    elif [ -n "${iso}" ] && [ "${guest_os}" == "windows" ] && [ -e "${VMDIR}/unattended.iso" ]; then
+    elif [ -n "${iso}" ] && [[ "${guest_os}" == "windows"* ]] && [ -e "${VMDIR}/unattended.iso" ]; then
         # Attach the unattended configuration to Windows guests when booting from ISO
         # shellcheck disable=SC2054
         args+=(-drive media=cdrom,index=2,file="${VMDIR}/unattended.iso")
@@ -2016,19 +2067,19 @@ function vm_boot() {
 
         # shellcheck disable=SC2054,SC2206
         args+=(-device ${MAC_DISK_DEV},drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
     elif [ "${guest_os}" == "kolibrios" ]; then
         # shellcheck disable=SC2054,SC2206
         args+=(-device ahci,id=ahci
             -device ide-hd,bus=ahci.0,drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
 
     elif [ "${guest_os}" == "batocera" ] ; then
         # shellcheck disable=SC2054,SC2206
         args+=(-device virtio-blk-pci,drive=BootDisk
             -drive id=BootDisk,if=none,format=raw,file="${img}"
             -device virtio-blk-pci,drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
 
     elif [ "${guest_os}" == "reactos" ]; then
         # https://reactos.org/wiki/QEMU
@@ -2038,7 +2089,7 @@ function vm_boot() {
     elif [ "${guest_os}" == "windows-server" ]; then
         # shellcheck disable=SC2054,SC2206
         args+=(-device ide-hd,drive=SystemDisk
-            -drive id=SystemDisk,if=none,format=qcow2,file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
+            -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
 
     else
         if [ "${ARCH_VM}" == "aarch64" ]; then
@@ -2303,6 +2354,12 @@ function start_viewer {
         viewer_args+=("${viewer_uri}")
     fi
 
+    # Add extra arguments
+    if [ -n "${viewer_extra_args}" ]; then
+        # shellcheck disable=SC2206
+        viewer_args+=(${viewer_extra_args})
+    fi
+
     # Wait for QEMU to bind the SPICE socket or TCP port before launching the viewer
     if [ -n "${spice_mode}" ] && [ -n "${spice_target}" ]; then
         local wait_rc=0
@@ -2379,7 +2436,7 @@ function usage() {
     echo "  --snapshot delete <tag>           : Delete a snapshot."
     echo "  --snapshot info                   : Show disk/snapshot info."
     echo "  --status-quo                      : Do not commit any changes to disk/snapshot."
-    echo "  --viewer <viewer>                 : Choose an alternative viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'"
+    echo "  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'"
     echo "  --width <width>                   : Set VM screen width; requires '--height'"
     echo "  --height <height>                 : Set VM screen height; requires '--width'"
     echo "  --ssh-port <port>                 : Set SSH port manually"
@@ -2641,6 +2698,8 @@ secureboot="off"
 tpm="off"
 usb_devices=()
 viewer="${viewer:-spicy}"
+viewer_extra_args="${viewer_extra_args:-}"
+vulkan="${vulkan:-off}"
 width="${width:-}"
 height="${height:-}"
 ssh_port="${ssh_port:-}"
@@ -2693,14 +2752,10 @@ readonly LAUNCHER=$(basename "${0}")
 readonly DISK_MIN_SIZE=$((197632 * 8))
 readonly VERSION="4.9.10"
 
-# Default architecture is x86_64, can be overridden by config file (arch="aarch64")
-arch="${arch:-x86_64}"
-ARCH_VM="${arch}"
 ARCH_HOST=$(uname -m)
-QEMU=$(command -v "qemu-system-${ARCH_VM}")
 QEMU_IMG=$(command -v qemu-img)
-if [ ! -x "${QEMU}" ] || [ ! -x "${QEMU_IMG}" ]; then
-    echo "ERROR! QEMU not found. Please make sure 'qemu-system-${ARCH_VM}' and 'qemu-img' are installed."
+if [ ! -x "${QEMU_IMG}" ]; then
+    echo "ERROR! qemu-img not found. Please make sure qemu-img is installed."
     exit 1
 fi
 

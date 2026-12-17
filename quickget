@@ -70,7 +70,9 @@ function os_info() {
         gnomeos)          INFO="GNOME OS|-|https://os.gnome.org/|Alpha nightly bleeding edge distro of GNOME";;
         guix)             INFO="Guix|-|https://guix.gnu.org/|Distribution of the GNU operating system developed by the GNU Project—which respects the freedom of computer users.";;
         haiku)            INFO="Haiku|-|https://www.haiku-os.org/|Specifically targets personal computing. Inspired by the BeOS, Haiku is fast, simple to use, easy to learn and yet very powerful.";;
+        horneroos)        INFO="HorneroOS|-|https://www.horneroos.com/|Arch-based Wayland workstation distribution featuring Hyprland, Niri, and Quickshell with Desktop, Studio, and Gaming editions.";;
         kali)             INFO="Kali|-|https://www.kali.org/|The most advanced Penetration Testing Distribution.";;
+        kanlinux)         INFO="Kan-Linux|-|https://kan-linux.org/|Concise, source-built, secure and agent-first Linux distribution built from scratch in a single monorepo with a small LiveISO footprint.";;
         kdeneon)          INFO="KDE Neon|-|https://neon.kde.org/|Latest and greatest of KDE community software packaged on a rock-solid base.";;
         kolibrios)        INFO="KolibriOS|-|https://kolibrios.org/en/|Tiny yet incredibly powerful and fast operating system.";;
         kubuntu)          INFO="Kubuntu|-|https://kubuntu.org/|Free, complete, and open-source alternative to Microsoft Windows and Mac OS X which contains everything you need to work, play, or share.";;
@@ -110,6 +112,7 @@ function os_info() {
         solus)            INFO="Solus|-|https://getsol.us/|Designed for home computing. Every tweak enables us to deliver a cohesive computing experience.";;
         sparkylinux)      INFO="SparkyLinux|-|https://sparkylinux.org/|Fast, lightweight and fully customizable operating system which offers several versions for different use cases.";;
         spirallinux)      INFO="SpiralLinux|-|https://spirallinux.github.io/|Selection of Linux spins built from Debian GNU/Linux, with a focus on simplicity and out-of-the-box usability across all the major desktop environments.";;
+        systemrescue)     INFO="SystemRescue|-|https://www.system-rescue.org/|Linux system rescue toolkit available as a bootable medium for administrating or repairing your system and data after a crash.";;
         tails)            INFO="Tails|-|https://tails.net/|Portable operating system that protects against surveillance and censorship.";;
         tinycore)         INFO="Tiny Core Linux|-|http://www.tinycorelinux.net/|Highly modular based system with community build extensions.";;
         trisquel)         INFO="Trisquel|-|https://trisquel.info/|Fully free operating system for home users, small enterprises and educational centers.";;
@@ -307,8 +310,8 @@ function csv_data() {
     local SVG
     local HAS_ZSYNC=0
 
-    # Check if zsync is available
-    if command -v zsync &>/dev/null; then
+    # Check if zsync (or zsync2) is available
+    if [ -n "$(zsync_bin)" ]; then
         HAS_ZSYNC=1
     fi
 
@@ -498,7 +501,9 @@ function os_support() {
     gnomeos \
     guix \
     haiku \
+    horneroos \
     kali \
+    kanlinux \
     kdeneon \
     kolibrios \
     kubuntu \
@@ -538,6 +543,7 @@ function os_support() {
     solus \
     sparkylinux \
     spirallinux \
+    systemrescue \
     tails \
     tinycore \
     trisquel \
@@ -827,8 +833,17 @@ function editions_haiku() {
     echo x86_64 x86_gcc2h
 }
 
+function releases_horneroos() {
+    echo latest
+}
+
 function releases_kali() {
     echo current kali-weekly
+}
+
+function releases_kanlinux() {
+    #shellcheck disable=SC2046,SC2005
+    echo $(web_pipe "https://api.github.com/repos/kan-linux/kan/releases" | jq -r '.[].tag_name' | sed 's/^v//' | sort -rV)
 }
 
 function releases_kdeneon() {
@@ -1119,6 +1134,10 @@ function editions_spirallinux() {
     echo Plasma XFCE Mate LXQt Gnome Budgie Cinnamon Builder
 }
 
+function releases_systemrescue() {
+    web_pipe "https://www.system-rescue.org/Download/" | grep -oE 'systemrescue-[0-9]+\.[0-9]+(\.[0-9]+)?-amd64\.iso' | sed -E 's/systemrescue-(.*)-amd64\.iso/\1/' | sort -uV | tail -n 1
+}
+
 function releases_tails() {
     echo stable
 }
@@ -1143,31 +1162,35 @@ function releases_tuxedo-os() {
     echo current
 }
 
+function ubuntu_supported_versions() {
+    # 14.04 and 16.04 are past ESM; Launchpad lists them as Supported for the Legacy add-on
+    web_pipe https://api.launchpad.net/devel/ubuntu/series | jq -r '.entries[] | select((.status=="Supported" or .status=="Current Stable Release") and (.version | split(".")[0] | tonumber) >= 18) | .version' | sort
+}
+
 function releases_ubuntu() {
-    local VERSION_DATA=""
     local SUPPORTED_VERSIONS=()
-    VERSION_DATA="$(IFS=$'\n' web_pipe https://api.launchpad.net/devel/ubuntu/series | jq -r '.entries[]')"
     # shellcheck disable=SC2207
-    SUPPORTED_VERSIONS=($(IFS=$'\n' jq -r 'select(.status=="Supported" or .status=="Current Stable Release") | .version' <<<"${VERSION_DATA}" | sort))
+    SUPPORTED_VERSIONS=($(ubuntu_supported_versions))
     case "${OS}" in
-        ubuntu)
-            echo "${SUPPORTED_VERSIONS[@]}" daily-live;;
-        kubuntu|lubuntu|ubuntukylin|ubuntu-mate|ubuntustudio|xubuntu)
-            # after 16.04
-            echo "${SUPPORTED_VERSIONS[@]:1}" daily-live;;
-        ubuntu-budgie)
-            # after 18.04
-            echo "${SUPPORTED_VERSIONS[@]:2}" daily-live;;
         edubuntu|ubuntu-unity|ubuntucinnamon)
-            # after 23.10
-            echo "${SUPPORTED_VERSIONS[@]:5}" daily-live;;
+            # first released as official flavours in 24.04
+            for VERSION in "${SUPPORTED_VERSIONS[@]}"; do
+                if [ "${VERSION%%.*}" -ge 24 ]; then
+                    echo -n "${VERSION} "
+                fi
+            done
+            echo daily-live;;
+        *)
+            echo "${SUPPORTED_VERSIONS[@]}" daily-live;;
     esac
 }
 
 function releases_ubuntu-server() {
     local ALL_VERSIONS=()
+    local SUPPORTED=""
+    SUPPORTED=$(ubuntu_supported_versions)
     # shellcheck disable=SC2207
-    ALL_VERSIONS=($(IFS=$'\n' web_pipe http://releases.ubuntu.com/streams/v1/com.ubuntu.releases:ubuntu-server.json | jq -r '.products[] | select(.arch=="amd64") | .version' | sort -rV))
+    ALL_VERSIONS=($(IFS=$'\n' web_pipe http://releases.ubuntu.com/streams/v1/com.ubuntu.releases:ubuntu-server.json | jq -r '.products[] | select(.arch=="amd64") | .version' | grep -x -F "${SUPPORTED}" | sort -urV))
     echo daily-live "${ALL_VERSIONS[@]}"
 }
 
@@ -1524,6 +1547,16 @@ function web_check() {
     curl --disable --silent --location --head --output /dev/null --fail --connect-timeout 30 --max-time 30 --retry 3 "${HEADERS[@]}" "${URL}"
 }
 
+# Print the available zsync implementation: classic zsync is preferred,
+# zsync2 is used where only it is packaged (e.g. Arch/Artix via the AUR).
+function zsync_bin() {
+    if command -v zsync &>/dev/null; then
+        echo "zsync"
+    elif command -v zsync2 &>/dev/null; then
+        echo "zsync2"
+    fi
+}
+
 function zsync_get() {
     local CHECK=""
     local DIR="${2}"
@@ -1543,7 +1576,7 @@ function zsync_get() {
         CHECK=$(web_check "${URL}" && echo "PASS" || echo "FAIL")
         test_result "${OS}" "${RELEASE}" "${EDITION}" "${URL}" "${CHECK}"
         exit 0
-    elif command -v zsync &>/dev/null; then
+    elif [ -n "$(zsync_bin)" ]; then
         if [ -n "${3}" ]; then
             OUT="${3}"
         else
@@ -1555,8 +1588,18 @@ function zsync_get() {
             exit 1
         fi
         echo "Downloading $(pretty_name "${OS}") ${RELEASE} ${EDITION} from ${URL}"
+        if [ "$(zsync_bin)" == "zsync2" ]; then
+            # zsync2 supports https natively; only seed from an existing partial/old file
+            local SEED=()
+            if [ -e "${DIR}/${OUT}" ]; then
+                SEED=(-i "${DIR}/${OUT}")
+            fi
+            if ! zsync2 "${URL}.zsync" "${SEED[@]}" -o "${DIR}/${OUT}" 2>/dev/null; then
+                echo "ERROR! Failed to download ${URL}.zsync"
+                exit 1
+            fi
         # Only force http for zsync - not earlier because we might fall through here
-        if ! zsync "${URL/https/http}.zsync" -i "${DIR}/${OUT}" -o "${DIR}/${OUT}" 2>/dev/null; then
+        elif ! zsync "${URL/https/http}.zsync" -i "${DIR}/${OUT}" -o "${DIR}/${OUT}" 2>/dev/null; then
             echo "ERROR! Failed to download ${URL/https/http}.zsync"
             exit 1
         fi
@@ -1651,12 +1694,11 @@ function make_vm_config() {
     if [ ! -e "${CONF_FILE}" ]; then
         echo "Making ${CONF_FILE}"
         local ARCH_LINE=""
-        if [ "${ARCH}" != "${NORMALISED_HOST_ARCH}" ]; then
-            if [ "${ARCH}" == "arm64" ]; then
-                ARCH_LINE="arch=\"aarch64\""
-            else
-                ARCH_LINE="arch=\"x86_64\""
-            fi
+        # quickemu defaults to x86_64, so arm64 guests always need the arch line
+        if [ "${ARCH}" == "arm64" ]; then
+            ARCH_LINE="arch=\"aarch64\""
+        elif [ "${ARCH}" != "${NORMALISED_HOST_ARCH}" ]; then
+            ARCH_LINE="arch=\"x86_64\""
         fi
         cat << EOF > "${CONF_FILE}"
 #!${QUICKEMU} --vm
@@ -1686,6 +1728,10 @@ EOF
                 echo "boot=\"legacy\"" >> "${CONF_FILE}";;
             deepin)
                 echo "disk_size=\"64G\"" >> "${CONF_FILE}"
+                echo "ram=\"4G\"" >> "${CONF_FILE}"
+                ;;
+            horneroos)
+                echo "disk_size=\"32G\"" >> "${CONF_FILE}"
                 echo "ram=\"4G\"" >> "${CONF_FILE}"
                 ;;
             freedos)
@@ -2229,12 +2275,31 @@ function get_haiku() {
     echo "${URL}/${ISO} ${HASH}"
 }
 
+function get_horneroos() {
+    local HASH=""
+    local JSON=""
+    local URL=""
+    JSON="$(web_pipe "https://raw.githubusercontent.com/HorneroOS/website/main/src/data/download.json")"
+    URL="$(echo "${JSON}" | jq -r '.iso.url')"
+    HASH="$(echo "${JSON}" | jq -r '.iso.sha256')"
+    echo "${URL} ${HASH}"
+}
+
 function get_kali() {
     local HASH=""
     local ISO=""
     local URL="https://cdimage.kali.org/${RELEASE}"
     ISO=$(web_pipe "${URL}/?C=M;O=D" | grep -o ">kali-linux-.*-installer-amd64.iso" | head -n 1 | cut -c 2-)
     HASH=$(web_pipe "${URL}/SHA256SUMS" | grep -v torrent | grep "${ISO}" | cut -d' ' -f1)
+    echo "${URL}/${ISO} ${HASH}"
+}
+
+function get_kanlinux() {
+    local HASH=""
+    local ISO=""
+    local URL="https://github.com/kan-linux/kan/releases/download/v${RELEASE}"
+    ISO="kan-linux-${RELEASE}-x86_64.iso"
+    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
     echo "${URL}/${ISO} ${HASH}"
 }
 
@@ -2431,7 +2496,7 @@ function get_macos() {
 function get_mageia() {
     local HASH=""
     local ISO=""
-    ISO=$(web_pipe https://www.mageia.org/en/downloads/get/?q="Mageia-${RELEASE}-Live-${EDITION}-x86_64.iso" | grep 'click here'| grep -o 'href=.*\.iso'|cut -d\" -f2)
+    ISO="https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/iso/${RELEASE}/Mageia-${RELEASE}-Live-${EDITION}-x86_64/Mageia-${RELEASE}-Live-${EDITION}-x86_64.iso"
     HASH=$(web_pipe "${ISO}.sha512" | cut -d' ' -f1)
     echo "${ISO} ${HASH}"
 }
@@ -2764,6 +2829,14 @@ function get_spirallinux() {
     local URL="https://sourceforge.net/projects/spirallinux/files/12.231005"
     HASH=$(web_pipe 'https://sourceforge.net/projects/spirallinux/rss?path=/' | grep "${ISO}" | grep 'md5' | cut -d'<' -f3 | cut -d'>' -f2)
     echo "${URL}/${ISO}" "${HASH}"
+}
+
+function get_systemrescue() {
+    local HASH=""
+    local ISO="systemrescue-${RELEASE}-amd64.iso"
+    local URL="https://sourceforge.net/projects/systemrescuecd/files/sysresccd-x86/${RELEASE}"
+    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
+    echo "${URL}/${ISO} ${HASH}"
 }
 
 function get_tails() {
@@ -3575,7 +3648,7 @@ function get_windows() {
     fi
 
     echo "Downloading VirtIO drivers..."
-    web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}"
+    web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}" "" --header "User-Agent: quickget"
 
     rm -f "${VM_PATH}/unattended.iso"
     case ${RELEASE} in
@@ -3720,7 +3793,7 @@ function create_config() {
                 echo "Creating unattended Windows installation files. To disable, pass --disable-unattended"
                 echo
                 echo "Downloading VirtIO drivers..."
-                web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}"
+                web_get "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso" "${VM_PATH}" "" --header "User-Agent: quickget"
                 FIXED_ISO="virtio-win.iso"
                 rm -f "${VM_PATH}/unattended.iso"
                 unattended_windows "${VM_PATH}"

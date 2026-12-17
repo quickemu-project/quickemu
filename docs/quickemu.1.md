@@ -75,7 +75,7 @@ You can also pass optional parameters
 :   Do not commit any changes to disk/snapshot.
 
 **--viewer \<viewer\>**
-:   Choose an alternative viewer. @Options: 'spicy' (default),
+:   Choose an alternative SPICE viewer. @Options: 'spicy' (default),
     'remote-viewer', 'none'
 
 **--width \<width\>**
@@ -240,7 +240,7 @@ requirements manually:
 - [swtpm](https://github.com/stefanberger/swtpm)
 - [xdg-user-dirs](https://www.freedesktop.org/wiki/Software/xdg-user-dirs/)
 - [xrandr](https://gitlab.freedesktop.org/xorg/app/xrandr)
-- [zsync](http://zsync.moria.org.uk/)
+- [zsync](http://zsync.moria.org.uk/) (or [zsync2](https://github.com/AppImageCommunity/zsync2))
 - [unzip](http://www.info-zip.org/UnZip.html)
 
 For Ubuntu, Debian, Fedora, Arch and NixOS hosts the native packaging or
@@ -259,7 +259,7 @@ These should be handled by dependencies in Trixie and later. For earlier
 versions (and their derivatives):
 
 ``` shell
-sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux xdg-user-dirs xrandr zsync 
+sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux xdg-user-dirs xrandr zsync
 ```
 
 #### Install requirements on Fedora hosts
@@ -272,8 +272,8 @@ sudo dnf install bash coreutils curl edk2-tools genisoimage grep jq mesa-demos p
 
 ### Install requirements on Gentoo
 
-Please note that you may have to use `sys-firmware/edk2-ovmf` instead of
-`sys-firmware/edk2-ovmf-bin` - depending on how your system is
+Please note that you may have to use `sys-firmware/edk2` instead of
+`sys-firmware/edk2-bin` - depending on how your system is
 configured.
 
 ``` shell
@@ -281,7 +281,7 @@ sudo emerge --ask --noreplace app-emulation/qemu \
  app-shells/bash \
  sys-apps/coreutils \
  net-misc/curl \
- sys-firmware/edk2-ovmf-bin \
+ sys-firmware/edk2-bin \
  sys-apps/gawk \
  sys-apps/grep \
  x11-apps/mesa-progs \
@@ -303,10 +303,18 @@ sudo emerge --ask --noreplace app-emulation/qemu \
 
 #### Install requirements on macOS hosts
 
-Install the Quickemu requirements using brew:
+Most users should install Quickemu from the Homebrew tap at <https://brew.wimpys.world/#quickemu>, which installs every requirement.
+
+To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cdrtools coreutils jq python3 qemu usbutils samba socat swtpm zsync
+brew install bash cdrtools coreutils gnu-sed grep jq python qemu socat swtpm zsync
+```
+
+Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:
+
+``` shell
+export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gnu-sed)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
 ```
 
 Now clone the project:
@@ -362,7 +370,7 @@ quickemu --vm ubuntu-22.04.conf
 
 ### Ubuntu daily-live images
 
-`quickget` can also download/refresh daily-live images via `zsync` for
+`quickget` can also download/refresh daily-live images via `zsync` (or `zsync2`) for
 Ubuntu developers and testers.
 
 ``` shell
@@ -783,7 +791,7 @@ Arguments
   --snapshot delete <tag>           : Delete a snapshot.
   --snapshot info                   : Show disk/snapshot info.
   --status-quo                      : Do not commit any changes to disk/snapshot.
-  --viewer <viewer>                 : Choose an alternative viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'
+  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'
   --width <width>                   : Set VM screen width; requires '--height'
   --height <height>                 : Set VM screen height; requires '--width'
   --ssh-port <port>                 : Set SSH port manually

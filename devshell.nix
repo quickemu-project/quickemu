@@ -17,6 +17,7 @@ mkShell {
         gnugrep
         gnused
         jq
+        pandoc
         pciutils
         procps
         python3

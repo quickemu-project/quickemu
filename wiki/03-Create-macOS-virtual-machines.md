@@ -16,9 +16,15 @@ macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura`, `sonoma`, `sequoia
 -   Use cursor keys and enter key to select the **macOS Base System**
 -   From **macOS Utilities**
     -   Click **Disk Utility** and **Continue**
-        -   Select `QEMU HARDDISK Media` (\~103.08GB) from the list (on
-            Big Sur and above use `Apple Inc. VirtIO Block Device`) and
-            click **Erase**.
+        -   Choose **View** > **Show All Devices**, so Disk Utility
+            lists whole disks and not only their volumes.
+        -   Select the large, empty disk: `Apple Inc. VirtIO Block
+            Device` on Big Sur and later, or `QEMU HARDDISK Media` on
+            Mojave and Catalina. With the default `disk_size="128G"` it
+            shows as about 137 GB. Do not erase the small disks: one
+            holds the OpenCore bootloader (about 400 MB), and erasing it
+            stops the VM from booting.
+        -   Click **Erase**.
         -   Enter a `Name:` for the disk
         -   If you are installing macOS Mojave or later (Catalina, Big
             Sur, Monterey, Ventura and Sonoma), choose any of the APFS
@@ -108,6 +114,15 @@ There are some considerations when running macOS via Quickemu.
     -   Sonoma
     -   Sequoia
     -   Tahoe
+-   The host CPU must support these features for hardware acceleration:
+
+    | macOS release (`quickget` name) | Required host CPU features |
+    | --- | --- |
+    | Mojave (`mojave`) | SSE 4.1 (`sse4_1`) |
+    | Catalina (`catalina`), Big Sur (`big-sur`), Monterey (`monterey`) | SSE 4.2 (`sse4_2`) |
+    | Ventura (`ventura`), Sonoma (`sonoma`), Sequoia (`sequoia`), Tahoe (`tahoe`) | SSE 4.2 (`sse4_2`) and AVX2 (`avx2`) |
+
+    On Linux, `LC_ALL=C lscpu | grep '^Flags:'` lists the host CPU flags. Quickemu skips these checks when it uses QEMU's software emulation (TCG).
 -   `quickemu` will automatically download the required [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
     -   Optimised by default, but no GPU acceleration is available.
     -   Host CPU vendor is detected, and the guest CPU is optimised accordingly.
@@ -215,6 +230,81 @@ For more technical details and discussion, see [GitHub Issue #1273](https://gith
 macOS VMs will usually be blocked from logging in with Apple IDs by default, due to the Serial, MAC Address, and other information being shared between multiple VMs.
 
 To fix this, you can use the [qe_mac_apid](https://github.com/quickemu-project/qe_mac_apid) tool to replace or randomize these values in the bootloader.
+
+## Sonoma, Sequoia and Tahoe
+
+From Sonoma onwards, macOS also blocks Apple ID login when it detects a virtual machine through the `kern.hv_vmm_present` flag. After you run qe_mac_apid, add a kernel patch to OpenCore that makes this flag read `0`.
+
+1.  Inside the VM, open **Terminal**, find the EFI partition with `diskutil list` and mount it, for example `sudo diskutil mount disk0s1`.
+2.  Edit `/Volumes/EFI/EFI/OC/config.plist`. Under `<key>Kernel</key>`, find `<key>Patch</key>`. If its value is `<array/>`, replace it with `<array>` and `</array>`.
+3.  Add these two entries inside that array:
+
+``` xml
+<dict>
+    <key>Arch</key>
+    <string>x86_64</string>
+    <key>Base</key>
+    <string></string>
+    <key>Comment</key>
+    <string>VM enabler 1 of 2: kern.hv_vmm_present=0</string>
+    <key>Count</key>
+    <integer>1</integer>
+    <key>Enabled</key>
+    <true/>
+    <key>Find</key>
+    <data>aGliZXJuYXRlaGlkcmVhZHkAaGliZXJuYXRlY291bnQA</data>
+    <key>Identifier</key>
+    <string>kernel</string>
+    <key>Limit</key>
+    <integer>0</integer>
+    <key>Mask</key>
+    <data></data>
+    <key>MaxKernel</key>
+    <string></string>
+    <key>MinKernel</key>
+    <string>20.4.0</string>
+    <key>Replace</key>
+    <data>aGliZXJuYXRlaGlkcmVhZHkAaHZfdm1tX3ByZXNlbnQA</data>
+    <key>ReplaceMask</key>
+    <data></data>
+    <key>Skip</key>
+    <integer>0</integer>
+</dict>
+<dict>
+    <key>Arch</key>
+    <string>x86_64</string>
+    <key>Base</key>
+    <string></string>
+    <key>Comment</key>
+    <string>VM enabler 2 of 2: kern.hv_vmm_present=0</string>
+    <key>Count</key>
+    <integer>1</integer>
+    <key>Enabled</key>
+    <true/>
+    <key>Find</key>
+    <data>Ym9vdCBzZXNzaW9uIFVVSUQAaHZfdm1tX3ByZXNlbnQA</data>
+    <key>Identifier</key>
+    <string>kernel</string>
+    <key>Limit</key>
+    <integer>0</integer>
+    <key>Mask</key>
+    <data></data>
+    <key>MaxKernel</key>
+    <string></string>
+    <key>MinKernel</key>
+    <string>22.0.0</string>
+    <key>Replace</key>
+    <data>Ym9vdCBzZXNzaW9uIFVVSUQAaGliZXJuYXRlY291bnQA</data>
+    <key>ReplaceMask</key>
+    <data></data>
+    <key>Skip</key>
+    <integer>0</integer>
+</dict>
+```
+
+4.  Reboot the VM, then run `sysctl kern.hv_vmm_present` in Terminal. The patch works when the output is `kern.hv_vmm_present: 0`, and you can then sign in with your Apple ID.
+
+Because macOS no longer knows that it runs in a VM, some services can behave differently. On Tahoe, one user reports that `PerfPowerServices` uses most of a CPU core after the patch. See [issue #1547](https://github.com/quickemu-project/quickemu/issues/1547) for reports and discussion.
 
 # macOS App Store
 
