@@ -462,8 +462,9 @@ and Windows Server
 [2012-r2](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2012-r2),
 [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016),
 [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019),
+[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022),
 and
-[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022).
+[2025](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
 No automated installation is supported for these releases.
 
 ``` shell

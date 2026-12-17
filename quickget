@@ -1272,7 +1272,7 @@ function windows_locale() {
 }
 
 function releases_windows-server() {
-    echo 2022 2019 2016
+    echo 2025 2022 2019 2016
 }
 
 function languages_windows-server() {
@@ -3542,22 +3542,37 @@ function download_windows_server() {
     esac
 
     echo " - Getting download link.."
-    iso_download_links="$(echo "$iso_download_page_html" | grep -o "https://go.microsoft.com/fwlink/p/?LinkID=[0-9]\+&clcid=0x[0-9a-z]\+&culture=${CULTURE}&country=${COUNTRY}")" || {
-        # This should only happen if there's been some change to the download endpoint web address
-        echo " - Windows server download page gave us no download link"
-        return 1
-    }
+    iso_download_links="$(echo "$iso_download_page_html" | grep -o "https://go.microsoft.com/fwlink/p/?LinkID=[0-9]\+&clcid=0x[0-9a-z]\+&culture=${CULTURE}&country=${COUNTRY}")"
 
-    # Limit untrusted size for input validation
-    iso_download_links="$(echo "$iso_download_links" | head -c 1024)"
+    if [ -n "$iso_download_links" ]; then
+        # Limit untrusted size for input validation
+        iso_download_links="$(echo "$iso_download_links" | head -c 1024)"
 
-    case "$enterprise_type" in
-        # Select x64 download link
-        "enterprise") iso_download_link=$(echo "$iso_download_links" | head -n 2 | tail -n 1) ;;
-        # Select x64 LTSC download link
-        "ltsc") iso_download_link=$(echo "$iso_download_links" | head -n 4 | tail -n 1) ;;
-        *) iso_download_link="$iso_download_links" ;;
-    esac
+        case "$enterprise_type" in
+            # Select x64 download link
+            "enterprise") iso_download_link=$(echo "$iso_download_links" | head -n 2 | tail -n 1) ;;
+            # Select x64 LTSC download link
+            "ltsc") iso_download_link=$(echo "$iso_download_links" | head -n 4 | tail -n 1) ;;
+            *) iso_download_link="$iso_download_links" ;;
+        esac
+    else
+        # The Windows Server 2025 page lists every language under culture=en-us,
+        # so follow each link until one resolves to an ISO in the wanted language
+        local link=""
+        iso_download_link=""
+        for link in $(echo "$iso_download_page_html" | grep -oE "https://go.microsoft.com/fwlink/\?linkid=[0-9]+(&amp;|&)clcid=0x409(&amp;|&)culture=en-us(&amp;|&)country=us" | sed 's/&amp;/\&/g' | sort -u | head -n 16); do
+            iso_download_link="$(curl --disable --silent --location --output /dev/null --write-out "%{url_effective}" --head --fail --proto =https --tlsv1.2 --http1.1 -- "$link")" || iso_download_link=""
+            if [[ "${iso_download_link,,}" == *"_x64fre_${CULTURE}.iso" ]]; then
+                break
+            fi
+            iso_download_link=""
+        done
+        if [ -z "$iso_download_link" ]; then
+            # This should only happen if there's been some change to the download endpoint web address
+            echo " - Windows server download page gave us no download link"
+            return 1
+        fi
+    fi
 
     # Follow redirect so proceeding log message is useful
     # This is a request we make this Fido doesn't
