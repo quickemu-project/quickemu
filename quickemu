@@ -864,7 +864,7 @@ function configure_cpu() {
     # cpu_model= from the VM config replaces only the model name and keeps
     # guest-specific CPU flags that the branches above already appended.
     if [ -n "${cpu_model}" ]; then
-        if [[ ! "${cpu_model}" =~ ^[A-Za-z0-9._:+,-]+$ ]]; then
+        if [[ ! "${cpu_model}" =~ ^[A-Za-z0-9._:+-]+$ ]]; then
             echo "ERROR! cpu_model='${cpu_model}' contains unsupported characters."
             exit 1
         fi
