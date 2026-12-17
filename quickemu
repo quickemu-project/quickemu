@@ -636,6 +636,11 @@ function configure_cpu() {
         fi
     fi
 
+    # Honour cpu_model= from the VM config; it overrides the auto-detected model
+    if [ -n "${cpu_model}" ]; then
+        CPU_MODEL="${cpu_model}"
+    fi
+
     CPU="-cpu ${CPU_MODEL}"
     reset_cpu_flags
 
@@ -2404,17 +2409,18 @@ function vm_boot() {
         args+=(${extra_args})
     fi
 
-    # The OSK parameter contains parenthesis, they need to be escaped in the shell
-    # scripts. The vendor name, Quickemu Project, contains a space. It needs to be
-    # double-quoted.
-    SHELL_ARGS="${args[*]}"
-    SHELL_ARGS="${SHELL_ARGS//\(/\\(}"
-    SHELL_ARGS="${SHELL_ARGS//)/\\)}"
-    SHELL_ARGS="${SHELL_ARGS//Quickemu Project/\"Quickemu Project\"}"
-
+    # Write the launcher script with each argument shell-quoted so values
+    # from the VM config (e.g. extra_args) cannot inject extra commands.
     if [ -z "${VM_PID}" ]; then
         rm -f "${VMDIR}/${VMNAME}.sock"
-        echo "${QEMU}" "${SHELL_ARGS}" "2>/dev/null" >> "${VMDIR}/${VMNAME}.sh"
+        {
+            printf '%q' "${QEMU}"
+            local SHELL_ARG
+            for SHELL_ARG in "${args[@]}"; do
+                printf ' %q' "${SHELL_ARG}"
+            done
+            printf ' 2>/dev/null\n'
+        } >> "${VMDIR}/${VMNAME}.sh"
         sed -i -e 's/ -/ \\\n    -/g' "${VMDIR}/${VMNAME}.sh"
         ${QEMU} "${args[@]}" &> "${VMDIR}/${VMNAME}.log" &
         VM_PID=$!

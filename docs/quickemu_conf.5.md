@@ -30,8 +30,10 @@ forms:
 
 Unknown keys are an error. Scalar values must not contain `$`, `` ` ``,
 `\` or the quote character in use; list items are limited to
-`[A-Za-z0-9._:/+-]`. Anything else — including shell syntax, command
-substitution or trailing commands — is rejected.
+`[A-Za-z0-9._:/+-]`. Unquoted values may not contain spaces or shell
+metacharacters, and trailing commands or command substitution are
+rejected. Quoted values are stored as data and are shell-quoted again
+when the launcher script is written.
 
 # OPTIONS
 
