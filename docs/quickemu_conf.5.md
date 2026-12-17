@@ -19,25 +19,49 @@ many configuration options can be overridden in the required
 configuration file, which will as a minimum specify the path to the
 installation ISO and QEMU disk for the installed VM
 
+The configuration file is *parsed as data*, never executed as shell.
+Each non-comment line must be a single assignment using one of these
+forms:
+
+- `key="value"`, `key='value'`, `key=value` or `key=` (empty)
+- `key+="value"`, `key+='value'`, `key+=value` (append to a scalar)
+- `key=("item" ...)` or `key+=("item" ...)` (lists; only
+  `port_forwards` and `usb_devices` are list options)
+
+Unknown keys are an error. Scalar values must not contain `$`, `` ` ``,
+`\` or the quote character in use; list items are limited to
+`[A-Za-z0-9._:/+-]`. Unquoted values may not contain spaces or shell
+metacharacters, and trailing commands or command substitution are
+rejected. Quoted values are stored as data and are shell-quoted again
+when the launcher script is written.
+
 # OPTIONS
 
-These are the options and defaults for the \<vm\>.conf file
+These are the accepted keys and defaults for the \<vm\>.conf file,
+including `vulkan`. Any key not listed here is rejected.
 
 ``` shell
 # Lowercase variables are used in the VM config file only
+arch=""
 boot="efi"
+bridge=""
 cpu_cores=""
+cpu_model=""
+disk_format="qcow2"
 disk_img=""
 disk_size=""
 display=""
 extra_args=""
 fixed_iso=""
 floppy=""
+gl=""
 guest_os="linux"
+height=""
 img=""
 iso=""
 macaddr=""
 macos_release=""
+max_outputs=""
 network=""
 port_forwards=()
 preallocation="off"
@@ -49,6 +73,7 @@ viewer=""    # empty: spicy, else remote-viewer, else none, whichever is install
 viewer_extra_args=""
 # options: off, on (Venus Vulkan for Linux guests with VirGL)
 vulkan="off"
+width=""
 ssh_port=""
 spice_port=""
 public_dir=""  # empty: no file sharing
@@ -64,6 +89,10 @@ keyboard="usb"
 keyboard_layout="en-us"
 # options: ps2, usb, tablet, virtio
 mouse="tablet"
+# options: ac97, es1370, ich9-intel-hda, intel-hda, sb16, usb-audio, virtio-sound-pci, none
+sound_card=""
+# options: hda-duplex, hda-micro, hda-output
+sound_duplex="hda-micro"
 ```
 
 # EXAMPLES
