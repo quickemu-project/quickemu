@@ -1421,11 +1421,6 @@ function configure_display() {
     # Build the video configuration
     VIDEO="${VGA:+${VGA} }-device ${DISPLAY_DEVICE}"
 
-    # ARM64 needs ramfb for UEFI boot display before virtio-gpu driver loads
-    if [ "${ARCH_VM}" == "aarch64" ]; then
-        VIDEO="-device ramfb ${VIDEO}"
-    fi
-
     # Set display resolution for devices that support xres/yres parameters
     # Use (,|$) anchor to match device names with or without comma-separated parameters
     # Pattern ordered most-specific to least-specific for clarity (vga-gl before vga, etc.)
