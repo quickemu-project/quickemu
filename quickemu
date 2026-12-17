@@ -259,6 +259,25 @@ function get_port() {
     done
 }
 
+# Serialise port selection and QEMU start across concurrent quickemu runs, so
+# two VMs cannot pick the same free port. mkdir is atomic and, unlike flock,
+# available on macOS.
+function lock_ports() {
+    PORTS_LOCK="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/quickemu-ports.lock"
+    local tries=0
+    # After 10 seconds, assume the lock is stale from a killed quickemu.
+    until mkdir "${PORTS_LOCK}" 2>/dev/null || [ "${tries}" -ge 100 ]; do
+        tries=$((tries+1))
+        sleep 0.1
+    done
+    trap unlock_ports EXIT
+}
+
+function unlock_ports() {
+    rmdir "${PORTS_LOCK}" 2>/dev/null
+    trap - EXIT
+}
+
 function configure_usb() {
     local DEVICE=""
     local USB_BUS=""
@@ -1734,6 +1753,7 @@ function vm_boot() {
     configure_bios
     configure_os_quirks
     configure_storage
+    lock_ports
     configure_display
     configure_audio
     configure_ports
@@ -2226,6 +2246,7 @@ function vm_boot() {
             exit 1
         fi
     fi
+    unlock_ports
 }
 
 function wait_for_spice() {
