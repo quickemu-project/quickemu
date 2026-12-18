@@ -1046,7 +1046,7 @@ function releases_proxmox-ve() {
 }
 
 function releases_pureos() {
-    web_pipe "https://www.pureos.net/download/" | grep -m 1 "downloads.puri" | cut -d '"' -f 2 | cut -d '-' -f 4
+    web_pipe "https://www.pureos.net/download/" | grep -m 1 "storage.puri" | cut -d '"' -f 2 | cut -d '-' -f 2
 }
 
 function editions_pureos() {
@@ -2754,17 +2754,10 @@ function get_pureos() {
     local HASH=""
     local ISO=""
     local URL=""
-    local PureName=
-    PureName="$(web_pipe "https://www.pureos.net/download/" | grep -m 1 "downloads.puri" | cut -d '/' -f 4)"
-    local PureDate=
-    PureDate="$(web_pipe "https://www.pureos.net/download/" | grep -m 1 "downloads.puri" | cut -d '/' -f 6)"
-    local PureDateSquashed="${PureDate//'-'/}"
-    edition="${EDITION,,}"
-    URL="https://downloads.puri.sm/${PureName}/${edition}/${PureDate}"
-    ISO="pureos-${RELEASE}-${edition}-live-${PureDateSquashed}_amd64.iso"
-    local IsoTrimmed=
-    IsoTrimmed="${ISO%.*}"
-    HASH="$(web_pipe "${URL}/${IsoTrimmed}.checksums_sha256.txt" | grep -m 1 '.iso' | cut -d '.' -f 1)"
+    URL="$(web_pipe "https://www.pureos.net/download/" | grep -o "https://storage.puri.sm/[^\"]*-${EDITION,,}-live-[^\"]*\.iso" | head -n 1)"
+    ISO="${URL##*/}"
+    URL="${URL%/*}"
+    HASH="$(web_pipe "${URL}/${ISO%.iso}.checksums_sha256.txt" | grep "${ISO}$" | cut -d' ' -f1)"
     echo "${URL}/${ISO} ${HASH}"
 }
 
