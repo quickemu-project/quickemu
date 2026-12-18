@@ -1167,6 +1167,39 @@ function configure_bios() {
     echo " - BOOT:     ${BOOT_STATUS}"
 }
 
+function configure_opencore() {
+    if [ "${MAC_BOOTLOADER}" != "${VMDIR}/OpenCore.qcow2" ]; then
+        return
+    fi
+    if ! command -v mcopy &>/dev/null; then
+        echo "ERROR! macOS guests need mtools, but mcopy was not found."
+        exit 1
+    fi
+
+    local RAW="${VMDIR}/OpenCore.raw"
+    local PLIST="${VMDIR}/config.plist"
+    local X_RES="1920"
+    local Y_RES="1080"
+    if [ -n "${width}" ] && [ -n "${height}" ]; then
+        X_RES="${width}"
+        Y_RES="${height}"
+    fi
+
+    # The EFI partition starts at 1 MiB in the OpenCore image.
+    if "${QEMU_IMG}" convert -O raw "${MAC_BOOTLOADER}" "${RAW}" &&
+        mcopy -n -i "${RAW}@@1M" ::/EFI/OC/config.plist "${PLIST}" &&
+        sed -i "/<key>Resolution<\/key>/{n;s|<string>.*</string>|<string>${X_RES}x${Y_RES}@32</string>|}" "${PLIST}" &&
+        mcopy -o -i "${RAW}@@1M" "${PLIST}" ::/EFI/OC/config.plist &&
+        "${QEMU_IMG}" convert -O qcow2 "${RAW}" "${MAC_BOOTLOADER}.new"; then
+        mv "${MAC_BOOTLOADER}.new" "${MAC_BOOTLOADER}"
+    else
+        rm -f "${RAW}" "${PLIST}" "${MAC_BOOTLOADER}.new"
+        echo "ERROR! Failed to write the OpenCore config to ${MAC_BOOTLOADER}."
+        exit 1
+    fi
+    rm -f "${RAW}" "${PLIST}"
+}
+
 function configure_os_quirks() {
 
     if [ "${guest_os}" == "batocera" ] || [ "${guest_os}" == "haiku" ] || [ "${guest_os}" == "kolibrios" ]; then
@@ -1951,6 +1984,7 @@ function vm_boot() {
     configure_ram
     check_macos_tsc_stability
     configure_bios
+    configure_opencore
     configure_os_quirks
     configure_storage
     lock_ports

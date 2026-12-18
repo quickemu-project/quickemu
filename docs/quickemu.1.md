@@ -224,6 +224,7 @@ requirements manually:
 - [glxinfo](https://gitlab.freedesktop.org/mesa/demos)
 - [jq](https://stedolan.github.io/jq/)
 - [LSB](https://wiki.linuxfoundation.org/lsb/start)
+- [mtools](https://www.gnu.org/software/mtools/) (*for macOS guests*)
 - [pciutils](https://github.com/pciutils/pciutils)
 - [procps](https://gitlab.com/procps-ng/procps)
 - [python3](https://www.python.org/)
@@ -256,7 +257,7 @@ These should be handled by dependencies in Trixie and later. For earlier
 versions (and their derivatives):
 
 ``` shell
-sudo apt-get install bash cabextract coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux wimtools xrandr zsync
+sudo apt-get install bash cabextract coreutils curl genisoimage grep jq mesa-utils mtools ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux wimtools xrandr zsync
 ```
 
 #### Install requirements on Fedora hosts
@@ -264,7 +265,7 @@ sudo apt-get install bash cabextract coreutils curl genisoimage grep jq mesa-uti
 These are handled natively for Fedora 41 on. For earlier versions:
 
 ``` shell
-sudo dnf install bash cabextract coreutils curl edk2-tools genisoimage grep jq mesa-demos pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux uuidgen-runtime wimlib-utils xrandr zsync
+sudo dnf install bash cabextract coreutils curl edk2-tools genisoimage grep jq mesa-demos mtools pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux uuidgen-runtime wimlib-utils xrandr zsync
 ```
 
 ### Install requirements on Gentoo
@@ -284,6 +285,7 @@ sudo emerge --ask --noreplace app-emulation/qemu \
  sys-apps/grep \
  x11-apps/mesa-progs \
  app-misc/jq \
+ sys-fs/mtools \
  sys-apps/pciutils \
  sys-process/procps \
  app-cdr/cdrtools \
@@ -306,7 +308,7 @@ Most users should install Quickemu from the Homebrew tap at <https://brew.wimpys
 To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cabextract cdrtools coreutils gnu-sed grep jq python qemu socat swtpm wimlib zsync
+brew install bash cabextract cdrtools coreutils gnu-sed grep jq mtools python qemu socat swtpm wimlib zsync
 ```
 
 Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:

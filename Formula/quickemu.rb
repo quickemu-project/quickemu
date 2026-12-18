@@ -11,6 +11,7 @@ class Quickemu < Formula
   depends_on "gnu-sed"
   depends_on "grep"
   depends_on "jq"
+  depends_on "mtools"
   depends_on "python@3.14"
   depends_on "qemu"
   depends_on "socat"
@@ -28,6 +29,7 @@ class Quickemu < Formula
       Formula["cabextract"].opt_bin,
       Formula["cdrtools"].opt_bin,
       Formula["jq"].opt_bin,
+      Formula["mtools"].opt_bin,
       Formula["python@3.14"].opt_libexec/"bin",
       Formula["qemu"].opt_bin,
       Formula["socat"].opt_bin,

@@ -13,6 +13,7 @@
   gnused,
   jq,
   mesa-demos,
+  mtools,
   pciutils,
   procps,
   python3,
@@ -39,6 +40,7 @@ let
     gnugrep
     gnused
     jq
+    mtools
     pciutils
     procps
     python3

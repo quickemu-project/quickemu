@@ -130,7 +130,7 @@ requirements manually:
 -   [grep](https://www.gnu.org/software/grep/)
 -   [glxinfo](https://gitlab.freedesktop.org/mesa/demos)
 -   [jq](https://stedolan.github.io/jq/)
--   [mtools](https://www.gnu.org/software/mtools/) (*for macOS VM creation*)
+-   [mtools](https://www.gnu.org/software/mtools/) (*for macOS guests*)
 -   [pciutils](https://github.com/pciutils/pciutils)
 -   [procps](https://gitlab.com/procps-ng/procps)
 -   [python3](https://www.python.org/)
@@ -207,7 +207,7 @@ Most users should install Quickemu from the [Homebrew tap](https://brew.wimpys.w
 To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cabextract cdrtools coreutils gnu-sed grep jq python qemu socat swtpm wimlib zsync
+brew install bash cabextract cdrtools coreutils gnu-sed grep jq mtools python qemu socat swtpm wimlib zsync
 ```
 
 Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:
