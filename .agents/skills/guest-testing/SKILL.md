@@ -14,7 +14,7 @@ Install a macOS or Windows guest without a display, drive it from the host, and 
 - Run every guest with `--display none`. Judge progress by screendumps (`guest.py VM_DIR shot FILE.png`), never by desktop screenshots.
 - Keep VM directory paths short. QMP and the guest agent use UNIX sockets in the VM directory, and a socket path is limited to 108 bytes on Linux and 104 bytes on macOS.
 - On NixOS, run `.direnv/bin/quickemu` from the dev shell (`nix develop`). After a change to `quickemu`, run `direnv reload` to update it.
-- Count running guests with `pgrep -f` on the QEMU binary path, for example `pgrep -f '^/nix/store/.*qemu-system'`. quickemu renames the QEMU process, so `pgrep -c qemu-system` reads 0, and an unanchored `pgrep -f qemu-system` also matches your own shell.
+- Count running guests with `pgrep -f` on the QEMU binary path, for example `pgrep -f '^/nix/store/.*qemu-system'`. On Linux, quickemu renames the QEMU process, so `pgrep -c qemu-system` reads 0, and an unanchored `pgrep -f qemu-system` also matches your own shell.
 - Run non-interactive scripts with `env -u BASH_ENV`. The `BASH_ENV` start-up file resets `PATH`, so a `PATH` wrapper, such as a test QEMU, is lost.
 
 ## Scripts
