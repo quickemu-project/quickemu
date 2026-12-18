@@ -42,7 +42,7 @@ To get a Windows image when Microsoft blocks the host, run `quickget windows N "
 
 quickget's answer file installs Windows unattended. To test a change to the answer file, run `scripts/mk-unattended.sh ./quickget VM_DIR LOCALE [DRIVERS]` before the first boot. LOCALE is the locale as quickget writes it, such as `en-GB`, not the lowercase form that `cache.sh` takes. DRIVERS is the VirtIO driver folder: `w10` (the default) for Windows 10 and 11, `2k16` to `2k25` for Windows Server.
 
-To test file sharing, add `public_dir="DIR"` to `VM_DIR.conf` and write one line to `DIR/share-test.txt`. quickemu leaves virtiofs off while the guest boots from the ISO. After setup, shut the guest down and start quickemu again before you run the checks.
+To test file sharing, use a Linux host, because quickemu turns file sharing off for Windows guests on macOS hosts. Add `public_dir="DIR"` to `VM_DIR.conf` and write one line to `DIR/share-test.txt`. quickemu leaves virtiofs off while the guest boots from the ISO. After setup, shut the guest down and start quickemu again before you run the checks.
 
 When `guest.py VM_DIR ping` exits 0, run the checks:
 
@@ -56,8 +56,8 @@ Pass when all of these are true:
 - The report lists no problem devices.
 - The network is up: `Internet: 200`.
 - The `QEMU-GA` and `spice-agent` services are running.
-- When `public_dir` is set, the `VirtioFsSvc` service is running.
-- When `public_dir` is set, the share drive is readable: `Share:` shows the line in `share-test.txt`.
+- On a Linux host with `public_dir` set, the `VirtioFsSvc` service is running.
+- On a Linux host with `public_dir` set, the share drive is readable: `Share:` shows the line in `share-test.txt`.
 
 ## macOS
 
