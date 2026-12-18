@@ -15,6 +15,6 @@ try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 http://www.msftconn
 "--- Drives"
 Get-CimInstance Win32_LogicalDisk | ForEach-Object { "{0} {1} {2}" -f $_.DeviceID, $_.DriveType, $_.VolumeName }
 "--- Share"
-"Share: $(Get-Content Z:\share-test.txt -TotalCount 1)"
+"Share: $(Get-PSDrive -PSProvider FileSystem | ForEach-Object { Get-Content (Join-Path $_.Root 'share-test.txt') -TotalCount 1 } | Select-Object -First 1)"
 "--- Activation/edition"
 (Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" | Select-Object -First 1 | ForEach-Object { "{0} status={1}" -f $_.Name, $_.LicenseStatus })
