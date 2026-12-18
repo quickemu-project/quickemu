@@ -2285,9 +2285,9 @@ function vm_boot() {
                 -blockdev node-name=efivars,driver=file,filename="${EFI_VARS}")
         else
           # x86 uses traditional pflash drives with secure boot support.
-          # macOS guests run without SMM, where secure flash makes the UEFI
-          # variable store read-only and OpenCore loses the boot order.
-          if [ "${guest_os}" != "macos" ]; then
+          # Secure flash accepts writes only from SMM, so without SMM the UEFI
+          # variable store is read-only and the guest loses its boot entries.
+          if [ "${SMM}" == "on" ]; then
             # shellcheck disable=SC2054
             args+=(-global driver=cfi.pflash01,property=secure,value=on)
           fi
