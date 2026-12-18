@@ -123,7 +123,7 @@ There are some considerations when running macOS via Quickemu.
     | Ventura (`ventura`), Sonoma (`sonoma`), Sequoia (`sequoia`), Tahoe (`tahoe`) | SSE 4.2 (`sse4_2`) and AVX2 (`avx2`) |
 
     On Linux, `LC_ALL=C lscpu | grep '^Flags:'` lists the host CPU flags. Quickemu skips these checks when it uses QEMU's software emulation (TCG).
--   `quickemu` will automatically download the required [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
+-   `quickemu` will automatically download the required [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader from [quickemu-opencore](https://github.com/quickemu-project/quickemu-opencore) and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
     -   Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
     -   Host CPU vendor is detected, and the guest CPU is optimised accordingly.
     -   [VirtIO Block Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is used for the system disk, where supported.
