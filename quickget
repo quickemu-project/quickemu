@@ -2530,6 +2530,8 @@ function get_macos() {
         fi
 
         echo "Downloading OpenCore & UEFI firmware"
+        # web_get resumes into an existing file, so remove any older OpenCore image
+        rm -f "${VM_PATH}/OpenCore.qcow2"
         web_get "${OPENCORE_URL}/OpenCore.qcow2" "${VM_PATH}"
         check_hash "OpenCore.qcow2" "sha256:$(web_pipe "${OPENCORE_URL}/OpenCore.qcow2.sha256" | cut -d' ' -f1)"
         # Pin to last known-good commit; OVMF_CODE.fd was removed from master on 26 Jan 2026
