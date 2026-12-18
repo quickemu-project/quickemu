@@ -1209,6 +1209,28 @@ function configure_opencore() {
     if [ "${macos_release}" == "tahoe" ]; then
         MAC_MODEL="iMac20,1"
     fi
+    # Without a per-VM identity, the image keeps its shared identity.
+    local IDENTITY=() ROM=""
+    if [ -n "${macos_serial}" ] && [ -n "${macos_mlb}" ] && [ -n "${macaddr}" ]; then
+        if [[ ! "${macos_serial}" =~ ^[0-9A-Z]{12}$ ]]; then
+            echo "ERROR! macos_serial='${macos_serial}' must be 12 characters of 0-9 and A-Z."
+            exit 1
+        fi
+        if [[ ! "${macos_mlb}" =~ ^[0-9A-Z]{17}$ ]]; then
+            echo "ERROR! macos_mlb='${macos_mlb}' must be 17 characters of 0-9 and A-Z."
+            exit 1
+        fi
+        if [[ ! "${macaddr}" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]]; then
+            echo "ERROR! macaddr='${macaddr}' is not a MAC address."
+            exit 1
+        fi
+        # ROM is the 6 bytes of the MAC address. The pattern also replaces the older string form.
+        # shellcheck disable=SC2059,SC2086
+        ROM=$(printf "$(printf '\\x%s' ${macaddr//:/ })" | base64)
+        IDENTITY=(-e "/<key>SystemSerialNumber<\/key>/{n;s|<string>.*</string>|<string>${macos_serial}</string>|}"
+            -e "/<key>MLB<\/key>/{n;s|<string>.*</string>|<string>${macos_mlb}</string>|}"
+            -e "/<key>ROM<\/key>/{n;s|<[a-z]*>.*</[a-z]*>|<data>${ROM}</data>|}")
+    fi
 
     # Use per-launch temporary files, so two launches cannot mix their files.
     if ! TMP=$(mktemp -d "${VMDIR}/.opencore.XXXXXX"); then
@@ -1225,7 +1247,7 @@ function configure_opencore() {
             -e "/<key>Timeout<\/key>/{n;s|<integer>.*</integer>|<integer>5</integer>|}" \
             -e "/<key>Cpuid1Data<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_DATA}|" \
             -e "/<key>Cpuid1Mask<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_MASK}|" \
-            -e "/<key>SystemProductName<\/key>/{n;s|<string>.*</string>|<string>${MAC_MODEL}</string>|}" "${TMP}/config.plist" &&
+            -e "/<key>SystemProductName<\/key>/{n;s|<string>.*</string>|<string>${MAC_MODEL}</string>|}" "${IDENTITY[@]}" "${TMP}/config.plist" &&
         mcopy -o -i "${TMP}/OpenCore.raw@@1M" "${TMP}/config.plist" ::/EFI/OC/config.plist &&
         "${QEMU_IMG}" convert -O qcow2 "${TMP}/OpenCore.raw" "${TMP}/OpenCore.qcow2" &&
         mv "${TMP}/OpenCore.qcow2" "${MAC_BOOTLOADER}"; then
@@ -2235,6 +2257,12 @@ function vm_boot() {
         network="${bridge}"
     fi
 
+    # macOS derives its ROM from macaddr, so a macOS guest uses macaddr in every network mode.
+    local MAC=""
+    if [ -n "${macaddr}" ] && [ "${guest_os}" == "macos" ]; then
+        MAC=",mac=${macaddr}"
+    fi
+
     if [ "${network}" == "none" ]; then
         # Disable all networking
         echo " - Network:  Disabled"
@@ -2242,13 +2270,12 @@ function vm_boot() {
     elif [ "${network}" == "restrict" ]; then
         echo " - Network:  Restricted (${NET_DEVICE})"
         # shellcheck disable=SC2054,SC2206
-        args+=(-device ${NET_DEVICE},netdev=nic -netdev ${NET},restrict=y,id=nic)
+        args+=(-device ${NET_DEVICE},netdev=nic${MAC} -netdev ${NET},restrict=y,id=nic)
     elif [ -n "${network}" ]; then
         # Enable bridge mode networking
         echo " - Network:  Bridged (${network})"
 
         # If a persistent MAC address is provided, use it.
-        local MAC=""
         if [ -n "${macaddr}" ]; then
             MAC=",mac=${macaddr}"
         fi
@@ -2262,7 +2289,7 @@ function vm_boot() {
     else
         echo " - Network:  User (${NET_DEVICE})"
         # shellcheck disable=SC2054,SC2206
-        args+=(-device ${NET_DEVICE},netdev=nic -netdev ${NET},id=nic)
+        args+=(-device ${NET_DEVICE},netdev=nic${MAC} -netdev ${NET},id=nic)
     fi
 
     # Add the disks
@@ -3035,7 +3062,9 @@ guest_os="linux"
 img=""
 iso=""
 macaddr=""
+macos_mlb=""
 macos_release=""
+macos_serial=""
 macos_verbose="off"
 network=""
 port_forwards=()

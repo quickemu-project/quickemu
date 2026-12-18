@@ -30,7 +30,9 @@ guest_os=\(dqlinux\(dq
 img=\(dq\(dq
 iso=\(dq\(dq
 macaddr=\(dq\(dq
+macos_mlb=\(dq\(dq
 macos_release=\(dq\(dq
+macos_serial=\(dq\(dq
 macos_verbose=\(dqoff\(dq
 network=\(dq\(dq
 port_forwards=()
@@ -93,6 +95,17 @@ newer.
 \f[CR]macos_verbose=\(dqon\(dq\f[R] shows the verbose kernel text while
 macOS boots.
 The default \f[CR]off\f[R] boots to the Apple logo.
+.IP \(bu 2
+\f[CR]macos_serial\f[R] and \f[CR]macos_mlb\f[R] give the VM its own Mac
+serial number and logic board serial (MLB).
+When both are set with \f[CR]macaddr\f[R], Quickemu writes them to the
+OpenCore config at each launch, with the ROM taken from
+\f[CR]macaddr\f[R], and gives the network device that MAC address in
+every network mode.
+\f[CR]quickget\f[R] writes \f[CR]macos_serial\f[R], \f[CR]macos_mlb\f[R]
+and \f[CR]macaddr\f[R] for macOS VMs.
+Without these keys, the VM uses the shared identity of the OpenCore
+image.
 .PP
 The default Windows 11 configuration looks like this:
 .IP

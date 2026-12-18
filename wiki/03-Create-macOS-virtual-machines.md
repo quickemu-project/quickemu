@@ -252,84 +252,11 @@ For more technical details and discussion, see [GitHub Issue #1273](https://gith
 
 # Apple ID Login
 
-macOS VMs will usually be blocked from logging in with Apple IDs by default, due to the Serial, MAC Address, and other information being shared between multiple VMs.
+Apple ID sign-in fails when many VMs share one serial number, logic board serial (MLB) and MAC address. `quickget` gives each macOS VM its own `macos_serial`, `macos_mlb` and `macaddr` in the VM's `.conf` file. At each launch, `quickemu` writes the serial, the MLB and a ROM value taken from the MAC address to the OpenCore config, and gives the network device that MAC address. On Sequoia and Tahoe, the OpenCore image also hides the flag that tells macOS it runs in a VM.
 
-To fix this, you can use the [qe_mac_apid](https://github.com/quickemu-project/qe_mac_apid) tool to replace or randomize these values in the bootloader.
+A VM that was made before this change gets its identity when you run `quickget` for it again. If you later change `macos_release` to `tahoe`, delete the `macos_serial` and `macos_mlb` lines and run `quickget` again, because Tahoe uses a different Mac model. Apple can still refuse a sign-in.
 
-## Sonoma, Sequoia and Tahoe
-
-From Sonoma onwards, macOS also blocks Apple ID login when it detects a virtual machine through the `kern.hv_vmm_present` flag. After you run qe_mac_apid, add a kernel patch to OpenCore that makes this flag read `0`.
-
-1.  Inside the VM, open **Terminal**, find the EFI partition with `diskutil list` and mount it, for example `sudo diskutil mount disk0s1`.
-2.  Edit `/Volumes/EFI/EFI/OC/config.plist`. Under `<key>Kernel</key>`, find `<key>Patch</key>`. If its value is `<array/>`, replace it with `<array>` and `</array>`.
-3.  Add these two entries inside that array:
-
-``` xml
-<dict>
-    <key>Arch</key>
-    <string>x86_64</string>
-    <key>Base</key>
-    <string></string>
-    <key>Comment</key>
-    <string>VM enabler 1 of 2: kern.hv_vmm_present=0</string>
-    <key>Count</key>
-    <integer>1</integer>
-    <key>Enabled</key>
-    <true/>
-    <key>Find</key>
-    <data>aGliZXJuYXRlaGlkcmVhZHkAaGliZXJuYXRlY291bnQA</data>
-    <key>Identifier</key>
-    <string>kernel</string>
-    <key>Limit</key>
-    <integer>0</integer>
-    <key>Mask</key>
-    <data></data>
-    <key>MaxKernel</key>
-    <string></string>
-    <key>MinKernel</key>
-    <string>20.4.0</string>
-    <key>Replace</key>
-    <data>aGliZXJuYXRlaGlkcmVhZHkAaHZfdm1tX3ByZXNlbnQA</data>
-    <key>ReplaceMask</key>
-    <data></data>
-    <key>Skip</key>
-    <integer>0</integer>
-</dict>
-<dict>
-    <key>Arch</key>
-    <string>x86_64</string>
-    <key>Base</key>
-    <string></string>
-    <key>Comment</key>
-    <string>VM enabler 2 of 2: kern.hv_vmm_present=0</string>
-    <key>Count</key>
-    <integer>1</integer>
-    <key>Enabled</key>
-    <true/>
-    <key>Find</key>
-    <data>Ym9vdCBzZXNzaW9uIFVVSUQAaHZfdm1tX3ByZXNlbnQA</data>
-    <key>Identifier</key>
-    <string>kernel</string>
-    <key>Limit</key>
-    <integer>0</integer>
-    <key>Mask</key>
-    <data></data>
-    <key>MaxKernel</key>
-    <string></string>
-    <key>MinKernel</key>
-    <string>22.0.0</string>
-    <key>Replace</key>
-    <data>Ym9vdCBzZXNzaW9uIFVVSUQAaGliZXJuYXRlY291bnQA</data>
-    <key>ReplaceMask</key>
-    <data></data>
-    <key>Skip</key>
-    <integer>0</integer>
-</dict>
-```
-
-4.  Reboot the VM, then run `sysctl kern.hv_vmm_present` in Terminal. The patch works when the output is `kern.hv_vmm_present: 0`, and you can then sign in with your Apple ID.
-
-Because macOS no longer knows that it runs in a VM, some services can behave differently. On Tahoe, one user reports that `PerfPowerServices` uses most of a CPU core after the patch. See [issue #1547](https://github.com/quickemu-project/quickemu/issues/1547) for reports and discussion.
+Because macOS no longer knows that it runs in a VM, some services can behave differently. On Tahoe, one user reports that `PerfPowerServices` uses most of a CPU core with this patch. See [issue #1547](https://github.com/quickemu-project/quickemu/issues/1547) for reports and discussion.
 
 # macOS App Store
 

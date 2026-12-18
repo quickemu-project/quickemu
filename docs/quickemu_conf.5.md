@@ -39,7 +39,9 @@ guest_os="linux"
 img=""
 iso=""
 macaddr=""
+macos_mlb=""
 macos_release=""
+macos_serial=""
 macos_verbose="off"
 network=""
 port_forwards=()
@@ -95,6 +97,13 @@ macos_release="catalina"
     newer.
 - `macos_verbose="on"` shows the verbose kernel text while macOS boots.
   The default `off` boots to the Apple logo.
+- `macos_serial` and `macos_mlb` give the VM its own Mac serial number
+  and logic board serial (MLB). When both are set with `macaddr`,
+  Quickemu writes them to the OpenCore config at each launch, with the
+  ROM taken from `macaddr`, and gives the network device that MAC
+  address in every network mode. `quickget` writes `macos_serial`,
+  `macos_mlb` and `macaddr` for macOS VMs. Without these keys, the VM
+  uses the shared identity of the OpenCore image.
 
 The default Windows 11 configuration looks like this:
 
