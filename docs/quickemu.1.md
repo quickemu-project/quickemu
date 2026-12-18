@@ -582,7 +582,9 @@ quickemu --vm macos-big-sur.conf
 macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura` and
 `sonoma` are supported.
 
-- Use cursor keys and enter key to select the **macOS Base System**
+- Use cursor keys and enter key to select the **macOS Base System**.
+  The picker starts the default entry after 5 seconds, and any key
+  stops the countdown.
 - From **macOS Utilities**
   - Click **Disk Utility** and **Continue**
     - Select `QEMU HARDDISK Media` (~103.08GB) from the list (on Big Sur
@@ -660,6 +662,8 @@ macos_release="big-sur"
     Big Sur and newer, but not previous releases.
   - And VirtIO Block Media (disks) are supported/stable in Catalina and
     newer.
+- `macos_verbose="on"` shows the verbose kernel text while macOS boots.
+  The default `off` boots to the Apple logo.
 
 # macOS compatibility
 

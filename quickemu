@@ -1183,6 +1183,10 @@ function configure_opencore() {
         X_RES="${width}"
         Y_RES="${height}"
     fi
+    local BOOT_ARGS="keepsyms=1 amfi_get_out_of_my_way=1 tlbto_us=0 vti=9"
+    if [ "${macos_verbose}" == "on" ]; then
+        BOOT_ARGS="-v ${BOOT_ARGS}"
+    fi
 
     # Use per-launch temporary files, so two launches cannot mix their files.
     if ! TMP=$(mktemp -d "${VMDIR}/.opencore.XXXXXX"); then
@@ -1194,7 +1198,9 @@ function configure_opencore() {
         mcopy -n -i "${TMP}/OpenCore.raw@@1M" ::/EFI/OC/config.plist "${TMP}/config.plist" &&
         { grep -q "<key>Resolution</key>" "${TMP}/config.plist" ||
             echo "WARNING! The OpenCore config has no Resolution key, so the macOS resolution is unchanged."; } &&
-        sed -i "/<key>Resolution<\/key>/{n;s|<string>.*</string>|<string>${X_RES}x${Y_RES}@32</string>|}" "${TMP}/config.plist" &&
+        sed -i -e "/<key>Resolution<\/key>/{n;s|<string>.*</string>|<string>${X_RES}x${Y_RES}@32</string>|}" \
+            -e "/<key>boot-args<\/key>/{n;s|<string>.*</string>|<string>${BOOT_ARGS}</string>|}" \
+            -e "/<key>Timeout<\/key>/{n;s|<integer>.*</integer>|<integer>5</integer>|}" "${TMP}/config.plist" &&
         mcopy -o -i "${TMP}/OpenCore.raw@@1M" "${TMP}/config.plist" ::/EFI/OC/config.plist &&
         "${QEMU_IMG}" convert -O qcow2 "${TMP}/OpenCore.raw" "${TMP}/OpenCore.qcow2" &&
         mv "${TMP}/OpenCore.qcow2" "${MAC_BOOTLOADER}"; then
@@ -3000,6 +3006,7 @@ img=""
 iso=""
 macaddr=""
 macos_release=""
+macos_verbose="off"
 network=""
 port_forwards=()
 preallocation="off"
