@@ -674,8 +674,20 @@ function configure_cpu() {
                 reset_cpu_flags
             else
                 CPU_MODEL="Haswell-v2"
+                # Skylake-Client needs no CPUID spoof, but only when KVM can supply every flag
+                if [ -z "${cpu_model}" ] && [ "${QEMU_ACCEL}" == "kvm" ] && [[ "${macos_release}" =~ ^(mojave|catalina|big-sur|monterey|ventura|sonoma|sequoia|tahoe)$ ]]; then
+                    CPU_MODEL="Skylake-Client"
+                    for FLAG in 3dnowprefetch abm adx aes avx avx2 bmi1 bmi2 erms f16c fma fsgsbase invpcid movbe \
+                                pclmulqdq popcnt rdrand rdseed smap smep sse4_1 sse4_2 ssse3 xgetbv1 xsave xsavec xsaveopt; do
+                        check_cpu_flag "${FLAG}" || { CPU_MODEL="Haswell-v2"; break; }
+                    done
+                fi
                 CPU="-cpu ${CPU_MODEL},vendor=GenuineIntel,-pdpe1gb,+avx,+sse,+sse2,+ssse3,vmware-cpuid-freq=on"
                 reset_cpu_flags
+                if [ "${CPU_MODEL}" == "Skylake-Client" ]; then
+                    add_cpu_flag "-hle"
+                    add_cpu_flag "-rtm"
+                fi
             fi
             # A CPU with fma is required for Metal support
             # A CPU with invtsc is required for macOS to boot
@@ -1187,6 +1199,12 @@ function configure_opencore() {
     if [ "${macos_verbose}" == "on" ]; then
         BOOT_ARGS="-v ${BOOT_ARGS}"
     fi
+    # The first pair is the image's spoof (0x50654). Skylake-Client needs none.
+    local CPUID1_DATA="VAYFAAAAAAAAAAAAAAAAAA==" CPUID1_MASK="////AAAAAAAAAAAAAAAAAA=="
+    if [[ "${CPU_MODEL}" == Skylake-Client* ]]; then
+        CPUID1_DATA="AAAAAAAAAAAAAAAAAAAAAA=="
+        CPUID1_MASK="${CPUID1_DATA}"
+    fi
 
     # Use per-launch temporary files, so two launches cannot mix their files.
     if ! TMP=$(mktemp -d "${VMDIR}/.opencore.XXXXXX"); then
@@ -1200,7 +1218,9 @@ function configure_opencore() {
             echo "WARNING! The OpenCore config has no Resolution key, so the macOS resolution is unchanged."; } &&
         sed -i -e "/<key>Resolution<\/key>/{n;s|<string>.*</string>|<string>${X_RES}x${Y_RES}@32</string>|}" \
             -e "/<key>boot-args<\/key>/{n;s|<string>.*</string>|<string>${BOOT_ARGS}</string>|}" \
-            -e "/<key>Timeout<\/key>/{n;s|<integer>.*</integer>|<integer>5</integer>|}" "${TMP}/config.plist" &&
+            -e "/<key>Timeout<\/key>/{n;s|<integer>.*</integer>|<integer>5</integer>|}" \
+            -e "/<key>Cpuid1Data<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_DATA}|" \
+            -e "/<key>Cpuid1Mask<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_MASK}|" "${TMP}/config.plist" &&
         mcopy -o -i "${TMP}/OpenCore.raw@@1M" "${TMP}/config.plist" ::/EFI/OC/config.plist &&
         "${QEMU_IMG}" convert -O qcow2 "${TMP}/OpenCore.raw" "${TMP}/OpenCore.qcow2" &&
         mv "${TMP}/OpenCore.qcow2" "${MAC_BOOTLOADER}"; then

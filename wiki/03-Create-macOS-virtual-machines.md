@@ -128,6 +128,15 @@ There are some considerations when running macOS via Quickemu.
     | Ventura (`ventura`), Sonoma (`sonoma`), Sequoia (`sequoia`), Tahoe (`tahoe`) | SSE 4.2 (`sse4_2`) and AVX2 (`avx2`) |
 
     On Linux, `LC_ALL=C lscpu | grep '^Flags:'` lists the host CPU flags. Quickemu skips these checks when it uses QEMU's software emulation (TCG).
+-   Quickemu chooses the guest CPU model from the host and the macOS release:
+
+    | Host | Guest CPU model | CPUID spoof in OpenCore |
+    | --- | --- | --- |
+    | Intel, bare metal | `host` | Yes |
+    | Other hosts, such as AMD, with KVM and every flag below, Mojave to Tahoe | `Skylake-Client` (with `-hle,-rtm`) | No |
+    | Other hosts, all other cases | `Haswell-v2` | Yes |
+
+    The flags are `3dnowprefetch abm adx aes avx avx2 bmi1 bmi2 erms f16c fma fsgsbase invpcid movbe pclmulqdq popcnt rdrand rdseed smap smep sse4_1 sse4_2 ssse3 xgetbv1 xsave xsavec xsaveopt`. When one flag is missing, or when Quickemu uses TCG, the guest falls back to `Haswell-v2`. When the missing flag is one that the release needs, as the table above lists, Quickemu stops with an error instead. A `cpu_model` in the VM configuration overrides this choice. The spoof is off only when that model name starts with `Skylake-Client`.
 -   `quickemu` will automatically download the required [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader from [quickemu-opencore](https://github.com/quickemu-project/quickemu-opencore) and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
     -   Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
     -   Host CPU vendor is detected, and the guest CPU is optimised accordingly.
