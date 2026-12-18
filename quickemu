@@ -1528,7 +1528,9 @@ function configure_display() {
                 esac
             fi;;
         macos)
-            # macOS has native VMware display driver support; aligns with OSX-KVM
+            # macOS has no vmware-svga driver. It draws to the boot framebuffer at the one
+            # fixed resolution that OpenCore sets from width and height. VGA would offer a
+            # mode list, but macOS starts it in a HiDPI mode that halves the workspace.
             DISPLAY_DEVICE="vmware-svga"
             # Intel Mac hosts can use ParavirtualizedGraphics (QEMU 10.0+) for Big Sur and newer guests
             if [ "${OS_KERNEL}" == "Darwin" ] && [ "${ARCH_HOST}" == "x86_64" ]; then
