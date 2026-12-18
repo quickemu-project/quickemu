@@ -137,6 +137,18 @@ There are some considerations when running macOS via Quickemu.
     | Other hosts, all other cases | `Haswell-v2` | Yes |
 
     The flags are `3dnowprefetch abm adx aes avx avx2 bmi1 bmi2 erms f16c fma fsgsbase invpcid movbe pclmulqdq popcnt rdrand rdseed smap smep sse4_1 sse4_2 ssse3 xgetbv1 xsave xsavec xsaveopt`. When one flag is missing, or when Quickemu uses TCG, the guest falls back to `Haswell-v2`. When the missing flag is one that the release needs, as the table above lists, Quickemu stops with an error instead. A `cpu_model` in the VM configuration overrides this choice. The spoof is off only when that model name starts with `Skylake-Client`.
+-   At each launch, Quickemu sets the Mac model (`SystemProductName`) in the OpenCore config to a model that Apple supports for the release:
+
+    | macOS release | Mac model | Apple's list |
+    | --- | --- | --- |
+    | Mojave 10.14 | `iMacPro1,1` | [Mojave specifications](https://support.apple.com/kb/SP777) |
+    | Catalina 10.15 | `iMacPro1,1` | [Catalina specifications](https://support.apple.com/kb/SP803) |
+    | Big Sur 11 | `iMacPro1,1` | [Big Sur specifications](https://support.apple.com/en-us/111980) |
+    | Monterey 12 | `iMacPro1,1` | [Monterey compatibility](https://support.apple.com/en-us/103260) |
+    | Ventura 13 | `iMacPro1,1` | [Ventura compatibility](https://support.apple.com/en-us/102861) |
+    | Sonoma 14 | `iMacPro1,1` | [Sonoma compatibility](https://support.apple.com/en-us/105113) |
+    | Sequoia 15 | `iMacPro1,1` | [Sequoia compatibility](https://support.apple.com/en-us/120282) |
+    | Tahoe 26 | `iMac20,1` | [Tahoe compatibility](https://support.apple.com/en-us/122867) |
 -   `quickemu` will automatically download the required [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader from [quickemu-opencore](https://github.com/quickemu-project/quickemu-opencore) and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
     -   Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
     -   Host CPU vendor is detected, and the guest CPU is optimised accordingly.
