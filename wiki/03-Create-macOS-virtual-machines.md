@@ -44,6 +44,10 @@ macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura`, `sonoma`, `sequoia
 -   Once you have finished installing macOS you will be presented with
     an the out-of-the-box first-start wizard to configure various
     options and set up your username and password
+-   On Tahoe, Setup Assistant shows a spinner after **Update Mac
+    Automatically**. Setup is complete. Restart the VM with
+    `quickemu --vm <vm>.conf --monitor-cmd system_reset`, then log in.
+    See [Tahoe: Setup Assistant stops on a spinner](#tahoe-setup-assistant-stops-on-a-spinner).
 -   OPTIONAL: After you have concluded the out-of-the-box wizard, you
     may want to enable the TRIM feature that the computer industry
     created for SSD disks. This feature in our macOS installation will
@@ -159,9 +163,26 @@ There are some considerations when running macOS via Quickemu.
 -   USB host and SPICE pass-through is:
     -   UHCI (USB 2.0) on macOS Catalina and earlier.
     -   XHCI (USB 3.0) on macOS Big Sur and newer.
--   Display resolution can be changed via `quickemu` using `--width` and `--height` command line arguments.
+-   Display resolution can be changed via `quickemu` using `--width` and `--height` command line arguments, or with `width` and `height` in the VM configuration. Restart the VM to apply the change. With `vmware-svga`, macOS has no driver, so the guest draws to the boot framebuffer at the one fixed resolution that OpenCore sets from `width` and `height` (default 1920x1080). System Settings offers no other resolutions. VGA is not used because macOS starts it in a HiDPI mode that halves the workspace.
 -   File sharing between guest and host uses [virtio-9p](https://wiki.qemu.org/Documentation/9psetup). File sharing is opt-in: set `public_dir` in the VM configuration or pass `--public-dir` to enable it.
 -   Copy/paste via SPICE agent is **not available on macOS**.
+
+## Tested releases
+
+Tested on an AMD Linux host with KVM. Every release installed, SIP was on, and the guest network worked (HTTP 200). The guest CPU shows as "Intel Core Processor (Skylake)". The Mac model for each release is in the Mac model table above. The host CPU requirements and the guest CPU model are in the CPU tables above.
+
+| Release | Tested version | Display | Network | USB | Audio | Apple ID | App Store | Known issues |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mojave | 10.14.4 | 1920x1080 | Works | UHCI | `usb-audio` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+| Catalina | 10.15.7 | 1920x1080 | Works | UHCI | `usb-audio` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+| Big Sur | 11.7.11 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+| Monterey | 12.7.6 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+| Ventura | 13.7.8 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+| Sonoma | 14.8.9 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [Creating account hang](#sonoma-creating-account-can-hang) |
+| Sequoia | 15.8.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [power button](#tahoe-the-power-button-does-nothing-with-the-current-opencore-image) (probably, untested) |
+| Tahoe | 26.7.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Setup Assistant spinner](#tahoe-setup-assistant-stops-on-a-spinner), [power button](#tahoe-the-power-button-does-nothing-with-the-current-opencore-image), [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+
+In a later run with OpenCore v0.4.0 (the image that `quickget` uses now), Sonoma installed 5 of 5 times and Tahoe ran through Setup Assistant 5 of 5 times. For USB and audio details, see the USB bullet above and [Audio support](#audio-support).
 
 ## Audio support
 
@@ -249,6 +270,58 @@ If you prefer not to modify kernel parameters, macOS Big Sur (11) and earlier ve
 - BIOS updates sometimes improve TSC calibration - check if your manufacturer has updates available
 
 For more technical details and discussion, see [GitHub Issue #1273](https://github.com/quickemu-project/quickemu/issues/1273).
+
+# Known issues
+
+## Tahoe: Setup Assistant stops on a spinner
+
+After **Update Mac Automatically**, Setup Assistant shows a spinner that does not clear (longest wait 15 minutes). It happened on every Tahoe install and Setup Assistant run in testing. Tahoe's end-of-setup animation needs Metal, which the VM lacks. The account and the setup-done marker are already written, so setup is complete.
+
+Workaround: restart the VM.
+
+``` shell
+quickemu --vm <vm>.conf --monitor-cmd system_reset
+```
+
+The login screen appears about 18 to 20 seconds later and the account works. `quickemu` prints this hint when it starts a new Tahoe VM. When the VM is already running, `--monitor-cmd` also opens a SPICE viewer window.
+
+## Tahoe: the power button does nothing with the current OpenCore image
+
+With OpenCore v0.4.0, `quickemu --vm <vm>.conf --monitor-cmd system_powerdown` has no effect on Tahoe. The image hides the hypervisor flag on Sequoia and Tahoe (see [Apple ID Login](#apple-id-login)). macOS then treats the guest as a real Mac and ignores the short power-button press that QEMU sends. Sonoma and earlier are not affected (tested on Sonoma 14.8.9). Sequoia probably has the same problem, but this is untested.
+
+Workaround: shut down from the Apple menu inside the guest. At the desktop, you can also shut down from the host. This shut Tahoe down in 35 seconds with no dialog (tested once).
+
+``` shell
+quickemu --vm <vm>.conf --monitor-cmd "sendkey ctrl-alt-meta_l-power 2000"
+```
+
+At the Setup Assistant spinner, use `system_reset` instead (see above). There the key combination opens a dialog that ignores input.
+
+## All releases: Keyboard Setup Assistant opens at the first login
+
+Keyboard Setup Assistant opens at the first login on Mojave, Catalina, Big Sur, Monterey, Ventura, Sonoma, Sequoia and Tahoe.
+
+Workaround: close it.
+
+## Sonoma: "Creating account" can hang
+
+The "Creating account" spinner can run for about 5 minutes. A "Computer account creation failed" sheet then appears, and the guest clock later freezes. This happened on 2 of 9 Sonoma installs. The account is already written. SecurityAgent crashes in the guest. The host TSC was stable, so the [TSC workaround](#workaround-tscreliable-kernel-parameter) does not prevent it.
+
+Workaround: reset the VM once.
+
+``` shell
+quickemu --vm <vm>.conf --monitor-cmd system_reset
+```
+
+The login screen appears in about 18 seconds and the account works. On one run the first login also hung with the clock frozen, and a second reset got past it.
+
+## All releases: Apple's server can cut the recovery image download short
+
+Apple's server can cut the recovery image download short, and `curl` reports error 18. In testing, Apple cut single Sequoia downloads two or three times each.
+
+`quickget` retries a download up to 5 times. With curl 7.71.0 or later, it also retries a download that the server cuts short. If every retry fails, `quickget` prints `ERROR! Failed to download <URL> with curl.`, deletes the partial file and stops.
+
+Workaround: run the same `quickget` command again. It downloads the recovery image again from the start and checks it.
 
 # Apple ID Login
 

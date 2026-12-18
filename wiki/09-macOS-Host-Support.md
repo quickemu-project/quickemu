@@ -138,6 +138,14 @@ When falling back to software rendering:
 | macOS | 11.0 (Big Sur) | 13.0+ (Ventura) |
 | virglrenderer | 0.9.0+ | Latest from Odaki fork |
 
+## USB Passthrough
+
+USB passthrough does not work on macOS hosts. Tested on a Mac mini M2 Pro with macOS 27.2.1, QEMU 11.1.2 and quickemu 6ec3a51.
+
+- As a normal user, QEMU attaches the devices, but macOS keeps its drivers and the devices fail in the guest (`can't set config #1, error -32`).
+- As root, macOS releases the devices, but a keyboard produced no input and a storage device still failed.
+- `usb_devices` calls `lsusb`, which macOS lacks. quickemu reports each device as not found and boots without passthrough.
+
 ## Troubleshooting
 
 ### "OpenGL support was not enabled in this build of QEMU"

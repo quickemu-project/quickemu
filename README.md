@@ -38,7 +38,7 @@ required to run the virtual machines.
 ## Features
 
 - Host support for **Linux and macOS**
-- **macOS** Sequoia, Sonoma, Ventura, Monterey, Big Sur, Catalina & Mojave
+- **macOS** Tahoe, Sequoia, Sonoma, Ventura, Monterey, Big Sur, Catalina & Mojave
 - **Windows** 10 and 11 including TPM 2.0
 - **Windows Server** 2022 2019 2016
 - **ARM64 guest support** for running aarch64 VMs (native on ARM hosts, emulated on x86_64)
@@ -60,6 +60,21 @@ required to run the virtual machines.
 - Full duplex audio
 - Braille support
 - EFI (with or without SecureBoot) and Legacy BIOS boot
+
+### macOS releases
+
+Each release installed on an AMD Linux host with KVM. See the [macOS guide](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#tested-releases) for the full table and the [known issues](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#known-issues).
+
+| Release | Installs (tested version) | Apple ID sign-in | Known issue |
+| --- | --- | --- | --- |
+| Mojave | Yes (10.14.4) | Untested | Keyboard Setup Assistant at first login |
+| Catalina | Yes (10.15.7) | Untested | Keyboard Setup Assistant at first login |
+| Big Sur | Yes (11.7.11) | Untested | Keyboard Setup Assistant at first login |
+| Monterey | Yes (12.7.6) | Untested | Keyboard Setup Assistant at first login |
+| Ventura | Yes (13.7.8) | Untested | Keyboard Setup Assistant at first login |
+| Sonoma | Yes (14.8.9) | Untested | "Creating account" can hang |
+| Sequoia | Yes (15.8.4) | Untested | Keyboard Setup Assistant at first login |
+| Tahoe | Yes (26.7.4) | Untested | Setup Assistant spinner, power button ignored with OpenCore v0.4.0 |
 
 <!-- tailor:social-stats:start -->
 <p align="center">
