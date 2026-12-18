@@ -26,6 +26,7 @@ function vm() {
     [ -d "${ENTRY}" ] || { echo "ERROR! No cache entry ${ENTRY}"; exit 1; }
     case "${1}" in
         windows-server-*) GUEST="windows-server"; RELEASE="${1#windows-server-}"; RELEASE="${RELEASE%%-*}";;
+        macos-*) GUEST="macos"; RELEASE="${1#macos-}";;
         *) IFS=- read -r GUEST RELEASE _ <<< "${1}";;
     esac
     mkdir "${2}"

@@ -61,7 +61,7 @@ Pass when all of these are true:
 
 ## macOS
 
-1. Wait for the Recovery main window. On Big Sur and Catalina, open Terminal from the Utilities menu first, because those releases ignore shift+cmd+T.
+1. Wait for the Recovery main window. On Big Sur, Catalina and Mojave, open Terminal from the Utilities menu first, because those releases ignore shift+cmd+T.
 2. Run `scripts/mac-install.sh VM_DIR`.
 3. After each reboot of `startosinstall`, the default OpenCore entry boots the installer and then the installed system. Send no keys to the picker.
 4. In Setup Assistant, pick United States. A UK region selects a British layout, and `guest.py type` then types the wrong characters.
