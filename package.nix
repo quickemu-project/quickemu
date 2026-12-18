@@ -76,8 +76,8 @@ stdenv.mkDerivation (finalAttrs: {
     sed -i \
       ${
         lib.optionalString (OVMF != null && OVMFFull != null) ''
-          -e '/OVMF_CODE_4M.secboot.fd/s|ovmfs=(|ovmfs=("${OVMFFull.firmware}","${OVMFFull.variablesMs}" |' \
-          -e '/OVMF_CODE_4M.fd/s|ovmfs=(|ovmfs=("${OVMF.firmware}","${OVMF.variables}" |' \
+          -e '/OVMF_CODE_4M.secboot.qcow2/s|$| "${OVMFFull.firmware}","${OVMFFull.variablesMs}"|' \
+          -e '/OVMF_CODE_4M.qcow2/s|$| "${OVMF.firmware}","${OVMF.variables}"|' \
         ''
       } \
       -e '/cp "''${VARS_IN}" "''${VARS_OUT}"/a chmod +w "''${VARS_OUT}"' \
