@@ -74,7 +74,7 @@ Each release installed on an AMD Linux host with KVM. See the [macOS guide](http
 | Ventura | Yes (13.7.8) | Untested | Keyboard Setup Assistant at first login |
 | Sonoma | Yes (14.8.9) | Untested | "Creating account" can hang |
 | Sequoia | Yes (15.8.4) | Untested | Keyboard Setup Assistant at first login |
-| Tahoe | Yes (26.7.4) | Untested | Setup Assistant spinner, power button does nothing |
+| Tahoe | Yes (26.7.4) | Untested | Setup Assistant spinner, power button ignored with OpenCore v0.4.0 |
 
 <!-- tailor:social-stats:start -->
 <p align="center">
