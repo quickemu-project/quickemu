@@ -57,8 +57,8 @@ mkShell {
     sed \
       ${
         lib.optionalString (OVMF != null && OVMFFull != null) ''
-          -e '/OVMF_CODE_4M.secboot.fd/s|ovmfs=(|ovmfs=("${OVMFFull.firmware}","${OVMFFull.variablesMs}" |' \
-          -e '/OVMF_CODE_4M.fd/s|ovmfs=(|ovmfs=("${OVMF.firmware}","${OVMF.variables}" |' \
+          -e '/OVMF_CODE_4M.secboot.qcow2/s|$| "${OVMFFull.firmware}","${OVMFFull.variablesMs}"|' \
+          -e '/OVMF_CODE_4M.qcow2/s|$| "${OVMF.firmware}","${OVMF.variables}"|' \
         ''
       }${lib.optionalString stdenv.hostPlatform.isDarwin ''
         -e 's|ovmfs=("[$][{]SHARE_PATH}/OVMF/OVMF_CODE_4M.secboot.fd"|ovmfs=("${pkgs.qemu}/share/qemu/edk2-x86_64-secure-code.fd","${pkgs.qemu}/share/qemu/edk2-i386-vars.fd" "''${SHARE_PATH}/OVMF/OVMF_CODE_4M.secboot.fd"|' \
