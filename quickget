@@ -2406,7 +2406,7 @@ function get_macos() {
     local CHUNKCHECK=""
     local MLB="00000000000000000"
     local OS_TYPE="default"
-    local OPENCORE_VERSION="v0.2.0"
+    local OPENCORE_VERSION="v0.3.0"
     local OPENCORE_URL="https://github.com/quickemu-project/quickemu-opencore/releases/download/${OPENCORE_VERSION}"
 
     case ${RELEASE} in
