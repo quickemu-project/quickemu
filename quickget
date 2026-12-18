@@ -1552,7 +1552,12 @@ function web_get() {
         echo "- URL: ${URL}"
     fi
 
-    if ! curl --disable --progress-bar --location --output "${DIR}/${FILE}" --continue-at - --retry 5 --retry-all-errors --user-agent "${USER_AGENT}" "${HEADERS[@]}" -- "${URL}"; then
+    # --retry-all-errors (curl 7.71.0 and later) also retries a transfer that the server cuts short
+    local RETRY=(--retry 5)
+    if [ "$(printf '%s\n' 7.71.0 "${CURL_VERSION}" | sort -V | head -n 1)" == "7.71.0" ]; then
+        RETRY+=(--retry-all-errors)
+    fi
+    if ! curl --disable --progress-bar --location --output "${DIR}/${FILE}" --continue-at - "${RETRY[@]}" --user-agent "${USER_AGENT}" "${HEADERS[@]}" -- "${URL}"; then
         echo "ERROR! Failed to download ${URL} with curl."
         rm -f "${DIR}/${FILE}"
         exit 1
