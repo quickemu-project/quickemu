@@ -40,7 +40,7 @@ The default Windows 11 configuration looks like this:
 ``` shell
 guest_os="windows"
 disk_img="windows-11/disk.qcow2"
-iso="windows-11/windows-11.iso"
+iso="windows-11/Win11_26H2_Pro_en-gb_x64.iso"
 fixed_iso="windows-11/virtio-win.iso"
 tpm="on"
 secureboot="off"
