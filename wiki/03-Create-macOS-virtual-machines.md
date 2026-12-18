@@ -163,7 +163,14 @@ There are some considerations when running macOS via Quickemu.
 -   USB host and SPICE pass-through is:
     -   UHCI (USB 2.0) on macOS Catalina and earlier.
     -   XHCI (USB 3.0) on macOS Big Sur and newer.
--   Display resolution can be changed via `quickemu` using `--width` and `--height` command line arguments, or with `width` and `height` in the VM configuration. Restart the VM to apply the change. With `vmware-svga`, macOS has no driver, so the guest draws to the boot framebuffer at the one fixed resolution that OpenCore sets from `width` and `height` (default 1920x1080). System Settings offers no other resolutions. VGA is not used because macOS starts it in a HiDPI mode that halves the workspace.
+-   Display resolution is set on the host, not in macOS. Set `width` and `height` in the VM configuration, or pass `--width` and `--height` to `quickemu`, then restart the VM. With `vmware-svga`, macOS has no driver, so the guest draws to the boot framebuffer at the one fixed resolution that OpenCore sets from `width` and `height` (default 1920x1080). System Settings offers no other resolutions. VGA is not used because macOS starts it in a HiDPI mode that halves the workspace. For example, for 1920x1200, add these lines to the VM configuration:
+
+    ```shell
+    width="1920"
+    height="1200"
+    ```
+
+    The tested sizes are in [macOS display resolutions](https://github.com/quickemu-project/quickemu/wiki/05-Advanced-quickemu-configuration#macos-display-resolutions).
 -   File sharing between guest and host uses [virtio-9p](https://wiki.qemu.org/Documentation/9psetup). File sharing is opt-in: set `public_dir` in the VM configuration or pass `--public-dir` to enable it.
 -   Copy/paste via SPICE agent is **not available on macOS**.
 

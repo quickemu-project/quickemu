@@ -198,7 +198,7 @@ This configures the virtual GPU to support up to the specified number of display
 
 `width` and `height` set the display resolution of a macOS guest. The default is 1920 x 1080. Quickemu writes the resolution to the OpenCore configuration each time the VM starts, so this needs `mtools` on the host.
 
-The resolution must be a mode that the OVMF firmware supports, for example 1280 x 720, 1920 x 1080, 2560 x 1440 or 3840 x 2160. With another resolution, the guest keeps the firmware mode.
+The resolution must be a mode that the OVMF firmware supports. With another resolution, the guest keeps the firmware mode. 1920 x 1080 is tested on every release, and 1920 x 1200 on Mojave, Catalina, Big Sur, Monterey, Ventura and Sequoia. Both give a workspace of the same size. 1280 x 720 and 2560 x 1440 also work. At 3840 x 2160, macOS Sonoma uses HiDPI, so text is sharper but the workspace is 1920 x 1080.
 
 # File Sharing
 
