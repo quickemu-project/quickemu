@@ -1205,6 +1205,10 @@ function configure_opencore() {
         CPUID1_DATA="AAAAAAAAAAAAAAAAAAAAAA=="
         CPUID1_MASK="${CPUID1_DATA}"
     fi
+    local MAC_MODEL="iMacPro1,1"
+    if [ "${macos_release}" == "tahoe" ]; then
+        MAC_MODEL="iMac20,1"
+    fi
 
     # Use per-launch temporary files, so two launches cannot mix their files.
     if ! TMP=$(mktemp -d "${VMDIR}/.opencore.XXXXXX"); then
@@ -1220,7 +1224,8 @@ function configure_opencore() {
             -e "/<key>boot-args<\/key>/{n;s|<string>.*</string>|<string>${BOOT_ARGS}</string>|}" \
             -e "/<key>Timeout<\/key>/{n;s|<integer>.*</integer>|<integer>5</integer>|}" \
             -e "/<key>Cpuid1Data<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_DATA}|" \
-            -e "/<key>Cpuid1Mask<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_MASK}|" "${TMP}/config.plist" &&
+            -e "/<key>Cpuid1Mask<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_MASK}|" \
+            -e "/<key>SystemProductName<\/key>/{n;s|<string>.*</string>|<string>${MAC_MODEL}</string>|}" "${TMP}/config.plist" &&
         mcopy -o -i "${TMP}/OpenCore.raw@@1M" "${TMP}/config.plist" ::/EFI/OC/config.plist &&
         "${QEMU_IMG}" convert -O qcow2 "${TMP}/OpenCore.raw" "${TMP}/OpenCore.qcow2" &&
         mv "${TMP}/OpenCore.qcow2" "${MAC_BOOTLOADER}"; then
