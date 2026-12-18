@@ -1690,7 +1690,7 @@ function zsync_get() {
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 #
-# Prints "<serial> <mlb> <mac>" for the model iMacPro1,1 or iMac20,1.
+# Prints "<serial> <mlb> <mac> <uuid>" for the model iMacPro1,1 or iMac20,1.
 function generate_macos_identity() {
     local MODEL="${1}"
     local B34="0123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -1731,7 +1731,7 @@ function generate_macos_identity() {
         done
         [ $((SUM % 34)) -eq 0 ] && break
     done
-    printf '%s %s 52:54:00:AB:%02X:%02X\n' "${SERIAL}" "${MLB}" $((RANDOM % 256)) $((RANDOM % 256))
+    printf '%s %s 52:54:00:AB:%02X:%02X %s\n' "${SERIAL}" "${MLB}" $((RANDOM % 256)) $((RANDOM % 256)) "$(uuidgen | tr '[:lower:]' '[:upper:]')"
 }
 
 function make_vm_config() {
@@ -1920,17 +1920,23 @@ EOF
     fi
 
     # Give each macOS VM its own identity, also when an existing VM has none.
-    if [ "${OS}" == "macos" ] && ! grep -q '^macos_serial=' "${CONF_FILE}"; then
-        local MAC_MODEL="iMacPro1,1" MACOS_SERIAL="" MACOS_MLB="" MACADDR=""
+    if [ "${OS}" == "macos" ]; then
+        local MAC_MODEL="iMacPro1,1" MACOS_SERIAL="" MACOS_MLB="" MACADDR="" MACOS_UUID=""
         if [ "${RELEASE}" == "tahoe" ]; then
             MAC_MODEL="iMac20,1"
         fi
-        read -r MACOS_SERIAL MACOS_MLB MACADDR < <(generate_macos_identity "${MAC_MODEL}")
-        echo " - Adding a unique ${MAC_MODEL} identity to ${CONF_FILE}"
-        echo "macos_serial=\"${MACOS_SERIAL}\"" >> "${CONF_FILE}"
-        echo "macos_mlb=\"${MACOS_MLB}\"" >> "${CONF_FILE}"
-        if ! grep -q '^macaddr=' "${CONF_FILE}"; then
-            echo "macaddr=\"${MACADDR}\"" >> "${CONF_FILE}"
+        read -r MACOS_SERIAL MACOS_MLB MACADDR MACOS_UUID < <(generate_macos_identity "${MAC_MODEL}")
+        if ! grep -q '^macos_serial=' "${CONF_FILE}"; then
+            echo " - Adding a unique ${MAC_MODEL} identity to ${CONF_FILE}"
+            echo "macos_serial=\"${MACOS_SERIAL}\"" >> "${CONF_FILE}"
+            echo "macos_mlb=\"${MACOS_MLB}\"" >> "${CONF_FILE}"
+            if ! grep -q '^macaddr=' "${CONF_FILE}"; then
+                echo "macaddr=\"${MACADDR}\"" >> "${CONF_FILE}"
+            fi
+        fi
+        if ! grep -q '^macos_uuid=' "${CONF_FILE}"; then
+            echo " - Adding a unique Hardware UUID to ${CONF_FILE}"
+            echo "macos_uuid=\"${MACOS_UUID}\"" >> "${CONF_FILE}"
         fi
     fi
     echo -e "\nTo start your $(pretty_name "${OS}") virtual machine run:"
