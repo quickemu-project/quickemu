@@ -1413,7 +1413,7 @@ function configure_storage() {
     fi
 
     if [ "${macos_release}" == "tahoe" ] && [ "${DISK_USED}" != "yes" ]; then
-        echo " - Setup:    When Setup Assistant stops on a spinner after \"Update Mac Automatically\", setup is complete. Send the power button with \`quickemu --vm ${VM} --monitor-cmd system_powerdown\`, or restart the VM."
+        echo " - Setup:    When Setup Assistant stops on a spinner after \"Update Mac Automatically\", setup is complete. Send the power button with \`quickemu --vm $(printf '%q' "${VM}") --monitor-cmd system_powerdown\`, or restart the VM."
     fi
 }
 
