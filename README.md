@@ -67,13 +67,13 @@ Each release installed on an AMD Linux host with KVM. See the [macOS guide](http
 
 | Release | Installs (tested version) | Apple ID sign-in | Known issue |
 | --- | --- | --- | --- |
-| Mojave | Yes (10.14.4) | Untested | Keyboard Setup Assistant at first login |
-| Catalina | Yes (10.15.7) | Untested | Keyboard Setup Assistant at first login |
+| Mojave | Yes (10.14.4) | Untested | Keyboard Setup Assistant at first login, power button ignored |
+| Catalina | Yes (10.15.7) | Untested | Keyboard Setup Assistant at first login, power button ignored |
 | Big Sur | Yes (11.7.11) | Untested | Keyboard Setup Assistant at first login |
 | Monterey | Yes (12.7.6) | Untested | Keyboard Setup Assistant at first login |
 | Ventura | Yes (13.7.8) | Untested | Keyboard Setup Assistant at first login |
 | Sonoma | Yes (14.8.9) | Untested | "Creating account" can hang |
-| Sequoia | Yes (15.8.4) | Untested | Keyboard Setup Assistant at first login |
+| Sequoia | Yes (15.8.4) | Untested | Power button ignored with OpenCore v0.4.0 |
 | Tahoe | Yes (26.7.4) | Untested | Setup Assistant spinner, power button ignored with OpenCore v0.4.0 |
 
 <!-- tailor:social-stats:start -->

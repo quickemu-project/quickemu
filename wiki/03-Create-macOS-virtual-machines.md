@@ -180,16 +180,16 @@ Tested on an AMD Linux host with KVM. Every release installed, SIP was on, and t
 
 | Release | Tested version | Display | Network | USB | Audio | Apple ID | App Store | Known issues |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mojave | 10.14.4 | 1920x1080 | Works | UHCI | `usb-audio` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
-| Catalina | 10.15.7 | 1920x1080 | Works | UHCI | `usb-audio` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+| Mojave | 10.14.4 | 1920x1080 | Works | UHCI | `usb-audio` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [power button](#mojave-and-catalina-the-power-button-does-nothing) |
+| Catalina | 10.15.7 | 1920x1080 | Works | UHCI | `usb-audio` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [power button](#mojave-and-catalina-the-power-button-does-nothing) |
 | Big Sur | 11.7.11 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
 | Monterey | 12.7.6 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
 | Ventura | 13.7.8 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
 | Sonoma | 14.8.9 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [Creating account hang](#sonoma-creating-account-can-hang) |
-| Sequoia | 15.8.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [power button](#tahoe-the-power-button-does-nothing-with-the-current-opencore-image) (probably, untested) |
-| Tahoe | 26.7.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Setup Assistant spinner](#tahoe-setup-assistant-stops-on-a-spinner), [power button](#tahoe-the-power-button-does-nothing-with-the-current-opencore-image), [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
+| Sequoia | 15.8.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [power button](#sequoia-and-tahoe-the-power-button-does-nothing-with-the-current-opencore-image) |
+| Tahoe | 26.7.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Setup Assistant spinner](#tahoe-setup-assistant-stops-on-a-spinner), [power button](#sequoia-and-tahoe-the-power-button-does-nothing-with-the-current-opencore-image), [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
 
-In a later run with OpenCore v0.4.0 (the image that `quickget` uses now), Sonoma installed 5 of 5 times and Tahoe ran through Setup Assistant 5 of 5 times. For USB and audio details, see the USB bullet above and [Audio support](#audio-support).
+Every release boots with OpenCore v0.4.0, the image that `quickget` uses now. Big Sur, Monterey, Ventura and Sequoia installed with it at 1920x1200, Mojave and Catalina booted their installed disks, Sonoma installed 5 of 5 times, and Tahoe ran through Setup Assistant 5 of 5 times. For USB and audio details, see the USB bullet above and [Audio support](#audio-support).
 
 ## Audio support
 
@@ -292,17 +292,23 @@ quickemu --vm <vm>.conf --monitor-cmd system_reset
 
 The login screen appears about 18 to 20 seconds later and the account works. `quickemu` prints this hint when it starts a new Tahoe VM. When the VM is already running, `--monitor-cmd` also opens a SPICE viewer window.
 
-## Tahoe: the power button does nothing with the current OpenCore image
+## Sequoia and Tahoe: the power button does nothing with the current OpenCore image
 
-With OpenCore v0.4.0, `quickemu --vm <vm>.conf --monitor-cmd system_powerdown` has no effect on Tahoe. The image hides the hypervisor flag on Sequoia and Tahoe (see [Apple ID Login](#apple-id-login)). macOS then treats the guest as a real Mac and ignores the short power-button press that QEMU sends. Sonoma and earlier are not affected (tested on Sonoma 14.8.9). Sequoia probably has the same problem, but this is untested.
+With OpenCore v0.4.0, `quickemu --vm <vm>.conf --monitor-cmd system_powerdown` has no effect on Sequoia and Tahoe. The image hides the hypervisor flag on these releases (see [Apple ID Login](#apple-id-login)). macOS then treats the guest as a real Mac and ignores the short power-button press that QEMU sends. Big Sur, Monterey, Ventura and Sonoma shut down normally.
 
-Workaround: shut down from the Apple menu inside the guest. At the desktop, you can also shut down from the host. This shut Tahoe down in 35 seconds with no dialog (tested once).
+Workaround: shut down from the Apple menu inside the guest. At the desktop, you can also shut down from the host. This shut Sequoia down in 15 seconds and Tahoe in 35 seconds, with no dialog.
 
 ``` shell
 quickemu --vm <vm>.conf --monitor-cmd "sendkey ctrl-alt-meta_l-power 2000"
 ```
 
 At the Setup Assistant spinner, use `system_reset` instead (see above). There the key combination opens a dialog that ignores input.
+
+## Mojave and Catalina: the power button does nothing
+
+`quickemu --vm <vm>.conf --monitor-cmd system_powerdown` has no effect on Mojave and Catalina, and macOS logs no power-button event. The cause is unknown. It is not the hidden hypervisor flag, which the image sets only on Sequoia and Tahoe.
+
+Workaround: shut down from the Apple menu inside the guest.
 
 ## All releases: Keyboard Setup Assistant opens at the first login
 
