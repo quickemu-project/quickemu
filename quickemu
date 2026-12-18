@@ -459,6 +459,8 @@ function efi_vars() {
     if [ ! -e "${VARS_OUT}" ]; then
         if [ -e "${VARS_IN}" ]; then
             cp "${VARS_IN}" "${VARS_OUT}"
+            # Templates from read-only stores, such as the Nix store, copy as read-only.
+            chmod u+w "${VARS_OUT}"
         else
             echo "ERROR! ${VARS_IN} was not found. Please install edk2."
             exit 1

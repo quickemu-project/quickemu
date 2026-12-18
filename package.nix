@@ -80,7 +80,6 @@ stdenv.mkDerivation (finalAttrs: {
           -e '/OVMF_CODE_4M.qcow2/s|$| "${OVMF.firmware}","${OVMF.variables}"|' \
         ''
       } \
-      -e '/cp "''${VARS_IN}" "''${VARS_OUT}"/a chmod +w "''${VARS_OUT}"' \
       -e 's/Icon=.*qemu.svg/Icon=qemu/' \
       quickemu
   '';
