@@ -1176,8 +1176,7 @@ function configure_opencore() {
         exit 1
     fi
 
-    local RAW="${VMDIR}/OpenCore.raw"
-    local PLIST="${VMDIR}/config.plist"
+    local TMP=""
     local X_RES="1920"
     local Y_RES="1080"
     if [ -n "${width}" ] && [ -n "${height}" ]; then
@@ -1185,19 +1184,26 @@ function configure_opencore() {
         Y_RES="${height}"
     fi
 
+    # Use per-launch temporary files, so two launches cannot mix their files.
+    if ! TMP=$(mktemp -d "${VMDIR}/.opencore.XXXXXX"); then
+        echo "ERROR! Unable to create a temporary directory in ${VMDIR}."
+        exit 1
+    fi
     # The EFI partition starts at 1 MiB in the OpenCore image.
-    if "${QEMU_IMG}" convert -O raw "${MAC_BOOTLOADER}" "${RAW}" &&
-        mcopy -n -i "${RAW}@@1M" ::/EFI/OC/config.plist "${PLIST}" &&
-        sed -i "/<key>Resolution<\/key>/{n;s|<string>.*</string>|<string>${X_RES}x${Y_RES}@32</string>|}" "${PLIST}" &&
-        mcopy -o -i "${RAW}@@1M" "${PLIST}" ::/EFI/OC/config.plist &&
-        "${QEMU_IMG}" convert -O qcow2 "${RAW}" "${MAC_BOOTLOADER}.new"; then
-        mv "${MAC_BOOTLOADER}.new" "${MAC_BOOTLOADER}"
+    if "${QEMU_IMG}" convert -O raw "${MAC_BOOTLOADER}" "${TMP}/OpenCore.raw" &&
+        mcopy -n -i "${TMP}/OpenCore.raw@@1M" ::/EFI/OC/config.plist "${TMP}/config.plist" &&
+        { grep -q "<key>Resolution</key>" "${TMP}/config.plist" ||
+            echo "WARNING! The OpenCore config has no Resolution key, so the macOS resolution is unchanged."; } &&
+        sed -i "/<key>Resolution<\/key>/{n;s|<string>.*</string>|<string>${X_RES}x${Y_RES}@32</string>|}" "${TMP}/config.plist" &&
+        mcopy -o -i "${TMP}/OpenCore.raw@@1M" "${TMP}/config.plist" ::/EFI/OC/config.plist &&
+        "${QEMU_IMG}" convert -O qcow2 "${TMP}/OpenCore.raw" "${TMP}/OpenCore.qcow2" &&
+        mv "${TMP}/OpenCore.qcow2" "${MAC_BOOTLOADER}"; then
+        rm -rf "${TMP}"
     else
-        rm -f "${RAW}" "${PLIST}" "${MAC_BOOTLOADER}.new"
+        rm -rf "${TMP}"
         echo "ERROR! Failed to write the OpenCore config to ${MAC_BOOTLOADER}."
         exit 1
     fi
-    rm -f "${RAW}" "${PLIST}"
 }
 
 function configure_os_quirks() {
