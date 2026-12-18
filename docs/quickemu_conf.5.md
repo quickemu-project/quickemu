@@ -42,6 +42,7 @@ macaddr=""
 macos_mlb=""
 macos_release=""
 macos_serial=""
+macos_uuid=""
 macos_verbose="off"
 network=""
 port_forwards=()
@@ -104,6 +105,11 @@ macos_release="catalina"
   address in user, restrict and bridge networking. `quickget` writes `macos_serial`,
   `macos_mlb` and `macaddr` for macOS VMs. Without these keys, the VM
   uses the shared identity of the OpenCore image.
+- `macos_uuid` sets the `SystemUUID` in the OpenCore config at each
+  launch. macOS reports a Hardware UUID that it derives from this value,
+  so the two values differ. `quickget` writes `macos_uuid` for macOS
+  VMs. Without this key, the VM uses the shared `SystemUUID` of the
+  OpenCore image.
 
 The default Windows 11 configuration looks like this:
 

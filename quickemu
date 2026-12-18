@@ -1241,6 +1241,13 @@ function configure_opencore() {
     elif [ -n "${macos_serial}" ] || [ -n "${macos_mlb}" ]; then
         echo "WARNING! A macOS identity needs macos_serial, macos_mlb and macaddr. Using the shared identity."
     fi
+    if [ -n "${macos_uuid}" ]; then
+        if [[ ! "${macos_uuid}" =~ ^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$ ]]; then
+            echo "ERROR! macos_uuid='${macos_uuid}' must be an upper-case UUID."
+            exit 1
+        fi
+        IDENTITY+=(-e "/<key>SystemUUID<\/key>/{n;s|<string>.*</string>|<string>${macos_uuid}</string>|}")
+    fi
 
     # Use per-launch temporary files, so two launches cannot mix their files.
     if ! TMP=$(mktemp -d "${VMDIR}/.opencore.XXXXXX"); then
@@ -3075,6 +3082,7 @@ macaddr=""
 macos_mlb=""
 macos_release=""
 macos_serial=""
+macos_uuid=""
 macos_verbose="off"
 network=""
 port_forwards=()

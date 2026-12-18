@@ -33,6 +33,7 @@ macaddr=\(dq\(dq
 macos_mlb=\(dq\(dq
 macos_release=\(dq\(dq
 macos_serial=\(dq\(dq
+macos_uuid=\(dq\(dq
 macos_verbose=\(dqoff\(dq
 network=\(dq\(dq
 port_forwards=()
@@ -106,6 +107,14 @@ user, restrict and bridge networking.
 and \f[CR]macaddr\f[R] for macOS VMs.
 Without these keys, the VM uses the shared identity of the OpenCore
 image.
+.IP \(bu 2
+\f[CR]macos_uuid\f[R] sets the \f[CR]SystemUUID\f[R] in the OpenCore
+config at each launch.
+macOS reports a Hardware UUID that it derives from this value, so the
+two values differ.
+\f[CR]quickget\f[R] writes \f[CR]macos_uuid\f[R] for macOS VMs.
+Without this key, the VM uses the shared \f[CR]SystemUUID\f[R] of the
+OpenCore image.
 .PP
 The default Windows 11 configuration looks like this:
 .IP
