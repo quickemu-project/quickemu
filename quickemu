@@ -1230,6 +1230,8 @@ function configure_opencore() {
         IDENTITY=(-e "/<key>SystemSerialNumber<\/key>/{n;s|<string>.*</string>|<string>${macos_serial}</string>|}"
             -e "/<key>MLB<\/key>/{n;s|<string>.*</string>|<string>${macos_mlb}</string>|}"
             -e "/<key>ROM<\/key>/{n;s|<[a-z]*>.*</[a-z]*>|<data>${ROM}</data>|}")
+    elif [ -n "${macos_serial}" ] || [ -n "${macos_mlb}" ]; then
+        echo "WARNING! A macOS identity needs macos_serial, macos_mlb and macaddr. Using the shared identity."
     fi
 
     # Use per-launch temporary files, so two launches cannot mix their files.
