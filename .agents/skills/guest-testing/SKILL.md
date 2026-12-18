@@ -36,7 +36,7 @@ Chain `guest.py` actions with `::`, for example `guest.py VM_DIR key meta_l+spc 
 3. Add `ram="8G"` (or the size the guest needs) to `VM_DIR.conf`, because `cache.sh` does not set RAM.
 4. Start the guest: `quickemu --vm VM_DIR.conf --display none`.
 
-To get a Windows image when Microsoft blocks the host, run `quickget windows N LANGUAGE`. It downloads the Media Creation Tool ESD, which the block does not affect, and builds the ISO. Then copy the ISO, `virtio-win.iso` and `unattended.iso` from the VM directory into a cache entry `windows-N-<locale>/`, such as `windows-11-en-gb/`.
+To get a Windows image when Microsoft blocks the host, run `quickget windows N "English International"`. Use a quickget language name such as `"German"`, not a locale such as `en-gb`. It downloads the Media Creation Tool ESD, which the block does not affect, and builds the ISO in the VM directory `windows-N-English-International`. Then copy the ISO, `virtio-win.iso` and `unattended.iso` from that directory into a cache entry `windows-N-<locale>/`, such as `windows-11-en-gb/`.
 
 ## Windows
 
