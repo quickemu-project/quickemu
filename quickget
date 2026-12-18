@@ -817,8 +817,7 @@ function editions_ghostbsd() {
 
 function releases_gnomeos() {
     #shellcheck disable=SC2046,SC2005
-    # Filter out alpha/beta/rc pre-releases, keep only stable versions and nightly
-    echo "nightly" $(web_pipe "https://download.gnome.org/gnomeos/" | grep "title=" | awk -F'"' '{print $4}' | tr -d '/' | grep -E '^[0-9]+\.[0-9]+$' | sort -nr)
+    echo "nightly" $(web_pipe "https://os.gnome.org/" | grep -o 'download/stable/[0-9]*' | cut -d'/' -f3 | sort -nru)
 }
 
 function releases_guix() {
@@ -2293,17 +2292,13 @@ function get_ghostbsd() {
 
 function get_gnomeos() {
     local HASH=""
-    local ISO="gnome_os_installer_${RELEASE}.iso"
-    local URL="https://download.gnome.org/gnomeos/${RELEASE}"
-    case ${RELEASE} in
-        nightly)
-            ISO="gnome_os_installer.iso"
-            URL="https://os.gnome.org/download/latest";;
-        46.0) ISO="gnome_os_installer_46.iso";;
-        3*) ISO="gnome_os_installer.iso";;
-    esac
+    local ISO=""
+    local URL="https://os.gnome.org/download/stable/${RELEASE}/gnome_os_x86_64.iso"
+    if [ "${RELEASE}" == "nightly" ]; then
+        URL="https://os.gnome.org/download/latest/gnome_os_nightly_x86_64.iso"
+    fi
     # Process the URL redirections; required for GNOME
-    ISO=$(web_redirect "${URL}/${ISO}")
+    ISO=$(web_redirect "${URL}")
     echo "${ISO} ${HASH}"
 }
 
