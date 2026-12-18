@@ -101,7 +101,7 @@ macos_release="catalina"
   and logic board serial (MLB). When both are set with `macaddr`,
   Quickemu writes them to the OpenCore config at each launch, with the
   ROM taken from `macaddr`, and gives the network device that MAC
-  address in every network mode. `quickget` writes `macos_serial`,
+  address in user, restrict and bridge networking. `quickget` writes `macos_serial`,
   `macos_mlb` and `macaddr` for macOS VMs. Without these keys, the VM
   uses the shared identity of the OpenCore image.
 

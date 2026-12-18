@@ -252,7 +252,7 @@ For more technical details and discussion, see [GitHub Issue #1273](https://gith
 
 # Apple ID Login
 
-Apple ID sign-in fails when many VMs share one serial number, logic board serial (MLB) and MAC address. `quickget` gives each macOS VM its own `macos_serial`, `macos_mlb` and `macaddr` in the VM's `.conf` file. At each launch, `quickemu` writes the serial, the MLB and a ROM value taken from the MAC address to the OpenCore config, and gives the network device that MAC address. On Sequoia and Tahoe, the OpenCore image also hides the flag that tells macOS it runs in a VM.
+Apple ID sign-in fails when many VMs share one serial number, logic board serial (MLB) and MAC address. `quickget` gives each macOS VM its own `macos_serial`, `macos_mlb` and `macaddr` in the VM's `.conf` file. At each launch, `quickemu` writes the serial, the MLB and a ROM value taken from the MAC address to the OpenCore config, and gives the network device that MAC address. On Sequoia and Tahoe, the OpenCore image also hides the flag that tells macOS it runs in a VM. On Sonoma and earlier, the image leaves this flag unchanged.
 
 A VM that was made before this change gets its identity when you run `quickget` for it again. If you later change `macos_release` to `tahoe`, delete the `macos_serial` and `macos_mlb` lines and run `quickget` again, because Tahoe uses a different Mac model. Apple can still refuse a sign-in.
 
