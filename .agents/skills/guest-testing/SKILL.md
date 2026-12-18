@@ -63,7 +63,7 @@ Pass when all of these are true:
 
 1. Wait for the Recovery main window. On Big Sur and Catalina, open Terminal from the Utilities menu first, because those releases ignore shift+cmd+T.
 2. Run `scripts/mac-install.sh VM_DIR`.
-3. After the first reboot of `startosinstall`, the default OpenCore entry boots Recovery again. Quit QEMU (`guest.py VM_DIR quit`) and start quickemu again. The default entry is then the installer.
+3. After each reboot of `startosinstall`, the default OpenCore entry boots the installer and then the installed system. Send no keys to the picker.
 4. In Setup Assistant, pick United States. A UK region selects a British layout, and `guest.py type` then types the wrong characters.
 5. After login, close Keyboard Setup Assistant if it appears. Open Terminal through Spotlight with `Terminal.app`, because `Terminal` can match a web result first.
 
