@@ -40,6 +40,7 @@ img=""
 iso=""
 macaddr=""
 macos_release=""
+macos_verbose="off"
 network=""
 port_forwards=()
 preallocation="off"
@@ -92,6 +93,8 @@ macos_release="catalina"
     Big Sur and newer, but not previous releases.
   - And VirtIO Block Media (disks) are supported/stable in Catalina and
     newer.
+- `macos_verbose="on"` shows the verbose kernel text while macOS boots.
+  The default `off` boots to the Apple logo.
 
 The default Windows 11 configuration looks like this:
 

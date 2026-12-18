@@ -863,7 +863,9 @@ macOS \f[CR]mojave\f[R], \f[CR]catalina\f[R], \f[CR]big\-sur\f[R],
 \f[CR]monterey\f[R], \f[CR]ventura\f[R] and \f[CR]sonoma\f[R] are
 supported.
 .IP \(bu 2
-Use cursor keys and enter key to select the \f[B]macOS Base System\f[R]
+Use cursor keys and enter key to select the \f[B]macOS Base System\f[R].
+The picker starts the default entry after 5 seconds, and any key stops
+the countdown.
 .IP \(bu 2
 From \f[B]macOS Utilities\f[R]
 .RS 2
@@ -975,6 +977,10 @@ Sur and newer, but not previous releases.
 And VirtIO Block Media (disks) are supported/stable in Catalina and
 newer.
 .RE
+.IP \(bu 2
+\f[CR]macos_verbose=\(dqon\(dq\f[R] shows the verbose kernel text while
+macOS boots.
+The default \f[CR]off\f[R] boots to the Apple logo.
 .SH macOS compatibility
 There are some considerations when running macOS via Quickemu.
 .IP \(bu 2
