@@ -18,6 +18,7 @@ mkShell {
         gnugrep
         gnused
         jq
+        mtools
         pandoc
         pciutils
         procps

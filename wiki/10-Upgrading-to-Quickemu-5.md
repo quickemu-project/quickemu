@@ -87,6 +87,14 @@ The standalone Rust `virtiofsd` must be installed. Quickemu stops before boot wh
 
 **What to do:** install `virtiofsd`. The rpm, apk and Arch packages of Quickemu now depend on it. The deb package depends on it on Debian 13, Ubuntu 24.04 and newer. Debian 12 and Ubuntu 22.04 have no `virtiofsd` package. To boot without sharing, set `public_dir="none"`. `virtiofsd` writes its output to `<vm>-virtiofsd.log` in the VM directory.
 
+## macOS guests need `mtools`
+
+**Who is affected:** hosts that run a macOS guest.
+
+Quickemu writes the display resolution to the OpenCore configuration of a macOS guest each time the VM starts. It uses `mcopy` from `mtools` to do this. Quickemu stops before boot when `mcopy` is missing.
+
+**What to do:** install `mtools`. The Quickemu packages and the Homebrew formula now depend on it. Set `width` and `height` in the VM configuration to choose the resolution. The default is 1920 x 1080.
+
 ## `usb_controller` is ignored
 
 **Who is affected:** VM configurations that set `usb_controller`, and commands or desktop shortcuts that pass `--usb-controller`.

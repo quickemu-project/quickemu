@@ -196,11 +196,9 @@ This configures the virtual GPU to support up to the specified number of display
 
 ## macOS display resolutions
 
-To set the display resolution on macOS, you will also need to install a 3rd party resolution manager in the macOS VM to get the best results. We recommended using one of the following: 
+`width` and `height` set the display resolution of a macOS guest. The default is 1920 x 1080. Quickemu writes the resolution to the OpenCore configuration each time the VM starts, so this needs `mtools` on the host.
 
-- [Resolutionator](https://manytricks.com/resolutionator)
-- [SwitchResX](https://www.madrau.com/)
-- [BetterDisplay](https://github.com/waydabber/BetterDisplay) (*requires macOS 12.4 or newer*)
+The resolution must be a mode that the OVMF firmware supports, for example 1280 x 720, 1920 x 1080, 2560 x 1440 or 3840 x 2160. With another resolution, the guest keeps the firmware mode.
 
 # File Sharing
 

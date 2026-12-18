@@ -108,5 +108,5 @@ fix(quickget): remove Athena OS (no longer getting updates)
 
 ## Key dependencies
 
-Runtime: qemu, cdrtools, curl, jq, spice-gtk, swtpm, zsync
+Runtime: qemu, cdrtools, curl, jq, mtools, spice-gtk, swtpm, zsync
 Linux-specific: OVMF (x86_64 guests), AAVMF (aarch64 guests), usbutils, mesa-demos, virtiofsd

@@ -305,6 +305,12 @@ LSB
 .UE \c
 .IP \(bu 2
 \c
+.UR https://www.gnu.org/software/mtools/
+mtools
+.UE \c
+\ (\f[I]for macOS guests\f[R])
+.IP \(bu 2
+\c
 .UR https://github.com/pciutils/pciutils
 pciutils
 .UE \c
@@ -403,14 +409,14 @@ These should be handled by dependencies in Trixie and later.
 For earlier versions (and their derivatives):
 .IP
 .EX
-sudo apt\-get install bash cabextract coreutils curl genisoimage grep jq mesa\-utils ovmf pciutils procps python3 qemu sed socat spice\-client\-gtk swtpm\-tools unzip usbutils util\-linux wimtools xrandr zsync
+sudo apt\-get install bash cabextract coreutils curl genisoimage grep jq mesa\-utils mtools ovmf pciutils procps python3 qemu sed socat spice\-client\-gtk swtpm\-tools unzip usbutils util\-linux wimtools xrandr zsync
 .EE
 .SS Install requirements on Fedora hosts
 These are handled natively for Fedora 41 on.
 For earlier versions:
 .IP
 .EX
-sudo dnf install bash cabextract coreutils curl edk2\-tools genisoimage grep jq mesa\-demos pciutils procps python3 qemu sed socat spice\-gtk\-tools swtpm unzip usbutils util\-linux uuidgen\-runtime wimlib\-utils xrandr zsync
+sudo dnf install bash cabextract coreutils curl edk2\-tools genisoimage grep jq mesa\-demos mtools pciutils procps python3 qemu sed socat spice\-gtk\-tools swtpm unzip usbutils util\-linux uuidgen\-runtime wimlib\-utils xrandr zsync
 .EE
 .SS Install requirements on Gentoo
 Please note that you may have to use \f[CR]sys\-firmware/edk2\f[R]
@@ -428,6 +434,7 @@ sudo emerge \-\-ask \-\-noreplace app\-emulation/qemu \(rs
  sys\-apps/grep \(rs
  x11\-apps/mesa\-progs \(rs
  app\-misc/jq \(rs
+ sys\-fs/mtools \(rs
  sys\-apps/pciutils \(rs
  sys\-process/procps \(rs
  app\-cdr/cdrtools \(rs
@@ -452,7 +459,7 @@ To run Quickemu from a clone of the repository instead, install the same
 requirements as the Homebrew formula:
 .IP
 .EX
-brew install bash cabextract cdrtools coreutils gnu\-sed grep jq python qemu socat swtpm wimlib zsync
+brew install bash cabextract cdrtools coreutils gnu\-sed grep jq mtools python qemu socat swtpm wimlib zsync
 .EE
 .PP
 Quickemu needs the GNU versions of coreutils, \f[CR]sed\f[R] and
