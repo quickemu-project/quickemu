@@ -114,6 +114,7 @@ There are some considerations when running macOS via Quickemu.
     -   Sonoma
     -   Sequoia
     -   Tahoe
+-   New macOS VMs boot with System Integrity Protection (SIP) on. An existing VM keeps its `OpenCore.qcow2` and its SIP setting until you run `quickget` for it again.
 -   The host CPU must support these features for hardware acceleration:
 
     | macOS release (`quickget` name) | Required host CPU features |
