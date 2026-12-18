@@ -230,7 +230,6 @@ Further information is available from the project
 - `slackware` (Slackware)
 - `slax` (Slax)
 - `slint` (Slint)
-- `slitaz` (SliTaz)
 - `solus` (Solus)
 - `sparkylinux` (SparkyLinux)
 - `spirallinux` (SpiralLinux)

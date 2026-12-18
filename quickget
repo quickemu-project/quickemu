@@ -108,7 +108,6 @@ function os_info() {
         slackware)        INFO="Slackware|-|http://www.slackware.com/|Advanced Linux operating system, designed with the twin goals of ease of use and stability as top priorities.";;
         slax)             INFO="Slax|-|https://www.slax.org/|Compact, fast, and modern Linux operating system that combines sleek design with modular approach. With the ability to run directly from a USB flash drive without the need for installation, Slax is truly portable and fits easily in your pocket.";;
         slint)            INFO="Slint|-|https://slint.fr/|Slint is an easy-to-use, versatile, blind-friendly Linux distribution for 64-bit computers. Slint is based on Slackware and borrows tools from Salix. Maintainer: Didier Spaier.";;
-        slitaz)           INFO="SliTaz|-|https://www.slitaz.org/en/|Simple, fast and low resource Linux OS for servers & desktops.";;
         solus)            INFO="Solus|-|https://getsol.us/|Designed for home computing. Every tweak enables us to deliver a cohesive computing experience.";;
         sparkylinux)      INFO="SparkyLinux|-|https://sparkylinux.org/|Fast, lightweight and fully customizable operating system which offers several versions for different use cases.";;
         spirallinux)      INFO="SpiralLinux|-|https://spirallinux.github.io/|Selection of Linux spins built from Debian GNU/Linux, with a focus on simplicity and out-of-the-box usability across all the major desktop environments.";;
@@ -539,7 +538,6 @@ function os_support() {
     slackware \
     slax \
     slint \
-    slitaz \
     solus \
     sparkylinux \
     spirallinux \
@@ -1099,11 +1097,6 @@ function editions_slax() {
 
 function releases_slint() {
     echo "15.0-10"
-}
-
-function releases_slitaz() {
-    #shellcheck disable=SC2046,SC2005
-    echo $(web_pipe "https://mirror.slitaz.org/iso/rolling/" | grep "class='iso'" | cut -d"'" -f4 | cut -d'-' -f3- | grep iso | cut -d'.' -f1 | sort -u)
 }
 
 function releases_solus() {
@@ -1795,11 +1788,6 @@ EOF
                 ;;
             slint)
                 echo "disk_size=\"50G\"" >> "${CONF_FILE}"
-                ;;
-            slitaz)
-                echo "boot=\"legacy\"" >> "${CONF_FILE}"
-                echo "disk_size=\"4G\"" >> "${CONF_FILE}"
-                echo "ram=\"512M\"" >> "${CONF_FILE}"
                 ;;
             ubuntu-server)
                 # 22.04+ fails on LVM build if disk size is < 10G
@@ -2823,14 +2811,6 @@ function get_slint() {
     local URL="https://slackware.uk/slint/x86_64/slint-${MAJ_VER}/iso"
     HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f4)
     echo "${URL}/${ISO}" "${HASH}"
-}
-
-function get_slitaz() {
-    local HASH=""
-    local ISO="slitaz-rolling-${RELEASE}"
-    local URL="http://mirror.slitaz.org/iso/rolling"
-    HASH=$(web_pipe "${URL}/${ISO}.md5" | cut -d' ' -f1)
-    echo "${URL}/${ISO}.iso ${HASH}"
 }
 
 function get_solus() {
