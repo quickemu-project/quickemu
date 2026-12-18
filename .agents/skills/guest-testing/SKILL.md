@@ -14,6 +14,8 @@ Install a macOS or Windows guest without a display, drive it from the host, and 
 - Run every guest with `--display none`. Judge progress by screendumps (`guest.py VM_DIR shot FILE.png`), never by desktop screenshots.
 - Keep VM directory paths short. QMP and the guest agent use UNIX sockets in the VM directory, and a socket path is limited to 108 bytes on Linux and 104 bytes on macOS.
 - On NixOS, run `.direnv/bin/quickemu` from the dev shell (`nix develop`). After a change to `quickemu`, run `direnv reload` to update it.
+- Count running guests with `pgrep -f` on the QEMU binary path, for example `pgrep -f '^/nix/store/.*qemu-system'`. On Linux, quickemu renames the QEMU process, so `pgrep -c qemu-system` reads 0, and an unanchored `pgrep -f qemu-system` also matches your own shell.
+- Run non-interactive scripts with `env -u BASH_ENV`. The `BASH_ENV` start-up file resets `PATH`, so a `PATH` wrapper, such as a test QEMU, is lost.
 
 ## Scripts
 
@@ -62,7 +64,7 @@ Pass when all of these are true:
 ## macOS
 
 1. Wait for the Recovery main window. On Big Sur, Catalina and Mojave, open Terminal from the Utilities menu first, because those releases ignore shift+cmd+T.
-2. Run `scripts/mac-install.sh VM_DIR`.
+2. Run `scripts/mac-install.sh VM_DIR`. When `startosinstall` exits with error 303, run the script once more. Error 303 is an Apple transient, and the retry passes.
 3. After each reboot of `startosinstall`, the default OpenCore entry boots the installer and then the installed system. Send no keys to the picker.
 4. In Setup Assistant, pick United States. A UK region selects a British layout, and `guest.py type` then types the wrong characters.
 5. After login, close Keyboard Setup Assistant if it appears. Open Terminal through Spotlight with `Terminal.app`, because `Terminal` can match a web result first.
