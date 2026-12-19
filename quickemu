@@ -1739,6 +1739,10 @@ function configure_ports() {
 
     if [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; then
         SPICE="disable-ticketing=on"
+        # UTM's macOS agent does not handle mouse events. Keep using the USB tablet.
+        if [ -n "${MACOS_TOOLS}" ]; then
+            SPICE+=",agent-mouse=off"
+        fi
 
         if [ "${display}" == "spice-app" ]; then
             # spice-app uses QEMU's built-in viewer with GL support
@@ -2170,12 +2174,12 @@ function vm_boot() {
     # shellcheck disable=SC2054
     args+=(-device virtio-rng-pci,rng=rng0 -object rng-random,id=rng0,filename=/dev/urandom)
 
-    # macOS doesn't support SPICE. USB redirection and smartcard passthrough
+    # macOS hosts do not support SPICE. USB redirection and smartcard passthrough
     # via SPICE need a SPICE display.
     if [ "${OS_KERNEL}" == "Linux" ] && \
         { [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; }; then
         # USB redirection also needs a QEMU build with the spicevmc chardev
-        if ${QEMU} -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'; then
+        if has_spicevmc; then
             # shellcheck disable=SC2054
             args+=(-device "${USB_HOST_PASSTHROUGH_CONTROLLER}",id=spicepass
                 -chardev spicevmc,id=usbredirchardev1,name=usbredir
@@ -2423,6 +2427,17 @@ function vm_boot() {
         # shellcheck disable=SC2054,SC2206
         args+=(-device ${MAC_DISK_DEV},drive=SystemDisk
             -drive id=SystemDisk,if=none,format=${disk_format},file="${disk_img}",${DRIVE_OPTIMISATIONS} ${STATUS_QUO})
+
+        if [ "${display}" == "spice" ] && [ -f "${MACOS_TOOLS}" ]; then
+            if printf '%s  %s\n' '7f075ba9f17120278e3c7cbfece82cb442fb37fb5d329ed69be475abf88f7aeb' "${MACOS_TOOLS}" | sha256sum --check --status; then
+                echo " - SPICE:    Install spice-vdagent once from GUEST TOOLS in macOS to share the clipboard."
+                # shellcheck disable=SC2054
+                args+=(-device virtio-blk-pci,drive=GuestTools
+                    -drive id=GuestTools,if=none,format=raw,readonly=on,file="${MACOS_TOOLS}")
+            else
+                echo " - WARNING!  Skipping ${MACOS_TOOLS}: SHA-256 verification failed."
+            fi
+        fi
     elif [ "${guest_os}" == "kolibrios" ]; then
         # shellcheck disable=SC2054,SC2206
         args+=(-device ahci,id=ahci
@@ -2784,7 +2799,7 @@ function usage() {
     echo "  --cpu-pinning                     : Choose which host cores correspond to which guest cores."
     echo "  --delete-disk                     : Delete the disk image and EFI variables"
     echo "  --delete-vm                       : Delete the entire VM and its configuration"
-    echo "  --display                         : Select display backend. 'gtk' (default), 'sdl', 'cocoa', 'none', 'spice' or 'spice-app'"
+    echo "  --display                         : Select display backend. 'gtk' (default on Linux, 'spice' for supported macOS guests), 'sdl', 'cocoa', 'none', 'spice' or 'spice-app'"
     echo "  --fullscreen                      : Starts VM in full screen mode (Ctl+Alt+f to exit)"
     echo "  --ignore-msrs-always              : Configure KVM to always ignore unhandled machine-specific registers"
     echo "  --ignore-tsc-warning              : Skip TSC stability warning for macOS VMs on AMD"
@@ -2818,6 +2833,21 @@ function usage() {
     echo "  --version                         : Print version"
 }
 
+function has_spicevmc() {
+    "${QEMU}" -machine none -chardev help 2>/dev/null | grep -q '^[[:space:]]*spicevmc[[:space:]]*$'
+}
+
+function supports_local_spice() {
+    local devices
+    has_spicevmc || return 1
+    "${QEMU}" -audiodev help 2>&1 | grep -qx spice || return 1
+    # vm_boot adds these devices to local SPICE displays for recent macOS guests.
+    devices=$("${QEMU}" -device help 2>/dev/null)
+    [[ ${devices} == *'"virtio-serial-pci"'* &&
+       ${devices} == *'"nec-usb-xhci"'* && ${devices} == *'"usb-redir"'* &&
+       ${devices} == *'"pci-ohci"'* && ${devices} == *'"usb-ccid"'* ]]
+}
+
 function display_param_check() {
     # Braille support requires SDL. Override $display if braille was requested.
     if [ -n "${BRAILLE}" ]; then
@@ -2829,7 +2859,7 @@ function display_param_check() {
     # Fallback to SDL if GTK display is not available
     if [ "${display}" == "gtk" ]; then
         if ! "${QEMU}" -display help 2>&1 | grep -q "^gtk$"; then
-            echo " - NOTE: GTK display not available, falling back to SDL"
+            GTK_FALLBACK="yes"
             display="sdl"
         fi
     fi
@@ -3081,7 +3111,10 @@ cpu_model=""
 disk_format="${disk_format:-qcow2}"
 disk_img="${disk_img:-}"
 disk_size="${disk_size:-16G}"
-display="${display:-gtk}"
+display="${display:-}"
+CLI_DISPLAY=""
+CLI_VIEWER=""
+GTK_FALLBACK=""
 extra_args="${extra_args:-}"
 fixed_iso=""
 floppy=""
@@ -3224,6 +3257,7 @@ else
                 shift;;
             -display|--display)
                 SHORTCUT_OPTIONS+="--display ${2} "
+                CLI_DISPLAY="${2}"
                 display="${2}"
                 display_param_check
                 shift 2;;
@@ -3271,6 +3305,7 @@ else
                 shift 2;;
             -viewer|--viewer)
                 SHORTCUT_OPTIONS+="--viewer ${2} "
+                CLI_VIEWER="${2}"
                 viewer="${2}"
                 shift 2;;
             -width|--width)
@@ -3506,11 +3541,35 @@ if [ -n "${usb_controller:-}" ]; then
     echo " - WARNING! usb_controller is ignored: Quickemu chooses the USB controller. Remove the usb_controller line from ${VM}"
 fi
 
+MACOS_TOOLS=""
+if [[ ${OS_KERNEL} == Linux && ${ARCH_VM} == x86_64 && ${guest_os,,} == macos &&
+      ${macos_release} =~ ^(ventura|sonoma|sequoia|tahoe)$ ]]; then
+    # Honour CLI choices after reading the config and resolving the guest's QEMU binary.
+    display="${CLI_DISPLAY:-${display}}"
+    viewer="${CLI_VIEWER:-${viewer}}"
+    MACOS_TOOLS="${VMDIR}/utm-guest-tools-macos-0.22.1-2.img"
+    # Do not reconnect the clipboard when the user requests a different display.
+    if [[ -n ${VM_PID} && -r ${VMDIR}/${VMNAME}.spice && ( ${display} == gtk || ${display} == sdl ) ]]; then
+        echo " - NOTE: Restart the VM to switch from SPICE to ${display^^}."
+        viewer="none"
+    fi
+fi
+viewer_param_check
+if [[ -n ${MACOS_TOOLS} && -z ${display} && -z ${VM_PID} && ${ACCESS:-local} == local && ${viewer} != none ]] && supports_local_spice; then
+    display="spice"
+    if ! "${QEMU}" -display help 2>&1 | grep -qx egl-headless; then
+        gl="off"
+    fi
+fi
+display="${display:-gtk}"
 display_param_check
+# Only report a fallback if SDL is still selected after loading the VM config.
+if [ "${GTK_FALLBACK}" == "yes" ] && [ "${display}" == "sdl" ]; then
+    echo " - NOTE: GTK display not available, falling back to SDL"
+fi
 ports_param_check
 sound_card_param_check
 tpm_param_check
-viewer_param_check
 fileshare_param_check
 
 if [ -z "${VM_PID}" ]; then

@@ -2494,6 +2494,24 @@ function generate_id() {
     echo "${macRecoveryID}"
 }
 
+# Keep failures in the optional installer separate from the macOS download.
+function get_macos_spice_tools() {
+    local image="utm-guest-tools-macos-0.22.1-2.img"
+    local hash="sha256:7f075ba9f17120278e3c7cbfece82cb442fb37fb5d329ed69be475abf88f7aeb"
+    local tmp
+    if [ -f "${VM_PATH}/${image}" ] && (check_hash "${image}" "${hash}"); then
+        return 0
+    fi
+    echo "Downloading macOS SPICE guest tools"
+    tmp=$(mktemp "${VM_PATH}/${image}.XXXXXX") || return 1
+    (
+        trap 'rm -f "${tmp}"' EXIT
+        web_get "https://github.com/utmapp/vd_agent/releases/download/v0.22.1-2/${image}" "${VM_PATH}" "${tmp##*/}"
+        check_hash "${tmp##*/}" "${hash}"
+        mv "${tmp}" "${VM_PATH}/${image}"
+    )
+}
+
 function get_macos() {
     local appleSession=""
     local info=""
@@ -2623,6 +2641,9 @@ function get_macos() {
         web_get "https://github.com/kholia/OSX-KVM/raw/${OSX_KVM_COMMIT}/OVMF_CODE.fd" "${VM_PATH}"
         if [ ! -e "${VM_PATH}/OVMF_VARS-1920x1080.fd" ]; then
             web_get "https://github.com/kholia/OSX-KVM/raw/${OSX_KVM_COMMIT}/OVMF_VARS-1920x1080.fd" "${VM_PATH}"
+        fi
+        if [[ ${HOST_OS} == Linux && ${ARCH} == amd64 && ${RELEASE} =~ ^(ventura|sonoma|sequoia|tahoe)$ ]]; then
+            get_macos_spice_tools || echo " - WARNING! Continuing without macOS SPICE guest tools."
         fi
     fi
     make_vm_config RecoveryImage.img
