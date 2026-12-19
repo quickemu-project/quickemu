@@ -144,7 +144,7 @@ USB passthrough does not work on macOS hosts. Tested on a Mac mini M2 Pro with m
 
 - As a normal user, QEMU attaches the devices, but macOS keeps its drivers and the devices fail in the guest (`can't set config #1, error -32`).
 - As root, macOS releases the devices, but a keyboard produced no input and a storage device still failed.
-- `usb_devices` calls `lsusb`, which macOS lacks. quickemu reports each device as not found and boots without passthrough.
+- quickemu ignores `usb_devices` on macOS hosts, says so in one line, and boots without passthrough.
 
 ## Troubleshooting
 

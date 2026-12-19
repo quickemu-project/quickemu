@@ -321,6 +321,10 @@ function configure_usb() {
 
     # Have any USB devices been requested for pass-through?
     if (( ${#usb_devices[@]} )); then
+        if [ "${OS_KERNEL}" == "Darwin" ]; then
+            echo " - USB:      Host pass-through is not supported on macOS hosts. Ignoring usb_devices."
+            return
+        fi
         echo " - USB:      Host pass-through requested:"
         for DEVICE in "${usb_devices[@]}"; do
             VENDOR_ID=$(echo "${DEVICE}" | cut -d':' -f1)
