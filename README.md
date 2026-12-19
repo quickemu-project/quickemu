@@ -63,7 +63,7 @@ required to run the virtual machines.
 
 ### macOS releases
 
-Each release installed on an AMD Linux host with KVM. See the [macOS guide](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#tested-releases) for the full table and the [known issues](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#known-issues).
+Each release installed on AMD and Intel Linux hosts with KVM. See the [macOS guide](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#tested-releases) for the full table and the [known issues](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#known-issues).
 
 | Release | Installs (tested version) | Apple ID sign-in | Known issue |
 | --- | --- | --- | --- |

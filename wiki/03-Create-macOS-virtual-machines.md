@@ -176,7 +176,7 @@ There are some considerations when running macOS via Quickemu.
 
 ## Tested releases
 
-Tested on an AMD Linux host with KVM. Every release installed, SIP was on, and the guest network worked (HTTP 200). The guest CPU shows as "Intel Core Processor (Skylake)". The Mac model for each release is in the Mac model table above. The host CPU requirements and the guest CPU model are in the CPU tables above.
+Tested on AMD and Intel Linux hosts with KVM, with the same results on both. Every release installed, SIP was on, and the guest network worked (HTTP 200). The guest CPU shows as "Intel Core Processor (Skylake)" on AMD, and as the host CPU on Intel. The Mac model for each release is in the Mac model table above. The host CPU requirements and the guest CPU model are in the CPU tables above.
 
 | Release | Tested version | Display | Network | USB | Audio | Apple ID | App Store | Known issues |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
