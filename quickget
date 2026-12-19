@@ -74,6 +74,7 @@ function os_info() {
         kali)             INFO="Kali|-|https://www.kali.org/|The most advanced Penetration Testing Distribution.";;
         kanlinux)         INFO="Kan-Linux|-|https://kan-linux.org/|Concise, source-built, secure and agent-first Linux distribution built from scratch in a single monorepo with a small LiveISO footprint.";;
         kdeneon)          INFO="KDE Neon|-|https://neon.kde.org/|Latest and greatest of KDE community software packaged on a rock-solid base.";;
+        kdelinux)         INFO="KDE Linux|-|https://kde.org/linux/|A free Linux-based operating system built by KDE.";;
         kolibrios)        INFO="KolibriOS|-|https://kolibrios.org/en/|Tiny yet incredibly powerful and fast operating system.";;
         kubuntu)          INFO="Kubuntu|-|https://kubuntu.org/|Free, complete, and open-source alternative to Microsoft Windows and Mac OS X which contains everything you need to work, play, or share.";;
         linuxlite)        INFO="Linux Lite|-|https://www.linuxliteos.com/|Your first simple, fast and free stop in the world of Linux.";;
@@ -504,6 +505,7 @@ function os_support() {
     kali \
     kanlinux \
     kdeneon \
+    kdelinux \
     kolibrios \
     kubuntu \
     linuxlite \
@@ -855,6 +857,10 @@ function releases_kdeneon() {
 
 function editions_kdeneon() {
     echo desk big ko mobile
+}
+
+function releases_kdelinux() {
+    echo latest
 }
 
 function releases_kolibrios() {
@@ -2438,6 +2444,15 @@ function get_kdeneon() {
     local ISO=""
     local URL="https://files.kde.org/neon/images/${EDITION}/${RELEASE}/current"
     read -r HASH ISO <<< "$(web_pipe "${URL}/neon-${RELEASE}-${EDITION}-current.sha256sum")"
+    echo "${URL}/${ISO} ${HASH}"
+}
+
+function get_kdelinux() {
+    local HASH=""
+    local ISO=""
+    local URL="https://files.kde.org/kde-linux"
+    ISO=$(curl -s "${URL}/?C=M;O=D" | grep -o 'kde-linux_[0-9]\{12\}\.iso' | head -n1)
+    HASH=$(web_pipe "${URL}/SHA256SUMS" | grep "$ISO" | awk '{print $1}')
     echo "${URL}/${ISO} ${HASH}"
 }
 
