@@ -180,7 +180,7 @@ On Linux, Quickemu selects SPICE automatically for x86_64 guests running Ventura
 
 Install the agent once in macOS. Mounting the disk does not install it.
 
-1. Start the VM normally. In Finder, press Shift-Command-G and enter `/Volumes/GUEST TOOLS`.
+1. Start the VM normally and log in to macOS with an administrator account. In Finder, press Shift-Command-G and enter `/Volumes/GUEST TOOLS`.
 2. Open `spice-vdagent-0.22.1-2.pkg`. Choose **Continue**, then **Install** and enter your macOS administrator credentials.
 3. Close Installer. Leave the Turing Software background items enabled. The agent starts at login and shares text and images in both directions while the SPICE viewer is connected.
 
