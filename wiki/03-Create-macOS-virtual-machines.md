@@ -176,7 +176,7 @@ There are some considerations when running macOS via Quickemu.
 
 ## Share the clipboard
 
-On Linux, Quickemu selects local SPICE for x86_64 guests running Ventura, Sonoma, Sequoia or Tahoe. It uses `spicy` first, then `remote-viewer`. If QEMU lacks SPICE support or neither viewer is available, Quickemu keeps the usual GTK or SDL display. An explicit display or viewer choice still applies.
+On Linux, Quickemu selects SPICE automatically for x86_64 guests running Ventura, Sonoma, Sequoia or Tahoe with `--access local` (the default). It uses `spicy` first, then `remote-viewer`. If QEMU lacks SPICE support or neither viewer is available, Quickemu keeps the usual GTK or SDL display. With `--access remote` or `--access clientipaddress`, Quickemu does not select SPICE automatically. An explicit display or viewer choice still applies.
 
 Install the agent once in macOS. Mounting the disk does not install it.
 
