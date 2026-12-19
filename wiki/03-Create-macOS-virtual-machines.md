@@ -172,7 +172,33 @@ There are some considerations when running macOS via Quickemu.
 
     The tested sizes are in [macOS display resolutions](https://github.com/quickemu-project/quickemu/wiki/05-Advanced-quickemu-configuration#macos-display-resolutions).
 -   File sharing between guest and host uses [virtio-9p](https://wiki.qemu.org/Documentation/9psetup). File sharing is opt-in: set `public_dir` in the VM configuration or pass `--public-dir` to enable it.
--   Copy/paste via SPICE agent is **not available on macOS**.
+-   [Share the clipboard](#share-the-clipboard) on Linux with Ventura, Sonoma, Sequoia or Tahoe.
+
+## Share the clipboard
+
+On Linux, Quickemu selects local SPICE for x86_64 guests running Ventura, Sonoma, Sequoia or Tahoe. It uses `spicy` first, then `remote-viewer`. If QEMU lacks SPICE support or neither viewer is available, Quickemu keeps the usual GTK or SDL display. An explicit display or viewer choice still applies.
+
+Install the agent once in macOS. Mounting the disk does not install it.
+
+1. Start the VM normally. In Finder, press Shift-Command-G and enter `/Volumes/GUEST TOOLS`.
+2. Open `spice-vdagent-0.22.1-2.pkg`. Choose **Continue**, then **Install** and enter your macOS administrator credentials.
+3. Close Installer. Leave the Turing Software background items enabled. The agent starts at login and shares text and images in both directions while the SPICE viewer is connected.
+
+`quickget` downloads the read-only tools image for new VMs. For an existing VM or a failed download, shut down the VM and save [utm-guest-tools-macos-0.22.1-2.img](https://github.com/utmapp/vd_agent/releases/download/v0.22.1-2/utm-guest-tools-macos-0.22.1-2.img) beside `disk.qcow2`. Keep the filename. Quickemu checks the SHA-256 before attaching the image. After installation, you can remove the image while the VM is off. Quickemu does not download it at launch.
+
+To run without clipboard sharing, shut down the VM and start it with `--display gtk`. Changing the display requires a restart. Closing the SPICE viewer disconnects sharing until you reconnect.
+
+On Mojave, Catalina, Big Sur and Monterey, the package installs but both programs need a missing library, `libpcre2-8.0.dylib`. These releases keep their previous display.
+
+To remove the agent, run these commands in Terminal in the macOS guest:
+
+```sh
+launchctl bootout gui/$(id -u)/com.redhat.spice.vdagent
+sudo launchctl bootout system/com.redhat.spice.vdagentd
+sudo rm -f /Library/LaunchAgents/com.redhat.spice.vdagent.plist /Library/LaunchDaemons/com.redhat.spice.vdagentd.plist
+sudo rm -f /usr/local/bin/spice-vdagent /usr/local/bin/spice-vdagentd
+sudo pkgutil --forget com.redhat.spice.vdagent
+```
 
 ## Tested releases
 
