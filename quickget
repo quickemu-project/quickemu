@@ -2974,10 +2974,9 @@ function get_spirallinux() {
 
 function get_systemrescue() {
     local HASH=""
-    local ISO="systemrescue-${RELEASE}-amd64.iso"
-    local URL="https://sourceforge.net/projects/systemrescuecd/files/sysresccd-x86/${RELEASE}"
-    HASH=$(web_pipe "${URL}/${ISO}.sha256" | cut -d' ' -f1)
-    echo "${URL}/${ISO} ${HASH}"
+    local ISO="releases/${RELEASE}/systemrescue-${RELEASE}-amd64.iso"
+    HASH=$(web_pipe "https://www.system-rescue.org/${ISO}.sha256" | cut -d' ' -f1)
+    echo "https://fastly-cdn.system-rescue.org/${ISO} ${HASH}"
 }
 
 function get_tails() {
