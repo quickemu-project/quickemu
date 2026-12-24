@@ -2526,7 +2526,14 @@ function get_macos() {
     local MLB="00000000000000000"
     local OS_TYPE="default"
     local OPENCORE_VERSION="v0.4.0"
-    local OPENCORE_URL="https://github.com/quickemu-project/quickemu-opencore/releases/download/${OPENCORE_VERSION}"
+    local OPENCORE_SHA256="d32c0cd9faaadd0aca47da9563a15c6207faaca8e246d03c263fc13b2acec88e"
+    if [[ ${HOST_OS} == Linux && ${HOST_ARCH} == x86_64 && ${ARCH} == amd64 &&
+          ( ${OPERATION} == test || ! -e ${VM_PATH}/disk.qcow2 ) &&
+          ${RELEASE} =~ ^(catalina|10\.15|big-sur|11|monterey|12|ventura|13|sonoma|14|sequoia|15|tahoe|26)$ ]]; then
+        OPENCORE_VERSION="v0.5.1"
+        OPENCORE_SHA256="73395da1ea7649f6a9b0a1a44f20ff6cb3274e040e3dc2248c9d9dc52ff07014"
+    fi
+    local OPENCORE_URL="https://github.com/quickemu-project/quickemu-opencore/releases/download/${OPENCORE_VERSION}/OpenCore.qcow2"
 
     case ${RELEASE} in
         lion|10.7)
@@ -2601,7 +2608,8 @@ function get_macos() {
         test_result "${OS}" "${RELEASE}" "" "${downloadLink}"
         exit 0
     elif [ "${OPERATION}" == "test" ]; then
-        CHECK=$(web_check "${downloadLink}" --header "Host: oscdn.apple.com" --header "Connection: close" --header "User-Agent: InternetRecovery/1.0" --header "Cookie: AssetToken=${downloadSession}" && web_check "${OPENCORE_URL}/OpenCore.qcow2" && web_check "${OPENCORE_URL}/OpenCore.qcow2.sha256" && echo "PASS" || echo "FAIL")
+        CHECK=$(web_check "${downloadLink}" --header "Host: oscdn.apple.com" --header "Connection: close" --header "User-Agent: InternetRecovery/1.0" --header "Cookie: AssetToken=${downloadSession}" &&
+            web_check "${OPENCORE_URL}" && [[ $(web_pipe "${OPENCORE_URL}.sha256" | cut -d' ' -f1) == "${OPENCORE_SHA256}" ]] && echo "PASS" || echo "FAIL")
         test_result "${OS}" "${RELEASE}" "" "${downloadLink}" "${CHECK}"
         exit 0
     elif [ "${OPERATION}" == "download" ]; then
@@ -2632,10 +2640,16 @@ function get_macos() {
         fi
 
         echo "Downloading OpenCore & UEFI firmware"
-        # web_get resumes into an existing file, so remove any older OpenCore image
-        rm -f "${VM_PATH}/OpenCore.qcow2"
-        web_get "${OPENCORE_URL}/OpenCore.qcow2" "${VM_PATH}"
-        check_hash "OpenCore.qcow2" "sha256:$(web_pipe "${OPENCORE_URL}/OpenCore.qcow2.sha256" | cut -d' ' -f1)"
+        if [[ ! -e ${VM_PATH}/OpenCore.qcow2 && ! -L ${VM_PATH}/OpenCore.qcow2 && ! -e ${VM_PATH}/ESP.qcow2 ]]; then
+            local tmp
+            tmp=$(mktemp -d "${VM_PATH}/OpenCore.XXXXXX") || exit 1
+            (
+                trap 'rm -rf "${tmp}"' EXIT
+                web_get "${OPENCORE_URL}" "${tmp}"
+                check_hash "${tmp##*/}/OpenCore.qcow2" "sha256:${OPENCORE_SHA256}"
+                mv -n "${tmp}/OpenCore.qcow2" "${VM_PATH}/OpenCore.qcow2"
+            ) || exit 1
+        fi
         # Pin to last known-good commit; OVMF_CODE.fd was removed from master on 26 Jan 2026
         local OSX_KVM_COMMIT="da4b23b5e92c5b939568700034367e8b7649fe90"
         web_get "https://github.com/kholia/OSX-KVM/raw/${OSX_KVM_COMMIT}/OVMF_CODE.fd" "${VM_PATH}"

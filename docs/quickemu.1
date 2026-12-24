@@ -858,8 +858,8 @@ quickemu \-\-vm macos\-big\-sur.conf
 .EE
 .PP
 macOS \f[CR]mojave\f[R], \f[CR]catalina\f[R], \f[CR]big\-sur\f[R],
-\f[CR]monterey\f[R], \f[CR]ventura\f[R] and \f[CR]sonoma\f[R] are
-supported.
+\f[CR]monterey\f[R], \f[CR]ventura\f[R], \f[CR]sonoma\f[R],
+\f[CR]sequoia\f[R] and \f[CR]tahoe\f[R] are supported.
 .IP \(bu 2
 Use cursor keys and enter key to select the \f[B]macOS Base System\f[R].
 The picker starts the default entry after 5 seconds, and any key stops
@@ -996,6 +996,10 @@ Monterey
 Ventura
 .IP \(bu 2
 Sonoma
+.IP \(bu 2
+Sequoia
+.IP \(bu 2
+Tahoe
 .RE
 .IP \(bu 2
 \f[CR]quickemu\f[R] will automatically download the required \c
@@ -1012,13 +1016,24 @@ OSX\-KVM
 .UE \c
 \&.
 .IP \(bu 2
-Optimised by default.
+New x86_64 guests from Catalina to Tahoe on Linux use experimental
+Cuprum graphics.
+This requires Linux 6.13 or later and QEMU with Venus, blob resources
+and host memory on \f[CR]virtio\-vga\-gl\f[R].
+Leave Setup Assistant untouched until the driver installer restarts the
+guest.
+Cuprum relaxes System Integrity Protection and Apple Mobile File
+Integrity across the guest.
+From Sonoma onwards it also disables authenticated root and breaks the
+system seal.
+The \f[CR]cuprumoff=1\f[R] boot argument disables the driver but does
+not restore these protections.
+.IP \(bu 2
 On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer
-guests use the \f[CR]apple\-gfx\-pci\f[R] display device for Metal GPU
-acceleration.
+guests use \f[CR]apple\-gfx\-pci\f[R] for Metal acceleration.
 This is untested.
-Other hosts and releases use \f[CR]vmware\-svga\f[R], with no GPU
-acceleration.
+Guests without Cuprum or \f[CR]apple\-gfx\-pci\f[R] use
+\f[CR]vmware\-svga\f[R] without acceleration.
 .RS 2
 .IP \(bu 2
 Host CPU vendor is detected and guest CPU is optimised accordingly.

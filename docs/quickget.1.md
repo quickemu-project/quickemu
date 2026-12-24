@@ -294,8 +294,8 @@ quickget macos big-sur
 quickemu --vm macos-big-sur.conf
 ```
 
-macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura` and
-`sonoma` are supported.
+macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura`,
+`sonoma`, `sequoia` and `tahoe` are supported.
 
 - Use cursor keys and enter key to select the **macOS Base System**
 - From **macOS Utilities**
@@ -387,11 +387,23 @@ There are some considerations when running macOS via Quickemu.
   - Monterey
   - Ventura
   - Sonoma
+  - Sequoia
+  - Tahoe
 - `quickemu` will automatically download the required
   [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader from
   [quickemu-opencore](https://github.com/quickemu-project/quickemu-opencore)
   and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
-- Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
+- New x86_64 guests from Catalina to Tahoe on Linux use experimental Cuprum
+  graphics. This requires Linux 6.13 or later and QEMU with Venus, blob
+  resources and host memory on `virtio-vga-gl`. Leave Setup Assistant
+  untouched until the driver installer restarts the guest.
+  Cuprum relaxes System Integrity Protection and Apple Mobile File Integrity
+  across the guest. From Sonoma onwards it also disables authenticated root
+  and breaks the system seal. The `cuprumoff=1` boot argument disables
+  the driver but does not restore these protections.
+- On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests
+  use `apple-gfx-pci` for Metal acceleration. This is untested. Guests without
+  Cuprum or `apple-gfx-pci` use `vmware-svga` without acceleration.
   - Host CPU vendor is detected and guest CPU is optimised accordingly.
   - [VirtIO Block
     Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is

@@ -13,6 +13,12 @@ quickemu --vm macos-big-sur.conf
 
 macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura`, `sonoma`, `sequoia` and `tahoe` are supported.
 
+**Experimental graphics on Linux:** New x86_64 guests from Catalina to Tahoe use Cuprum by default. Existing VMs, Mojave and older guests, and macOS hosts keep their previous display and security settings.
+
+You need Linux 6.13 or later, a Vulkan driver, access to a render node under `/dev/dri` and QEMU with Venus, blob resources and host memory on `virtio-vga-gl`. SPICE and headless displays also need `egl-headless`. The host uses Python 3 and its standard library to contact Apple's guest agent.
+
+Quickemu relaxes System Integrity Protection (SIP) and Apple Mobile File Integrity across the guest to load the drivers. From Catalina to Ventura, it sets `csr-active-config` to `0x203`. From Sonoma to Tahoe, it sets `0xA03` and disables authenticated root. Copying the Metal bundle to the system volume for Safari breaks the system seal.
+
 -   Use cursor keys and enter key to select the **macOS Base System**.
     The picker starts the default entry after 5 seconds, and any key
     stops the countdown.
@@ -41,12 +47,20 @@ macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura`, `sonoma`, `sequoia
         **macOS Installer**
     -   On the subsequent reboots use cursor keys and enter key to
         select the disk you named
--   Once you have finished installing macOS you will be presented with
-    an the out-of-the-box first-start wizard to configure various
-    options and set up your username and password
--   On Tahoe, Setup Assistant shows a spinner after **Update Mac
-    Automatically**. Setup is complete. Restart the VM with
-    `quickemu --vm <vm>.conf --monitor-cmd system_reset`, then log in.
+-   With Cuprum, Recovery and the installer use the firmware display.
+    Leave Setup Assistant untouched on the first boot of the installed system.
+    Quickemu uses the built-in guest agent to check the kit against a SHA-256
+    digest on the host before running it. Wait for the automatic restart.
+    If installation stops, check `cuprum.log` in the VM directory on Linux.
+    If you interact with Setup Assistant before installation starts, Quickemu
+    skips Cuprum without restarting the VM or trying again. Complete setup
+    normally. On the next normal launch of Sequoia or Tahoe, Quickemu
+    re-enables the OpenCore patches it disabled for installation.
+-   On Tahoe, CuprumMetal excludes the account helper `mbsystemadministration`
+    by default because it crashed while decoding the default HEIF account picture.
+-   Complete Setup Assistant and create your account.
+-   On Tahoe without graphics acceleration, if Setup Assistant stalls after
+    **Update Mac Automatically**, restart the VM only after setup has finished.
     See [Tahoe: Setup Assistant stops on a spinner](#tahoe-setup-assistant-stops-on-a-spinner).
 -   OPTIONAL: After you have concluded the out-of-the-box wizard, you
     may want to enable the TRIM feature that the computer industry
@@ -122,7 +136,7 @@ There are some considerations when running macOS via Quickemu.
     -   Sonoma
     -   Sequoia
     -   Tahoe
--   New macOS VMs boot with System Integrity Protection (SIP) on. An existing VM keeps its `OpenCore.qcow2` and its SIP setting until you run `quickget` for it again.
+-   If the Cuprum desktop fails, add `cuprumoff=1` to the guest's OpenCore boot arguments. This disables the driver but does not restore security settings or the system seal. See [Cuprum recovery and removal](https://github.com/quickemu-project/cuprum/blob/main/docs/INSTALL.md#repair-or-remove).
 -   The host CPU must support these features for hardware acceleration:
 
     | macOS release (`quickget` name) | Required host CPU features |
@@ -154,7 +168,7 @@ There are some considerations when running macOS via Quickemu.
     | Sequoia 15 | `iMacPro1,1` | [Sequoia compatibility](https://support.apple.com/en-us/120282) |
     | Tahoe 26 | `iMac20,1` | [Tahoe compatibility](https://support.apple.com/en-us/122867) |
 -   `quickemu` will automatically download the required [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader from [quickemu-opencore](https://github.com/quickemu-project/quickemu-opencore) and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
-    -   Optimised by default. On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use the `apple-gfx-pci` display device for Metal GPU acceleration. This is untested. Other hosts and releases use `vmware-svga`, with no GPU acceleration.
+    -   On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests use `apple-gfx-pci` for Metal acceleration. This is untested. Guests without Cuprum or `apple-gfx-pci` use `vmware-svga` without acceleration.
     -   Host CPU vendor is detected, and the guest CPU is optimised accordingly.
     -   [VirtIO Block Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is used for the system disk, where supported.
     -   [VirtIO `usb-tablet`](http://philjordan.eu/osx-virt/) is used for the mouse.
@@ -202,7 +216,7 @@ sudo pkgutil --forget com.redhat.spice.vdagent
 
 ## Tested releases
 
-Tested on AMD and Intel Linux hosts with KVM, with the same results on both. Every release installed, SIP was on, and the guest network worked (HTTP 200). The guest CPU shows as "Intel Core Processor (Skylake)" on AMD, and as the host CPU on Intel. The Mac model for each release is in the Mac model table above. The host CPU requirements and the guest CPU model are in the CPU tables above.
+These tests predate Cuprum. They do not verify accelerated graphics or the automatic installation. On AMD and Intel Linux hosts with KVM, every release installed with SIP on and the guest network worked (HTTP 200). The guest CPU shows as "Intel Core Processor (Skylake)" on AMD, and as the host CPU on Intel. The Mac model for each release is in the Mac model table above. The host CPU requirements and the guest CPU model are in the CPU tables above.
 
 | Release | Tested version | Display | Network | USB | Audio | Apple ID | App Store | Known issues |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -215,7 +229,7 @@ Tested on AMD and Intel Linux hosts with KVM, with the same results on both. Eve
 | Sequoia | 15.8.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login), [power button](#sequoia-and-tahoe-the-power-button-does-nothing-with-the-current-opencore-image) |
 | Tahoe | 26.7.4 | 1920x1080 | Works | XHCI | `virtio-sound-pci` | Untested | Untested | [Setup Assistant spinner](#tahoe-setup-assistant-stops-on-a-spinner), [power button](#sequoia-and-tahoe-the-power-button-does-nothing-with-the-current-opencore-image), [Keyboard Setup Assistant](#all-releases-keyboard-setup-assistant-opens-at-the-first-login) |
 
-Every release boots with OpenCore v0.4.0, the image that `quickget` uses now. Big Sur, Monterey, Ventura and Sequoia installed with it at 1920x1200, Mojave and Catalina booted their installed disks, Sonoma installed 5 of 5 times, and Tahoe ran through Setup Assistant 5 of 5 times. For USB and audio details, see the USB bullet above and [Audio support](#audio-support).
+Every release booted in tests with OpenCore v0.4.0. Big Sur, Monterey, Ventura and Sequoia installed with it at 1920x1200, Mojave and Catalina booted their installed disks, Sonoma installed 5 of 5 times, and Tahoe ran through Setup Assistant 5 of 5 times. For USB and audio details, see the USB bullet above and [Audio support](#audio-support).
 
 ## Audio support
 
@@ -308,7 +322,9 @@ For more technical details and discussion, see [GitHub Issue #1273](https://gith
 
 ## Tahoe: Setup Assistant stops on a spinner
 
-After **Update Mac Automatically**, Setup Assistant shows a spinner that does not clear (longest wait 15 minutes). It happened on every Tahoe install and Setup Assistant run in testing. Tahoe's end-of-setup animation needs Metal, which the VM lacks. The account and the setup-done marker are already written, so setup is complete.
+This workaround applies only to guests without graphics acceleration. Do not reset a Cuprum guest or interrupt account creation.
+
+After **Update Mac Automatically**, Setup Assistant showed a spinner for up to 15 minutes in tests without Metal. The final animation needs Metal. The guest had already saved the account and marked setup as complete.
 
 Workaround: restart the VM.
 
@@ -316,11 +332,11 @@ Workaround: restart the VM.
 quickemu --vm <vm>.conf --monitor-cmd system_reset
 ```
 
-The login screen appears about 18 to 20 seconds later and the account works. `quickemu` prints this hint when it starts a new Tahoe VM. When the VM is already running, `--monitor-cmd` also opens a SPICE viewer window.
+The login screen appears about 18 to 20 seconds later and the account works. `quickemu` prints this hint for new Tahoe VMs without Cuprum. When the VM is already running, `--monitor-cmd` also opens a SPICE viewer window.
 
 ## Sequoia and Tahoe: the power button does nothing with the current OpenCore image
 
-With OpenCore v0.4.0, `quickemu --vm <vm>.conf --monitor-cmd system_powerdown` has no effect on Sequoia and Tahoe. The image hides the hypervisor flag on these releases (see [Apple ID Login](#apple-id-login)). macOS then treats the guest as a real Mac and ignores the short power-button press that QEMU sends. Big Sur, Monterey, Ventura and Sonoma shut down normally.
+With OpenCore v0.4.0, `quickemu --vm <vm>.conf --monitor-cmd system_powerdown` has no effect on Sequoia and Tahoe when OpenCore hides the hypervisor flag (see [Apple ID Login](#apple-id-login)). macOS then treats the guest as a real Mac and ignores the short power-button press that QEMU sends. Big Sur, Monterey, Ventura and Sonoma shut down normally.
 
 Workaround: shut down from the Apple menu inside the guest. At the desktop, you can also shut down from the host. This shut Sequoia down in 15 seconds and Tahoe in 35 seconds, with no dialog.
 
@@ -328,7 +344,7 @@ Workaround: shut down from the Apple menu inside the guest. At the desktop, you 
 quickemu --vm <vm>.conf --monitor-cmd "sendkey ctrl-alt-meta_l-power 2000"
 ```
 
-At the Setup Assistant spinner, use `system_reset` instead (see above). There the key combination opens a dialog that ignores input.
+For the final Tahoe spinner without graphics acceleration, see [Tahoe: Setup Assistant stops on a spinner](#tahoe-setup-assistant-stops-on-a-spinner). There the key combination opens a dialog that ignores input.
 
 ## Mojave and Catalina: the power button does nothing
 
@@ -364,7 +380,9 @@ Workaround: run the same `quickget` command again. It downloads the recovery ima
 
 # Apple ID Login
 
-Apple ID sign-in fails when many VMs share one serial number, logic board serial (MLB) and MAC address. `quickget` gives each macOS VM its own `macos_serial`, `macos_mlb` and `macaddr` in the VM's `.conf` file. At each launch, `quickemu` writes the serial, the MLB and a ROM value taken from the MAC address to the OpenCore config, and gives the network device that MAC address. On Sequoia and Tahoe, the OpenCore image also hides the flag that tells macOS it runs in a VM. On Sonoma and earlier, the image leaves this flag unchanged.
+Apple ID sign-in fails when many VMs share one serial number, logic board serial (MLB) and MAC address. `quickget` gives each macOS VM its own `macos_serial`, `macos_mlb` and `macaddr` in the VM's `.conf` file. At each launch, `quickemu` writes the serial, the MLB and a ROM value taken from the MAC address to the OpenCore config, and gives the network device that MAC address.
+
+On Sequoia and Tahoe, OpenCore normally hides the hypervisor flag (`hv_vmm_present`) that tells macOS it runs in a VM. During Cuprum installation, Quickemu temporarily disables these patches so Apple's guest agent can start. It restores the patches for the automatic restart. On Sonoma and earlier, OpenCore leaves the flag unchanged.
 
 `quickget` also gives each macOS VM its own `macos_uuid`. At each launch, `quickemu` writes it to the OpenCore `SystemUUID`. macOS reports a Hardware UUID that it derives from `SystemUUID`, so the two values differ.
 

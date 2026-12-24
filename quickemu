@@ -137,10 +137,24 @@ function delete_shortcut() {
 function delete_disk() {
     echo "Deleting ${VMNAME} virtual hard disk"
     if [ -e "${disk_img}" ]; then
-        rm "${disk_img}" >/dev/null 2>&1
-        # Remove any EFI vars, but not for macOS
-        rm "${VMDIR}"/OVMF_VARS*.fd >/dev/null 2>&1
-        rm "${VMDIR}/${VMNAME}-vars.fd" >/dev/null 2>&1
+        if [[ ${guest_os,,} == macos && -f ${VMDIR}/.cuprum ]]; then
+            local RELEASE RESET
+            RELEASE=$(<"${VMDIR}/.cuprum")
+            RESET=$(mktemp "${VMDIR}/.cuprum.XXXXXX") || return 1
+            printf 'reset %s\n' "${RELEASE##* }" > "${RESET}" || return 1
+            mv "${RESET}" "${VMDIR}/.cuprum" || return 1
+            if ! rm "${disk_img}"; then
+                [ ! -e "${disk_img}" ] || printf '%s\n' "${RELEASE}" > "${VMDIR}/.cuprum"
+                return 1
+            fi
+            rm -f "${VMDIR}/.cuprum-install" || return 1
+        else
+            rm "${disk_img}" || return 1
+        fi
+        if [[ ${guest_os,,} != macos ]]; then
+            rm "${VMDIR}"/OVMF_VARS*.fd >/dev/null 2>&1
+            rm "${VMDIR}/${VMNAME}-vars.fd" >/dev/null 2>&1
+        fi
         echo " - Deleted ${disk_img}"
         delete_shortcut
     else
@@ -1017,6 +1031,135 @@ function get_qemu_share_path() {
   echo "/usr/share"
 }
 
+function select_cuprum() {
+    CUPRUM_VERSION=""
+    CUPRUM_EFI_UUID=""
+    [[ -z ${VM_PID} && ${OS_KERNEL} == Linux && ${ARCH_HOST} == x86_64 && ${ARCH_VM} == x86_64 && ${guest_os,,} == macos &&
+       -f ${VMDIR}/OpenCore.qcow2 && ! -L ${VMDIR}/OpenCore.qcow2 ]] || return 0
+    # Never infer a new install from the size or contents of an existing disk.
+    [[ ! -e ${disk_img} || -f ${VMDIR}/.cuprum ]] || return 0
+    case ${macos_release} in
+        catalina|10.15) macos_release=catalina; CUPRUM_VERSION=10.15;;
+        big-sur|11)     macos_release=big-sur;  CUPRUM_VERSION=11;;
+        monterey|12)    macos_release=monterey; CUPRUM_VERSION=12;;
+        ventura|13)     macos_release=ventura;  CUPRUM_VERSION=13;;
+        sonoma|14)      macos_release=sonoma;   CUPRUM_VERSION=14;;
+        sequoia|15)     macos_release=sequoia;  CUPRUM_VERSION=15;;
+        tahoe|26)       macos_release=tahoe;    CUPRUM_VERSION=26;;
+        *) return 0;;
+    esac
+    CUPRUM_PENDING=yes
+    if [ -f "${VMDIR}/.cuprum" ]; then
+        case $(<"${VMDIR}/.cuprum") in
+            "${macos_release}") CUPRUM_PENDING=no;;
+            "pending ${macos_release}") ;;
+            "reset ${macos_release}")
+                if [[ -e ${disk_img} ]]; then
+                    echo "ERROR! A replacement disk already exists at ${disk_img}. Refusing to reset Cuprum."
+                    exit 1
+                fi
+                # Finish an interrupted --delete-disk before checking the installation claim.
+                rm -f "${VMDIR}/.cuprum-install" || exit 1
+                CUPRUM_PENDING=reset;;
+            *) echo "ERROR! The Cuprum installation in ${VMDIR} is for a different macOS release."
+               exit 1;;
+        esac
+    fi
+    case ${CUPRUM_VERSION} in
+        10.15) CUPRUM_TARGET=10.15; CUPRUM_SHA256=6c60cde14887646b5c16fb439d61a0a91e31ba1b978d14d6e5537bd1ef018bd8;;
+        11)    CUPRUM_TARGET=11.0;  CUPRUM_SHA256=a0065b8bed82763198449551e351341303f131dee65bb806ee65d1e3ec6050e6;;
+        12)    CUPRUM_TARGET=12.0;  CUPRUM_SHA256=9f093da112e3bc19e14d12938a938dff762ab80f0fcdf8211d1cf781338f4a89;;
+        *)     CUPRUM_TARGET=13.0;  CUPRUM_SHA256=d16fcf27fb858fbdda5d780b0beded12bbce9e44efa605e700fef0017a2096a2;;
+    esac
+}
+
+function configure_cuprum() {
+    local KIT="::/Cuprum/${CUPRUM_TARGET}/Cuprum-graphics-86472c4af1dac36baac7944b9342e095316dbc72.tar.gz"
+    if ! command -v python3 &>/dev/null; then
+        echo "ERROR! Cuprum requires Python 3."
+        return 1
+    fi
+    CUPRUM_EFI_UUID=$(python3 -I - "${1}" "${CUPRUM_VERSION}" "${macos_verbose}" "${STATUS_QUO}" \
+        "${CUPRUM_PENDING}" "${VMDIR}/.cuprum-install" "${KIT}" "${CUPRUM_SHA256}" "${macos_release}" <<'PY'
+import hashlib, os, plistlib, subprocess, sys, uuid
+from pathlib import Path
+
+directory, version, verbose, snapshot, pending, state, kit, digest, release = sys.argv[1:]
+path = Path(directory) / "config.plist"
+config = plistlib.loads(path.read_bytes())
+apple = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
+nvram = config["NVRAM"]
+add = nvram["Add"][apple]
+args = [arg for arg in add["boot-args"].split() if arg != "-v"]
+if verbose == "on":
+    args.insert(0, "-v")
+active = not snapshot and "cuprumoff=1" not in args
+provision = active and not os.path.lexists(state)
+first = provision and pending != "no"
+changed = False
+if pending != "no":
+    extensions = config["Kernel"]["Add"]
+    if pending == "reset" and version != "10.15":
+        # Match only the transport entry written by the previous kit's configure_oc.
+        transport = dict(Arch="x86_64", Enabled=True, Comment="Cuprum", BundlePath="CuprumGPU.kext",
+                         ExecutablePath="Contents/MacOS/CuprumGPU", PlistPath="Contents/Info.plist",
+                         MinKernel=f"{min(int(version), 13) + 9}.0.0", MaxKernel="")
+        if transport in extensions:
+            extensions.remove(transport)
+            changed = True
+    if any(k["Enabled"] and "cuprum" in k["BundlePath"].lower() for k in extensions):
+        sys.exit("ERROR! OpenCore already loads Cuprum extensions. Use a clean image from quickget.")
+if provision:
+    # The standard image has one EFI partition, in the first GPT entry.
+    raw = Path(directory) / "OpenCore.raw"
+    with raw.open("rb") as image:
+        image.seek(1024)
+        if uuid.UUID(bytes_le=image.read(16)) != uuid.UUID("C12A7328-F81F-11D2-BA4B-00A0C93EC93B"):
+            sys.exit("ERROR! Missing OpenCore EFI partition.")
+        partition = uuid.UUID(bytes_le=image.read(16))
+        if not partition.int or int.from_bytes(image.read(8), "little") != 2048:
+            sys.exit("ERROR! Invalid OpenCore EFI partition.")
+    efi = f"{raw}@@1M"
+    pattern = kit.rsplit("/", 1)[0] + "/*.tar.gz"
+    try:
+        names = subprocess.check_output(["mdir", "-b", "-i", efi, pattern]).splitlines()
+        if names != [kit.encode()] or hashlib.sha256(subprocess.check_output(["mtype", "-i", efi, kit])).hexdigest() != digest:
+            raise ValueError
+    except (subprocess.CalledProcessError, ValueError):
+        sys.exit(f"ERROR! Missing, ambiguous or invalid Cuprum kit. Run 'quickget macos {release}' from an empty directory to create a new VM.")
+if first:
+    args = [arg for arg in args if not arg.startswith("amfi_get_out_of_my_way=")]
+    args.append("amfi_get_out_of_my_way=1")
+    csr = 0xA03 if version in ("14", "15", "26") else 0x203
+    add["csr-active-config"] = csr.to_bytes(4, "little")
+    delete = nvram["Delete"].setdefault(apple, [])
+    for key in ("boot-args", "csr-active-config"):
+        if key not in delete:
+            delete.append(key)
+# Apple's guest agent needs hv_vmm_present. Restore the login patches after a claim,
+# even if the guest stopped before it could put them back.
+if active and version in ("15", "26") and (first or not provision):
+    marker = "Quickemu Cuprum: "
+    for base, old, new in (("hibernatehidready", "hibernatecount", "hv_vmm_present"),
+                           ("boot session UUID", "hv_vmm_present", "hibernatecount")):
+        comment = f"Swap sysctl names: {old} becomes {new}"
+        stock = dict(Arch="x86_64", Base="", Count=1, Identifier="kernel", Limit=0, Mask=b"",
+                     MaxKernel="", MinKernel="24.0.0", ReplaceMask=b"", Skip=0,
+                     Find=f"{base}\0{old}\0".encode(), Replace=f"{base}\0{new}\0".encode(),
+                     Enabled=first, Comment=comment if first else marker + comment)
+        for patch in config["Kernel"].get("Patch", []):
+            if patch == stock:
+                patch.update(Enabled=not first, Comment=marker + comment if first else comment)
+                changed = True
+if first or changed or args != add["boot-args"].split():
+    add["boot-args"] = " ".join(args)
+    path.write_bytes(plistlib.dumps(config, sort_keys=False))
+if provision:
+    print(str(partition).upper())
+PY
+    )
+}
+
 function configure_bios() {
     # Always Boot macOS using EFI
     if [ "${guest_os}" == "macos" ]; then
@@ -1191,6 +1334,188 @@ function configure_bios() {
     echo " - BOOT:     ${BOOT_STATUS}"
 }
 
+function cuprum_provision() {
+    python3 -I -u - "$@" <<'PY'
+import base64
+import json
+import os
+import secrets
+import signal
+import socket
+import struct
+import sys
+import time
+
+path, vm_pid, version, target, digest, uuid, state = sys.argv[1:]
+
+# Recovery can also run guest-exec as root. Exit 75 while macOS is still booting.
+probe = r"""
+set -euo pipefail
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C SYSTEM_VERSION_COMPAT=0
+[[ $EUID == 0 && $(mount) == *' on / (apfs,'* ]] || exit 75
+[[ ! -e /var/db/.AppleSetupDone ]] || exit 77
+[[ $(stat -f %Su /dev/console) == _mbsetupuser ]] || exit 75
+processes=$(ps -axo uid=,pid=,etime=,comm=)
+[[ $processes != *'/Installer Progress.app/Contents/MacOS/Installer Progress'* ]] || exit 75
+setup=$(awk '$1 == 248 && /\/System\/Library\/CoreServices\/Setup Assistant.app\/Contents\/MacOS\/Setup Assistant$/ {print $2, $3}' <<<"$processes")
+[[ -n $setup ]] || exit 75
+[[ $setup =~ ^[0-9]+\ [0-9]+:[0-9]+(:[0-9]+)?$ ]] || exit 77
+[[ $(sw_vers -productVersion) == "$1".* ]] || exit 78
+boot=$(sysctl -n kern.bootargs)
+[[ " $boot " != *' cuprumoff=1 '* ]] || exit 77
+dscl . -list /Users UniqueID | awk '$1=="root" {root=1} $2>=501 {user=1} END {exit !root || user}' || exit 77
+# HIDIdleTime is in nanoseconds. Allow for etime rounding down to whole seconds.
+ioreg -r -c IOHIDSystem -d 1 -l | awk -v elapsed="${setup#* }" '
+    BEGIN {n=split(elapsed,t,":"); for(i=1;i<=n;i++) age=60*age+t[i]}
+    /"HIDIdleTime" = / {count++; idle=$NF}
+    END {exit count!=1 || idle !~ /^[0-9]+$/ || idle/1e9 < age+1}' || exit 77
+[[ -z ${5:-} || ${setup%% *} == "$5" ]] || exit 77
+"""
+
+install = r"""
+target=$2 digest=$3 uuid=$4
+revision=86472c4af1dac36baac7944b9342e095316dbc72
+state='/Library/Application Support/Cuprum'
+if [[ -e $state || -L $state ]]; then
+    echo "Cuprum already installed or interrupted. Leaving the guest unchanged."
+    exit 1
+fi
+parts=$(diskutil list | awk '$2=="EFI" && $NF ~ /^disk[0-9]+s[0-9]+$/ {print $NF}')
+efi=''
+for part in $parts; do
+    info=$(diskutil info "$part")
+    [[ $(awk '/Disk \/ Partition UUID:/ {print $NF}' <<<"$info") == "$uuid" ]] || continue
+    [[ -z $efi ]] || { echo "Ambiguous OpenCore partition."; exit 1; }
+    [[ $(awk '/Mounted:/ {print $NF}' <<<"$info") == No ]]
+    efi=$part
+done
+[[ -n $efi ]] || { echo "Missing OpenCore partition."; exit 1; }
+work=$(mktemp -d /private/var/run/Quickemu.XXXXXXXX)
+cd "$work"
+mkdir esp
+diskutil mount -mountPoint "$work/esp" "$efi"
+trap 'diskutil unmount "$efi" || exit 1; rm -rf "$work"' EXIT
+[[ -f esp/EFI/OC/OpenCore.efi && -f esp/EFI/OC/config.plist ]]
+cp "esp/Cuprum/$target/Cuprum-graphics-$revision.tar.gz" kit.tar.gz
+[[ $(shasum -a 256 kit.tar.gz) == "$digest  kit.tar.gz" ]] || { echo "Invalid Cuprum SHA-256."; exit 1; }
+tar -xzf kit.tar.gz
+[[ $(<Cuprum-graphics/COMMIT) == "$revision" && $(<Cuprum-graphics/deployment-target) == "$target" ]]
+if [[ $target == 10.15 ]]; then
+    Cuprum-graphics/install.sh
+else
+    Cuprum-graphics/install.sh --oc "$work/esp/EFI/OC"
+fi
+[[ $(<"$state/COMMIT") == "$revision" && $(<"$state/deployment-target") == "$target" ]]
+config=esp/EFI/OC/config.plist
+marker='Quickemu Cuprum: '
+if [[ $1 == 15 || $1 == 26 ]] && grep -Fq "${marker}Swap sysctl names:" "$config"; then
+    temp=$(mktemp esp/EFI/OC/Quickemu.XXXXXXXX)
+    cp "$config" "$temp"
+    count=$(plutil -extract Kernel.Patch raw -o - "$temp")
+    [[ $count =~ ^[0-9]+$ ]]
+    for ((i=0; i<count; i++)); do
+        key=Kernel.Patch.$i
+        comment=$(plutil -extract "$key.Comment" raw -o - "$temp")
+        case "$comment" in
+            "${marker}Swap sysctl names: hibernatecount becomes hv_vmm_present"|"${marker}Swap sysctl names: hv_vmm_present becomes hibernatecount")
+                plutil -replace "$key.Comment" -string "${comment#"$marker"}" "$temp"
+                plutil -replace "$key.Enabled" -bool true "$temp"
+                ;;
+        esac
+    done
+    plutil -lint "$temp"
+    mv -f "$temp" "$config"
+fi
+"""
+
+def command(name, **args):
+    request = {"execute": name}
+    if args:
+        request["arguments"] = args
+    sock.sendall(json.dumps(request).encode() + b"\n")
+    for _ in range(32):
+        line = stream.readline(262144)
+        if not line:
+            raise ConnectionError("Guest agent disconnected")
+        if not line.endswith(b"\n"):
+            raise OSError("Guest agent reply too large")
+        reply = json.loads(line)
+        if name == "guest-sync" and reply.get("return") != args["id"]:
+            continue
+        if "return" not in reply:
+            raise OSError(f"Guest agent rejected {name}")
+        return reply["return"]
+    raise OSError("Stale guest agent replies")
+
+def execute(script, setup=""):
+    argv = ["-c", probe + script, "cuprum", version, target, digest, uuid, setup]
+    pid = command("guest-exec", path="/bin/bash", arg=argv, **{"capture-output": True})["pid"]
+    deadline = time.monotonic() + (900 if setup else 30)
+    while time.monotonic() < deadline:
+        try:
+            result = command("guest-exec-status", pid=pid)
+        except (ConnectionError, socket.timeout):
+            if script != "shutdown -r now":
+                raise
+            print(f"Cuprum installed. Restart requested (guest PID {pid}), no confirmation from the agent.")
+            sys.exit(0)
+        if result["exited"]:
+            out = base64.b64decode(result.get("out-data", "")).decode(errors="replace")
+            err = base64.b64decode(result.get("err-data", "")).decode(errors="replace")
+            return result.get("exitcode", -1), out.strip(), err.strip()
+        time.sleep(0.5)
+    raise TimeoutError("Guest command did not finish")
+
+def provision(setup):
+    with open(state, "x") as claim:
+        claim.write("started\n")
+        claim.flush()
+        signal.alarm(15 * 60)
+        code, out, err = execute(install, setup)
+        print(out, err)
+        if code:
+            sys.exit(f"Cuprum installation stopped ({code})")
+        claim.write("installed\n")
+    code, out, err = execute("shutdown -r now", setup)
+    if code:
+        sys.exit(f"Cuprum installed without restart ({code}): {err!r}")
+    print("Cuprum installed. Restart requested.")
+
+# Reconnect across installer reboots. Never retry a write, even after a lost reply.
+signal.alarm(6 * 3600)
+print("Waiting for the macOS guest agent. If Setup Assistant stalls, check the agent port and hv_vmm_present in OpenCore.")
+while not os.path.lexists(state):
+    try:
+        os.kill(int(vm_pid), 0)
+    except ProcessLookupError:
+        sys.exit("VM stopped before Cuprum installation")
+    try:
+        with socket.socket(socket.AF_UNIX) as sock, sock.makefile("rb") as stream:
+            sock.settimeout(5)
+            sock.connect(path)
+            peer, _, _ = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+            if peer != int(vm_pid):
+                sys.exit("Guest agent socket belongs to another VM")
+            command("guest-sync", id=secrets.randbits(31))
+            enabled = {c["name"] for c in command("guest-info")["supported_commands"] if c["enabled"]}
+            if not {"guest-exec", "guest-exec-status"} <= enabled:
+                sys.exit("Guest agent cannot run Cuprum")
+            code, setup, err = execute('echo "${setup%% *}"')
+            if code == 77:
+                with open(state, "x") as claim:
+                    claim.write("skipped\n")
+            if code != 75:
+                if code or not setup.isdecimal():
+                    sys.exit(f"Setup Assistant not eligible ({code}): {err!r}")
+                provision(setup)
+                break
+    except (OSError, ValueError, KeyError) as error:
+        if os.path.lexists(state):
+            sys.exit(f"Cuprum provisioning stopped: {error}")
+    time.sleep(5)
+PY
+}
+
 function configure_opencore() {
     if [ "${MAC_BOOTLOADER}" != "${VMDIR}/OpenCore.qcow2" ]; then
         return
@@ -1210,6 +1535,10 @@ function configure_opencore() {
     local BOOT_ARGS="keepsyms=1 amfi_get_out_of_my_way=1 tlbto_us=0 vti=9"
     if [ "${macos_verbose}" == "on" ]; then
         BOOT_ARGS="-v ${BOOT_ARGS}"
+    fi
+    local BOOT_EDIT=()
+    if [ -z "${CUPRUM_VERSION}" ]; then
+        BOOT_EDIT=(-e "/<key>boot-args<\/key>/{n;s|<string>.*</string>|<string>${BOOT_ARGS}</string>|}")
     fi
     # The first pair is the image's spoof (0x50654). Skylake-Client needs none.
     local CPUID1_DATA="VAYFAAAAAAAAAAAAAAAAAA==" CPUID1_MASK="////AAAAAAAAAAAAAAAAAA=="
@@ -1261,10 +1590,11 @@ function configure_opencore() {
     # The EFI partition starts at 1 MiB in the OpenCore image.
     if "${QEMU_IMG}" convert -O raw "${MAC_BOOTLOADER}" "${TMP}/OpenCore.raw" &&
         mcopy -n -i "${TMP}/OpenCore.raw@@1M" ::/EFI/OC/config.plist "${TMP}/config.plist" &&
+        { [ -z "${CUPRUM_VERSION}" ] || configure_cuprum "${TMP}"; } &&
         { grep -q "<key>Resolution</key>" "${TMP}/config.plist" ||
             echo "WARNING! The OpenCore config has no Resolution key, so the macOS resolution is unchanged."; } &&
         sed -i -e "/<key>Resolution<\/key>/{n;s|<string>.*</string>|<string>${X_RES}x${Y_RES}@32</string>|}" \
-            -e "/<key>boot-args<\/key>/{n;s|<string>.*</string>|<string>${BOOT_ARGS}</string>|}" \
+            "${BOOT_EDIT[@]}" \
             -e "/<key>Timeout<\/key>/{n;s|<integer>.*</integer>|<integer>5</integer>|}" \
             -e "/<key>Cpuid1Data<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_DATA}|" \
             -e "/<key>Cpuid1Mask<\/key>/,/<\/data>/s|[A-Za-z0-9+/]\{22\}==|${CPUID1_MASK}|" \
@@ -1272,6 +1602,16 @@ function configure_opencore() {
         mcopy -o -i "${TMP}/OpenCore.raw@@1M" "${TMP}/config.plist" ::/EFI/OC/config.plist &&
         "${QEMU_IMG}" convert -O qcow2 "${TMP}/OpenCore.raw" "${TMP}/OpenCore.qcow2" &&
         mv "${TMP}/OpenCore.qcow2" "${MAC_BOOTLOADER}"; then
+        if [[ -n ${CUPRUM_VERSION} && ${CUPRUM_PENDING} != no ]]; then
+            local RELEASE="${macos_release}"
+            # A snapshot or cuprumoff boot can create a disk before policy is applied.
+            [ -n "${CUPRUM_EFI_UUID}" ] || RELEASE="pending ${macos_release}"
+            if ! printf '%s\n' "${RELEASE}" > "${TMP}/release" || ! mv "${TMP}/release" "${VMDIR}/.cuprum"; then
+                rm -rf "${TMP}"
+                echo "ERROR! Failed to record the Cuprum release in ${VMDIR}."
+                exit 1
+            fi
+        fi
         rm -rf "${TMP}"
     else
         rm -rf "${TMP}"
@@ -1423,7 +1763,7 @@ function configure_storage() {
         echo " - CD-ROM:   ${fixed_iso}"
     fi
 
-    if [ "${macos_release}" == "tahoe" ] && [ "${DISK_USED}" != "yes" ]; then
+    if [[ ${macos_release} == tahoe && ${DISK_USED} != yes && -z ${CUPRUM_VERSION} ]]; then
         echo " - Setup:    When Setup Assistant stops on a spinner after \"Update Mac Automatically\", setup is complete. Restart the VM with \`quickemu --vm $(printf '%q' "${VM}") --monitor-cmd system_reset\`."
     fi
 }
@@ -1525,6 +1865,7 @@ function configure_display() {
     fi
 
     # https://www.kraxel.org/blog/2019/09/display-devices-in-qemu/
+    local HOSTMEM=4G
     case ${guest_os} in
         *bsd) DISPLAY_DEVICE="VGA";;
         linux_old|solaris) DISPLAY_DEVICE="vmware-svga";;
@@ -1543,8 +1884,13 @@ function configure_display() {
             # fixed resolution that OpenCore sets from width and height. VGA would offer a
             # mode list, but macOS starts it in a HiDPI mode that halves the workspace.
             DISPLAY_DEVICE="vmware-svga"
-            # Intel Mac hosts can use ParavirtualizedGraphics (QEMU 10.0+) for Big Sur and newer guests
-            if [ "${OS_KERNEL}" == "Darwin" ] && [ "${ARCH_HOST}" == "x86_64" ]; then
+            if [ -n "${CUPRUM_VERSION}" ]; then
+                DISPLAY_DEVICE="virtio-vga"
+                HOSTMEM=2G
+                vulkan="on"
+                gl="on"
+            elif [ "${OS_KERNEL}" == "Darwin" ] && [ "${ARCH_HOST}" == "x86_64" ]; then
+                # Intel Mac hosts can use ParavirtualizedGraphics (QEMU 10.0+) for Big Sur and newer guests
                 case ${macos_release} in
                     big-sur|monterey|ventura|sonoma|sequoia|tahoe)
                         if "${QEMU}" -device help 2>&1 | grep -q '"apple-gfx-pci"'; then
@@ -1580,19 +1926,19 @@ function configure_display() {
             else
                 DISPLAY_RENDER="${display},grab-on-hover=on,zoom-to-fit=off,gl=${gl}"
             fi;;
-        none)       DISPLAY_RENDER="none"
-                    gl="off";;  # No display backend means no GL context
-        spice)
+        none|spice)
             # For local SPICE with GL, use egl-headless to provide the GL context
             # for VirGL. Don't use gl=on in SPICE itself as it blocks the main loop.
-            if [ -z "${ACCESS}" ] || [ "${ACCESS}" == "local" ]; then
+            if [ -n "${CUPRUM_VERSION}" ]; then
+                DISPLAY_RENDER="egl-headless,rendernode=${RENDER_NODE}"
+            elif [[ ${display} == spice && ${ACCESS:-local} == local ]]; then
                 if [ "${gl}" == "on" ]; then
                     DISPLAY_RENDER="egl-headless,rendernode=${RENDER_NODE:-/dev/dri/renderD128}"
                 else
                     DISPLAY_RENDER="none"
                 fi
             else
-                # Remote access cannot use GL
+                # No display backend means no GL context.
                 DISPLAY_RENDER="none"
                 gl="off"
             fi;;
@@ -1624,17 +1970,24 @@ function configure_display() {
             local KERNEL_MINOR=""
             GL_PROPS=$("${QEMU}" -device "${GL_DEVICE},help" 2>&1)
             IFS=. read -r KERNEL_MAJOR KERNEL_MINOR _ <<< "$(uname -r)"
+            if [[ -n ${CUPRUM_VERSION} && ${KERNEL_MAJOR} == unknown && -r /proc/sys/kernel/osrelease ]]; then
+                IFS=. read -r KERNEL_MAJOR KERNEL_MINOR _ < /proc/sys/kernel/osrelease
+            fi
             KERNEL_MINOR="${KERNEL_MINOR%%[!0-9]*}"
             if [ "${OS_KERNEL}" == "Linux" ] && \
                { [ "${KERNEL_MAJOR}" -gt 6 ] || { [ "${KERNEL_MAJOR}" -eq 6 ] && [ "${KERNEL_MINOR:-0}" -ge 13 ]; }; } && \
                grep -q "^  blob=" <<< "${GL_PROPS}" && grep -q "^  hostmem=" <<< "${GL_PROPS}"; then
                 GPU_BLOB="on"
-                DISPLAY_DEVICE="${DISPLAY_DEVICE},hostmem=4G,blob=true"
+                DISPLAY_DEVICE="${DISPLAY_DEVICE},hostmem=${HOSTMEM},blob=true"
                 if [ "${vulkan}" == "on" ] && grep -q "^  venus=" <<< "${GL_PROPS}"; then
                     GPU_VENUS="on"
                     DISPLAY_DEVICE="${DISPLAY_DEVICE},venus=true"
                 fi
             fi
+        fi
+        if [[ -n ${CUPRUM_VERSION} && ${GPU_VENUS} != on ]]; then
+            echo "ERROR! Cuprum requires Linux 6.13+ and QEMU virtio-vga-gl with blob, hostmem and Venus support."
+            exit 1
         fi
         echo -n " - Display:  ${display^^}, ${DISPLAY_DEVICE%%,*}, GL (${gl}), VirGL (on), Blob (${GPU_BLOB}), Venus (${GPU_VENUS})"
     else
@@ -2074,12 +2427,12 @@ function vm_boot() {
     configure_ram
     check_macos_tsc_stability
     configure_bios
+    configure_display
     configure_opencore
     configure_os_quirks
     configure_storage
     lock_ports
     start_virtiofsd
-    configure_display
     configure_audio
     configure_ports
     configure_file_sharing
@@ -2160,13 +2513,16 @@ function vm_boot() {
 
     # shellcheck disable=SC2206
     args+=(${VIDEO} -display ${DISPLAY_RENDER})
-    # Only enable SPICE is using SPICE display
-    if [ "${display}" == "none" ] || [ "${display}" == "spice" ] || [ "${display}" == "spice-app" ]; then
+    local SOCKET_AGENT="${VMDIR}/${VMNAME}-agent.sock"
+    if [[ -n ${CUPRUM_VERSION} || ${display} =~ ^(none|spice|spice-app)$ ]]; then
+        # shellcheck disable=SC2054
+        args+=(-device virtio-serial-pci
+            -chardev socket,id=agent0,path="${SOCKET_AGENT}",server=on,wait=off
+            -device virtserialport,chardev=agent0,name=org.qemu.guest_agent.0)
+    fi
+    if [[ ${display} =~ ^(none|spice|spice-app)$ ]]; then
         # shellcheck disable=SC2054
         args+=(-spice "${SPICE}"
-            -device virtio-serial-pci
-            -chardev socket,id=agent0,path="${VMDIR}/${VMNAME}-agent.sock",server=on,wait=off
-            -device virtserialport,chardev=agent0,name=org.qemu.guest_agent.0
             -chardev spicevmc,id=vdagent0,name=vdagent
             -device virtserialport,chardev=vdagent0,name=com.redhat.spice.0)
     fi
@@ -2591,8 +2947,18 @@ function vm_boot() {
         if kill -0 "${VM_PID}" 2>/dev/null; then
             echo " - Process:  Started ${VM} as ${VMNAME} (${VM_PID})"
             configure_cpu_pinning
+            if [[ -n ${CUPRUM_EFI_UUID} && -z ${STATUS_QUO} && ! -e ${VMDIR}/.cuprum-install ]]; then
+                echo " - Cuprum:   At Setup Assistant, wait for the graphics installation and restart."
+                echo "             Using the keyboard or mouse can prevent automatic setup. Check ${VMDIR}/cuprum.log for errors."
+                cuprum_provision "${SOCKET_AGENT}" "${VM_PID}" "${CUPRUM_VERSION}" "${CUPRUM_TARGET}" \
+                    "${CUPRUM_SHA256}" "${CUPRUM_EFI_UUID}" "${VMDIR}/.cuprum-install" \
+                    </dev/null >>"${VMDIR}/cuprum.log" 2>&1 &
+            fi
         else
             echo " - Process:  ERROR! Failed to start ${VM} as ${VMNAME}"
+            if [ -n "${CUPRUM_VERSION}" ]; then
+                echo "             For Venus errors, check the host Vulkan driver and virglrenderer support."
+            fi
             rm -f "${VMDIR}/${VMNAME}.pid"
             rm -f "${VMDIR}/${VMNAME}.spice"
             rm -f "${VMDIR}/${VMNAME}.sock"
@@ -2892,7 +3258,16 @@ function display_param_check() {
     # SPICE builds egl-headless, which needs a DRM render node. Fall back when
     # none is usable so guests still start. GTK and SDL get GL from the
     # window system, and QEMU loads libEGL at run time, so check nothing else.
-    if [ "${display}" == "spice" ] && [ "${gl}" != "off" ] && ! check_egl_support; then
+    if [ -n "${CUPRUM_VERSION}" ]; then
+        if ! check_egl_support; then
+            echo "ERROR! Cuprum requires a usable DRM render node under /dev/dri."
+            exit 1
+        fi
+        if [[ ${display} == none || ${display} == spice ]] && ! "${QEMU}" -display help 2>&1 | grep -qx egl-headless; then
+            echo "ERROR! Cuprum with --display ${display} requires QEMU egl-headless support."
+            exit 1
+        fi
+    elif [ "${display}" == "spice" ] && [ "${gl}" != "off" ] && ! check_egl_support; then
         echo " - NOTE: no usable DRM render node for EGL, falling back to gl=off"
         gl="off"
     fi
@@ -3541,6 +3916,7 @@ if [ -n "${usb_controller:-}" ]; then
     echo " - WARNING! usb_controller is ignored: Quickemu chooses the USB controller. Remove the usb_controller line from ${VM}"
 fi
 
+select_cuprum
 MACOS_TOOLS=""
 if [[ ${OS_KERNEL} == Linux && ${ARCH_VM} == x86_64 && ${guest_os,,} == macos &&
       ${macos_release} =~ ^(ventura|sonoma|sequoia|tahoe)$ ]]; then
