@@ -90,6 +90,7 @@ function os_info() {
         nixos)            INFO="NixOS|-|https://nixos.org/|Linux distribution based on Nix package manager, tool that takes a unique approach to package management and system configuration.";;
         nwg-shell)        INFO="nwg-shell|nwg:nwg|https://nwg-piotr.github.io/nwg-shell/|Arch Linux ISO with nwg-shell for sway and Hyprland";;
         macos)            INFO="macOS|-|https://www.apple.com/macos/|Work and play on your Mac are even more powerful. Elevate your presence on video calls. Access information in all-new ways. Boost gaming performance. And discover even more ways to personalize your Mac.";;
+        omarchy)          INFO="Omarchy|-|https://omarchy.org/|Beautiful, modern & opinionated Arch-based Linux by DHH.";;
         openbsd)          INFO="OpenBSD|-|https://www.openbsd.org/|FREE, multi-platform 4.4BSD-based UNIX-like operating system. Our efforts emphasize portability, standardization, correctness, proactive security and integrated cryptography.";;
         openindiana)      INFO="OpenIndiana|-|https://www.openindiana.org/|Community supported illumos-based operating system.";;
         opensuse)         INFO="openSUSE|-|https://www.opensuse.org/|The makers choice for sysadmins, developers and desktop users.";;
@@ -520,6 +521,7 @@ function os_support() {
     nitrux \
     nixos \
     nwg-shell \
+    omarchy \
     openbsd \
     openindiana \
     opensuse \
@@ -947,6 +949,15 @@ function releases_nwg-shell() {
     echo $(web_pipe "https://sourceforge.net/projects/nwg-iso/rss?path=/" | grep 'url=' | grep '64.iso' | cut -d'/' -f12 | cut -d'-' -f3)
 }
 
+function releases_omarchy() {
+    # Releases are GitHub release tags on omacom/omarchy; ISOs are published
+    # at iso.omarchy.org but only recent ones stay hosted, so list the newest
+    # few numeric tags (rc/beta tags ship no ISO).
+    #shellcheck disable=SC2046,SC2005
+    echo $(web_pipe "https://api.github.com/repos/omacom/omarchy/releases?per_page=100" \
+        | jq -r '.[].tag_name' | grep -E '^v[0-9.]+$' | tr -d 'v' | sort -rV | head -n 5)
+}
+
 function releases_openbsd() {
     #shellcheck disable=SC2046,SC2005
     echo $(web_pipe "https://mirror.leaseweb.com/pub/OpenBSD/" | grep -e '6\.[8-9]/' -e '[7-9]\.' | cut -d\" -f4 | tr -d '/' | sort -r)
@@ -1313,6 +1324,12 @@ function arch_fedora() {
         Budgie|Budgie-Atomic|Cinnamon|LXDE|Mate|Onyx|Sericea|Sway|Sway-Atomic) echo "amd64";;
         *) echo "amd64 arm64";;
     esac
+}
+
+function arch_omarchy() {
+    # Upstream publishes official x86 and aarch64 ISOs (plus a Snapdragon
+    # laptop variant, not wired here).
+    echo "amd64 arm64"
 }
 
 function arch_ubuntu-server() {
@@ -1839,6 +1856,8 @@ EOF
         case ${OS} in
             alma|centos-stream|endless|garuda|gentoo|kali|nixos|oraclelinux|popos|rockylinux)
                 echo "disk_size=\"32G\"" >> "${CONF_FILE}";;
+            omarchy)
+                echo "disk_size=\"64G\"" >> "${CONF_FILE}";;
             openindiana)
                 echo "boot=\"legacy\"" >> "${CONF_FILE}"
                 echo "disk_size=\"32G\"" >> "${CONF_FILE}";;
@@ -2746,6 +2765,21 @@ function get_nwg-shell() {
     local URL="https://sourceforge.net/projects/nwg-iso/files"
     HASH="$(web_pipe "https://sourceforge.net/projects/nwg-iso/rss?path=/" | grep "${ISO}" | cut -d'>' -f3 | cut -d'<' -f1 | tail -n 1)"
     echo "${URL}/${ISO} ${HASH}"
+}
+
+function get_omarchy() {
+    local HASH=""
+    local ISO=""
+    local OMARCHY_ARCH="x86"
+    local URL=""
+
+    # ISOs are named omarchy-<version>-(x86|aarch64).iso with a SHA-256
+    # checksum file alongside.
+    [ "${ARCH}" == "arm64" ] && OMARCHY_ARCH="aarch64"
+    ISO="omarchy-${RELEASE}-${OMARCHY_ARCH}.iso"
+    URL="https://iso.omarchy.org/${ISO}"
+    HASH="$(web_pipe "${URL}.sha256" | cut -d' ' -f1)"
+    echo "${URL} ${HASH}"
 }
 
 function get_openbsd() {
