@@ -2530,8 +2530,14 @@ function get_macos() {
     if [[ ${HOST_OS} == Linux && ${HOST_ARCH} == x86_64 && ${ARCH} == amd64 &&
           ( ${OPERATION} == test || ! -e ${VM_PATH}/disk.qcow2 ) &&
           ${RELEASE} =~ ^(catalina|10\.15|big-sur|11|monterey|12|ventura|13|sonoma|14|sequoia|15|tahoe|26)$ ]]; then
-        OPENCORE_VERSION="v0.5.1"
-        OPENCORE_SHA256="73395da1ea7649f6a9b0a1a44f20ff6cb3274e040e3dc2248c9d9dc52ff07014"
+        OPENCORE_VERSION="v0.5.2"
+        OPENCORE_SHA256="ebe37cd7b2f519efced0e8633f85a609c70fdbeb6d0cf014565d439c1767d9ac"
+        if [[ -z ${OPERATION} && -f ${VM_PATH}/OpenCore.qcow2 && ! -L ${VM_PATH}/OpenCore.qcow2 ]] &&
+           ! (check_hash "OpenCore.qcow2" "sha256:${OPENCORE_SHA256}") > /dev/null; then
+            echo "ERROR! ${VM_PATH}/OpenCore.qcow2 does not match OpenCore ${OPENCORE_VERSION}."
+            echo "Move it aside and run quickget again to download ${OPENCORE_VERSION}."
+            exit 1
+        fi
     fi
     local OPENCORE_URL="https://github.com/quickemu-project/quickemu-opencore/releases/download/${OPENCORE_VERSION}/OpenCore.qcow2"
 

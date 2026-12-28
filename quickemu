@@ -1066,15 +1066,15 @@ function select_cuprum() {
         esac
     fi
     case ${CUPRUM_VERSION} in
-        10.15) CUPRUM_TARGET=10.15; CUPRUM_SHA256=6c60cde14887646b5c16fb439d61a0a91e31ba1b978d14d6e5537bd1ef018bd8;;
-        11)    CUPRUM_TARGET=11.0;  CUPRUM_SHA256=a0065b8bed82763198449551e351341303f131dee65bb806ee65d1e3ec6050e6;;
-        12)    CUPRUM_TARGET=12.0;  CUPRUM_SHA256=9f093da112e3bc19e14d12938a938dff762ab80f0fcdf8211d1cf781338f4a89;;
-        *)     CUPRUM_TARGET=13.0;  CUPRUM_SHA256=d16fcf27fb858fbdda5d780b0beded12bbce9e44efa605e700fef0017a2096a2;;
+        10.15) CUPRUM_TARGET=10.15; CUPRUM_SHA256=45919474521b5fda30be8db3f90b900286620100fce8a02f6d9de2d1214fba56;;
+        11)    CUPRUM_TARGET=11.0;  CUPRUM_SHA256=96ac42c5b672974949cbf837f55f8605a53962dd979fade97206ffcbcada71a2;;
+        12)    CUPRUM_TARGET=12.0;  CUPRUM_SHA256=78031349af4fa42793f5ec6833b3639d9f8907bf5e18d0e5ec81ce4b4b1acf56;;
+        *)     CUPRUM_TARGET=13.0;  CUPRUM_SHA256=2b9a78f32bd676119208c7fda22e4588d35842091135f7d21a3f1c390b4b96e9;;
     esac
 }
 
 function configure_cuprum() {
-    local KIT="::/Cuprum/${CUPRUM_TARGET}/Cuprum-graphics-86472c4af1dac36baac7944b9342e095316dbc72.tar.gz"
+    local KIT="::/Cuprum/${CUPRUM_TARGET}/Cuprum-graphics-043fd99d7e41abc53185823651d34cb8c2899ccf.tar.gz"
     if ! command -v python3 &>/dev/null; then
         echo "ERROR! Cuprum requires Python 3."
         return 1
@@ -1374,7 +1374,7 @@ ioreg -r -c IOHIDSystem -d 1 -l | awk -v elapsed="${setup#* }" '
 
 install = r"""
 target=$2 digest=$3 uuid=$4
-revision=86472c4af1dac36baac7944b9342e095316dbc72
+revision=043fd99d7e41abc53185823651d34cb8c2899ccf
 state='/Library/Application Support/Cuprum'
 if [[ -e $state || -L $state ]]; then
     echo "Cuprum already installed or interrupted. Leaving the guest unchanged."
