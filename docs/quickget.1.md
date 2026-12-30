@@ -212,6 +212,7 @@ Further information is available from the project
 - `nitrux` (Nitrux)
 - `nixos` (NixOS)
 - `nwg-shell` (nwg-shell)
+- `omarchy` (Omarchy)
 - `openbsd` (OpenBSD)
 - `openindiana` (OpenIndiana)
 - `opensuse` (openSUSE)
