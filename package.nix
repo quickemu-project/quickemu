@@ -5,6 +5,7 @@
   makeWrapper,
   stdenv,
   testers,
+  cabextract,
   cdrtools,
   curl,
   gawk,
@@ -12,40 +13,43 @@
   gnused,
   jq,
   mesa-demos,
+  mtools,
   pciutils,
   procps,
   python3,
-  qemu_full,
-  samba,
+  qemu,
   socat,
   spice-gtk,
   swtpm,
   unzip,
   usbutils,
   util-linux,
-  xdg-user-dirs,
+  wimlib,
   xrandr,
   zsync,
   OVMF ? null,
   OVMFFull ? null,
+  virtiofsd ? null,
 }:
 let
   runtimePaths = [
+    cabextract
     cdrtools
     curl
     gawk
     gnugrep
     gnused
     jq
+    mtools
     pciutils
     procps
     python3
-    qemu_full
-    samba
+    qemu
     socat
     swtpm
     unzip
     util-linux
+    wimlib
     xrandr
     zsync
   ]
@@ -54,7 +58,7 @@ let
     OVMF
     OVMFFull
     usbutils
-    xdg-user-dirs
+    virtiofsd
   ];
   # Extract version using builtins.split to avoid regex backtracking on large files.
   # builtins.match with .* patterns on multi-kilobyte files can cause stack overflow.
@@ -72,13 +76,11 @@ stdenv.mkDerivation (finalAttrs: {
     sed -i \
       ${
         lib.optionalString (OVMF != null && OVMFFull != null) ''
-          -e '/OVMF_CODE_4M.secboot.fd/s|ovmfs=(|ovmfs=("${OVMFFull.firmware}","${OVMFFull.variablesMs}" |' \
-          -e '/OVMF_CODE_4M.fd/s|ovmfs=(|ovmfs=("${OVMF.firmware}","${OVMF.variables}" |' \
+          -e '/OVMF_CODE_4M.secboot.qcow2/s|$| "${OVMFFull.firmware}","${OVMFFull.variablesMs}"|' \
+          -e '/OVMF_CODE_4M.qcow2/s|$| "${OVMF.firmware}","${OVMF.variables}"|' \
         ''
       } \
-      -e '/cp "''${VARS_IN}" "''${VARS_OUT}"/a chmod +w "''${VARS_OUT}"' \
       -e 's/Icon=.*qemu.svg/Icon=qemu/' \
-      -e 's,\$(command -v smbd),${samba}/bin/smbd,' \
       quickemu
   '';
 

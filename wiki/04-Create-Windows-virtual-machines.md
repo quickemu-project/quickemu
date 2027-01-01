@@ -1,11 +1,15 @@
 # Automatically create Windows guests
 
-`quickget` can download [**Windows 10**](https://www.microsoft.com/software-download/windows10) and [**Windows 11**](https://www.microsoft.com/software-download/windows11) automatically and create an optimised virtual machine configuration.
+`quickget` can download **Windows 10** and **Windows 11** automatically and create an optimised virtual machine configuration.
 This configuration also includes the [VirtIO drivers for Windows](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/).
 
-`quickget` can also download Windows Server [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016), [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019), and [2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022).
+`quickget` can also download Windows Server [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016), [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019), [2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022), and [2025](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
 
-**NOTE!** Windows Server does not have automated installation and does not automatically configure VirtIO as it uses emulated IDE disks and Intel E1000 network devices instead.
+`quickget` downloads Microsoft's Media Creation Tool ESD files for Windows 10 and 11, checks their hash, and builds a Pro-only ISO named like `Win11_26H2_Pro_en-gb_x64.iso`. The build needs `wimlib` and `cabextract`, and about 2.5 times the ESD size in free disk space (about 16.5 GB for Windows 11). When the ISO already exists, `quickget` skips the download and the conversion. When a download stops, run `quickget` again to resume it.
+
+If the catalogue request or the conversion fails, `quickget` prints the manual steps. Download the ISO in a web browser from Microsoft, and save it in the VM directory under the name that `quickget` prints.
+
+**NOTE!** Windows Server installs unattended as Standard with Desktop Experience, with the VirtIO guest drivers and agents. It uses emulated IDE disks and Intel E1000 network devices instead of VirtIO storage and networking.
 
 ``` shell
 quickget windows 11
@@ -14,6 +18,9 @@ quickemu --vm windows-11.conf
 
 -   Complete the installation as you normally would.
 -   All relevant drivers and services should be installed automatically.
+-   On a Linux host with `public_dir` set, the shared folder is mounted
+    from the first start after installation, usually as drive `Z:`, or
+    the next free letter below it.
 -   A local administrator user account is automatically created, with
     these credentials:
     -   Username: `Quickemu`
@@ -33,7 +40,7 @@ The default Windows 11 configuration looks like this:
 ``` shell
 guest_os="windows"
 disk_img="windows-11/disk.qcow2"
-iso="windows-11/windows-11.iso"
+iso="windows-11/Win11_26H2_Pro_en-gb_x64.iso"
 fixed_iso="windows-11/virtio-win.iso"
 tpm="on"
 secureboot="off"
@@ -66,7 +73,7 @@ See [PR #1797](https://github.com/quickemu-project/quickemu/pull/1797) for imple
 
 # Customising Windows VM startup
 
-When `quickget` downloads Windows 10 or 11, it creates an unattended installation that automatically configures the VM. You can customise this process by modifying the `autounattend.xml` file.
+When `quickget` downloads Windows 10, Windows 11, or Windows Server, it creates an unattended installation that automatically configures the VM. You can customise this process by modifying the `autounattend.xml` file.
 
 ## Adding custom startup scripts
 
@@ -84,12 +91,12 @@ ls windows-11/unattended/
 
 ```xml
 <FirstLogonCommands>
-  <!-- Existing commands are here with Order 1-7 -->
+  <!-- Existing commands are here with Order 1-8 -->
   
   <SynchronousCommand wcm:action="add">
     <CommandLine>powershell -ExecutionPolicy Bypass -File F:\setup.ps1</CommandLine>
     <Description>Run custom setup script</Description>
-    <Order>8</Order>
+    <Order>9</Order>
   </SynchronousCommand>
 </FirstLogonCommands>
 ```

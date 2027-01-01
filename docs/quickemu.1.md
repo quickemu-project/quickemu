@@ -75,8 +75,8 @@ You can also pass optional parameters
 :   Do not commit any changes to disk/snapshot.
 
 **--viewer \<viewer\>**
-:   Choose an alternative viewer. @Options: 'spicy' (default),
-    'remote-viewer', 'none'
+:   Choose an alternative SPICE viewer. @Options: 'spicy',
+    'remote-viewer', 'none' (default: first installed, else 'none')
 
 **--width \<width\>**
 :   Set VM screen width; requires '--height'
@@ -91,8 +91,8 @@ You can also pass optional parameters
 :   Set SPICE port manually
 
 **--public-dir \<path\>**
-:   Expose share directory. @Options: '' (default: xdg-user-dir
-    PUBLICSHARE), '<directory>', 'none'
+:   Share a host directory with the guest. @Options: '\<directory\>',
+    'none' (default: none)
 
 **--monitor \<type\>**
 :   Set monitor connection type. @Options: 'socket' (default), 'telnet',
@@ -125,9 +125,6 @@ You can also pass optional parameters
 
 **--mouse \<type\>**
 :   Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'
-
-**--usb-controller \<type\>**
-:   Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'
 
 **--sound-card \<type\>**
 :   Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370',
@@ -183,12 +180,11 @@ Haiku, KolibriOS, OpenIndiana, ReactOS, and more.
   flavours](https://ubuntu.com/download/flavours)**
 - **Nearly 1000 operating system editions are supported!**
 - Full SPICE support including host/guest clipboard sharing
-- VirtIO-webdavd file sharing for Linux and Windows guests
-- VirtIO-9p file sharing for Linux and macOS guests
+- Opt-in file sharing with `public_dir`: virtiofs for Linux and Windows
+  guests on Linux hosts (*needs `virtiofsd` on the host*), VirtIO-9p for
+  all other guests except Windows
 - [QEMU Guest Agent support](https://wiki.qemu.org/Features/GuestAgent);
   provides access to a system-level agent via standard QMP commands
-- Samba file sharing for Linux, macOS and Windows guests (*if `smbd` is
-  installed on the host*)
 - VirGL acceleration
 - USB device pass-through
 - Smartcard pass-through
@@ -220,6 +216,7 @@ requirements manually:
   SPICE & VirtFS support**
 - [bash](https://www.gnu.org/software/bash/) (*4.0 or newer*)
 - [Coreutils](https://www.gnu.org/software/coreutils/)
+- [cabextract](https://www.cabextract.org.uk/)
 - [curl](https://curl.se/)
 - [EDK II](https://github.com/tianocore/edk2)
 - [gawk](https://www.gnu.org/software/gawk/)
@@ -227,6 +224,7 @@ requirements manually:
 - [glxinfo](https://gitlab.freedesktop.org/mesa/demos)
 - [jq](https://stedolan.github.io/jq/)
 - [LSB](https://wiki.linuxfoundation.org/lsb/start)
+- [mtools](https://www.gnu.org/software/mtools/) (*for macOS guests*)
 - [pciutils](https://github.com/pciutils/pciutils)
 - [procps](https://gitlab.com/procps-ng/procps)
 - [python3](https://www.python.org/)
@@ -238,10 +236,10 @@ requirements manually:
 - [socat](http://www.dest-unreach.org/socat/)
 - [spicy](https://gitlab.freedesktop.org/spice/spice-gtk)
 - [swtpm](https://github.com/stefanberger/swtpm)
-- [xdg-user-dirs](https://www.freedesktop.org/wiki/Software/xdg-user-dirs/)
 - [xrandr](https://gitlab.freedesktop.org/xorg/app/xrandr)
-- [zsync](http://zsync.moria.org.uk/)
+- [zsync](http://zsync.moria.org.uk/) (or [zsync2](https://github.com/AppImageCommunity/zsync2))
 - [unzip](http://www.info-zip.org/UnZip.html)
+- [wimlib](https://wimlib.net/)
 
 For Ubuntu, Debian, Fedora, Arch and NixOS hosts the native packaging or
 [ppa](https://launchpad.net/~flexiondotorg/+archive/ubuntu/quickemu),
@@ -259,7 +257,7 @@ These should be handled by dependencies in Trixie and later. For earlier
 versions (and their derivatives):
 
 ``` shell
-sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux xdg-user-dirs xrandr zsync 
+sudo apt-get install bash cabextract coreutils curl genisoimage grep jq mesa-utils mtools ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux wimtools xrandr zsync
 ```
 
 #### Install requirements on Fedora hosts
@@ -267,25 +265,27 @@ sudo apt-get install bash coreutils curl genisoimage grep jq mesa-utils ovmf pci
 These are handled natively for Fedora 41 on. For earlier versions:
 
 ``` shell
-sudo dnf install bash coreutils curl edk2-tools genisoimage grep jq mesa-demos pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux uuidgen-runtime xdg-user-dirs xrandr zsync
+sudo dnf install bash cabextract coreutils curl edk2-tools genisoimage grep jq mesa-demos mtools pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux uuidgen-runtime wimlib-utils xrandr zsync
 ```
 
 ### Install requirements on Gentoo
 
-Please note that you may have to use `sys-firmware/edk2-ovmf` instead of
-`sys-firmware/edk2-ovmf-bin` - depending on how your system is
+Please note that you may have to use `sys-firmware/edk2` instead of
+`sys-firmware/edk2-bin` - depending on how your system is
 configured.
 
 ``` shell
 sudo emerge --ask --noreplace app-emulation/qemu \
  app-shells/bash \
+ app-arch/cabextract \
  sys-apps/coreutils \
  net-misc/curl \
- sys-firmware/edk2-ovmf-bin \
+ sys-firmware/edk2-bin \
  sys-apps/gawk \
  sys-apps/grep \
  x11-apps/mesa-progs \
  app-misc/jq \
+ sys-fs/mtools \
  sys-apps/pciutils \
  sys-process/procps \
  app-cdr/cdrtools \
@@ -295,18 +295,26 @@ sudo emerge --ask --noreplace app-emulation/qemu \
  net-misc/socat \
  app-emulation/spice \
  app-crypt/swtpm \
- x11-misc/xdg-user-dirs \
  x11-apps/xrandr \
  net-misc/zsync \
- app-arch/unzip
+ app-arch/unzip \
+ app-arch/wimlib
 ```
 
 #### Install requirements on macOS hosts
 
-Install the Quickemu requirements using brew:
+Most users should install Quickemu from the Homebrew tap at <https://brew.wimpys.world/#quickemu>, which installs every requirement.
+
+To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cdrtools coreutils jq python3 qemu usbutils samba socat swtpm zsync
+brew install bash cabextract cdrtools coreutils gnu-sed grep jq mtools python qemu socat swtpm wimlib zsync
+```
+
+Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:
+
+``` shell
+export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gnu-sed)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
 ```
 
 Now clone the project:
@@ -356,13 +364,10 @@ quickemu --vm ubuntu-22.04.conf
   - Install the SPICE agent (`spice-vdagent`) in the guest to enable
     copy/paste and USB redirection
     - `sudo apt install spice-vdagent`
-  - Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-    enable file sharing.
-    - `sudo apt install spice-webdavd`
 
 ### Ubuntu daily-live images
 
-`quickget` can also download/refresh daily-live images via `zsync` for
+`quickget` can also download/refresh daily-live images via `zsync` (or `zsync2`) for
 Ubuntu developers and testers.
 
 ``` shell
@@ -509,7 +514,6 @@ Further information is available from the project
 - `slackware` (Slackware)
 - `slax` (Slax)
 - `slint` (Slint)
-- `slitaz` (SliTaz)
 - `solus` (Solus)
 - `sparkylinux` (SparkyLinux)
 - `spirallinux` (SpiralLinux)
@@ -545,8 +549,6 @@ quickemu --vm debian-bullseye.conf
 - Post-install:
   - Install the SPICE agent (`spice-vdagent`) in the guest to enable
     copy/paste and USB redirection.
-  - Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-    enable file sharing.
 
 ## Supporting old Linux distros
 
@@ -576,10 +578,12 @@ quickget macos big-sur
 quickemu --vm macos-big-sur.conf
 ```
 
-macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura` and
-`sonoma` are supported.
+macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura`,
+`sonoma`, `sequoia` and `tahoe` are supported.
 
-- Use cursor keys and enter key to select the **macOS Base System**
+- Use cursor keys and enter key to select the **macOS Base System**.
+  The picker starts the default entry after 5 seconds, and any key
+  stops the countdown.
 - From **macOS Utilities**
   - Click **Disk Utility** and **Continue**
     - Select `QEMU HARDDISK Media` (~103.08GB) from the list (on Big Sur
@@ -657,6 +661,8 @@ macos_release="big-sur"
     Big Sur and newer, but not previous releases.
   - And VirtIO Block Media (disks) are supported/stable in Catalina and
     newer.
+- `macos_verbose="on"` shows the verbose kernel text while macOS boots.
+  The default `off` boots to the Apple logo.
 
 # macOS compatibility
 
@@ -669,10 +675,23 @@ There are some considerations when running macOS via Quickemu.
   - Monterey
   - Ventura
   - Sonoma
+  - Sequoia
+  - Tahoe
 - `quickemu` will automatically download the required
-  [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader and
-  OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
-- Optimised by default, but no GPU acceleration is available.
+  [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader from
+  [quickemu-opencore](https://github.com/quickemu-project/quickemu-opencore)
+  and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
+- New x86_64 guests from Catalina to Tahoe on Linux use experimental Cuprum
+  graphics. This requires Linux 6.13 or later and QEMU with Venus, blob
+  resources and host memory on `virtio-vga-gl`. Leave Setup Assistant
+  untouched until the driver installer restarts the guest.
+  Cuprum relaxes System Integrity Protection and Apple Mobile File Integrity
+  across the guest. From Sonoma onwards it also disables authenticated root
+  and breaks the system seal. The `cuprumoff=1` boot argument disables
+  the driver but does not restore these protections.
+- On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests
+  use `apple-gfx-pci` for Metal acceleration. This is untested. Guests without
+  Cuprum or `apple-gfx-pci` use `vmware-svga` without acceleration.
   - Host CPU vendor is detected and guest CPU is optimised accordingly.
   - [VirtIO Block
     Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is
@@ -688,16 +707,21 @@ There are some considerations when running macOS via Quickemu.
   - XHCI (USB 3.0) on macOS Big Sur and newer.
 - Display resolution can be changed via `quickemu` using `--width` and
   `--height` command line arguments.
-- **Full Duplex audio requires [VoodooHDA
+- Audio uses the native VirtIO sound driver (`virtio-sound-pci`) on
+  macOS Big Sur and newer, with input and output.
+- Audio on macOS Mojave and Catalina uses an emulated USB audio device
+  (`usb-audio`) with stereo output and no input.
+- **Audio on High Sierra and earlier requires [VoodooHDA
   OC](https://github.com/chris1111/VoodooHDA-OC) or pass-through a USB
   audio-device to the macOS guest VM**.
   - NOTE! [Gatekeeper](https://disable-gatekeeper.github.io/) and
     [System Integrity Protection
     (SIP)](https://developer.apple.com/documentation/security/disabling_and_enabling_system_integrity_protection)
     need to be disabled to install VoodooHDA OC
-- File sharing between guest and host is available via
-  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup) and [SPICE
-  webdavd](https://gitlab.gnome.org/GNOME/phodav/-/merge_requests/24).
+- File sharing between guest and host uses
+  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup). File sharing
+  is opt-in: set `public_dir` in the VM configuration or pass
+  `--public-dir` to enable it.
 - Copy/paste via SPICE agent is **not available on macOS**.
 
 # macOS App Store
@@ -722,10 +746,9 @@ project
 
 ## [Creating Windows guests](https://github.com/quickemu-project/quickemu/wiki/04-Create-Windows-virtual-machines) 🪟
 
-`quickget` can download [**Windows
-10**](https://www.microsoft.com/software-download/windows10) and
-[**Windows 11**](https://www.microsoft.com/software-download/windows11)
-automatically and create an optimised virtual machine configuration.
+`quickget` can download **Windows 10** and **Windows 11**
+automatically and create an optimised virtual machine configuration. It
+builds a Pro-only ISO from Microsoft's Media Creation Tool files.
 This configuration also includes the [VirtIO drivers for
 Windows](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/).
 
@@ -738,9 +761,12 @@ and Windows Server
 [2012-r2](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2012-r2),
 [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016),
 [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019),
+[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022),
 and
-[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022).
-No automated installation is supported for these releases.
+[2025](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
+Windows Server 2016 and later install unattended, as Standard with
+Desktop Experience. No automated installation is supported for the
+other releases.
 
 ``` shell
 quickget windows 11
@@ -749,6 +775,9 @@ quickemu --vm windows-11.conf
 
 - Complete the installation as you normally would.
 - All relevant drivers and services should be installed automatically.
+- On a Linux host with `public_dir` set, the shared folder is mounted
+  from the first start after installation, usually as drive `Z:`, or
+  the next free letter below it.
 - A local administrator user account is automatically created, with
   these credentials:
   - Username: `Quickemu`
@@ -783,12 +812,12 @@ Arguments
   --snapshot delete <tag>           : Delete a snapshot.
   --snapshot info                   : Show disk/snapshot info.
   --status-quo                      : Do not commit any changes to disk/snapshot.
-  --viewer <viewer>                 : Choose an alternative viewer. @Options: 'spicy' (default), 'remote-viewer', 'none'
+  --viewer <viewer>                 : Choose an alternative SPICE viewer. @Options: 'spicy', 'remote-viewer', 'none' (default: first installed, else 'none')
   --width <width>                   : Set VM screen width; requires '--height'
   --height <height>                 : Set VM screen height; requires '--width'
   --ssh-port <port>                 : Set SSH port manually
   --spice-port <port>               : Set SPICE port manually
-  --public-dir <path>               : Expose share directory. @Options: '' (default: xdg-user-dir PUBLICSHARE), '<directory>', 'none'
+  --public-dir <path>               : Share a host directory with the guest. @Options: '<directory>', 'none' (default: none)
   --monitor <type>                  : Set monitor connection type. @Options: 'socket' (default), 'telnet', 'none'
   --monitor-telnet-host <ip/host>   : Set telnet host for monitor. (default: 'localhost')
   --monitor-telnet-port <port>      : Set telnet port for monitor. (default: '4440')
@@ -799,7 +828,6 @@ Arguments
   --keyboard <type>                 : Set keyboard. @Options: 'usb' (default), 'ps2', 'virtio'
   --keyboard_layout <layout>        : Set keyboard layout: 'en-us' (default)
   --mouse <type>                    : Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'
-  --usb-controller <type>           : Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'
   --sound-card <type>               : Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370', 'sb16', 'usb-audio', 'virtio-sound-pci', 'none'
   --sound-duplex <type>             : Set sound card duplex. @Options: 'hda-micro' (default: speaker/mic), 'hda-duplex' (line-in/line-out), 'hda-output' (output-only)
   --extra_args <arguments>          : Pass additional arguments to qemu

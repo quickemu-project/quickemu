@@ -11,7 +11,7 @@ Arguments
   --braille                         : Enable braille support. Requires SDL.
   --delete-disk                     : Delete the disk image and EFI variables
   --delete-vm                       : Delete the entire VM and it's configuration
-  --display                         : Select display backend. 'sdl' (default), 'gtk', 'none', 'spice' or 'spice-app'
+  --display                         : Select display backend. 'gtk' (default), 'sdl', 'cocoa', 'none', 'spice' or 'spice-app'
   --fullscreen                      : Starts VM in full screen mode (Ctl+Alt+f to exit)
   --ignore-msrs-always              : Configure KVM to always ignore unhandled machine-specific registers
   --shortcut                        : Create a desktop shortcut
@@ -25,7 +25,7 @@ Arguments
   --height <height>                 : Set VM screen height. Does nothing without --width
   --ssh-port <port>                 : Set ssh-port manually
   --spice-port <port>               : Set spice-port manually
-  --public-dir <path>               : Expose share directory. @Options: '' (default: xdg-user-dir PUBLICSHARE), '<directory>', 'none'
+  --public-dir <path>               : Share a host directory with the guest. @Options: '<directory>', 'none' (default: none)
   --monitor <type>                  : Set monitor connection type. @Options: 'socket' (default), 'telnet', 'none'
   --monitor-telnet-host <ip/host>   : Set telnet host for monitor. (default: 'localhost')
   --monitor-telnet-port <port>      : Set telnet port for monitor. (default: '4440')
@@ -36,7 +36,6 @@ Arguments
   --keyboard <type>                 : Set keyboard. @Options: 'usb' (default), 'ps2', 'virtio'
   --keyboard_layout <layout>        : Set keyboard layout.
   --mouse <type>                    : Set mouse. @Options: 'tablet' (default), 'ps2', 'usb', 'virtio'
-  --usb-controller <type>           : Set usb-controller. @Options: 'ehci' (default), 'xhci', 'none'
   --sound-card <type>               : Set sound card. @Options: 'intel-hda' (default), 'ac97', 'es1370', 'sb16', 'none'
   --extra_args <arguments>          : Pass additional arguments to qemu
   --version                         : Print version
@@ -49,7 +48,6 @@ Arguments
 The following features are available while using the SPICE protocol:
 
 - Copy/paste between the guest and host
-- Host file sharing with the guest
 - USB device redirection
 
 To use SPICE add `--display spice` to the Quickemu invocation, this requires that the `spicy` client is installed, available from the `spice-client-gtk` package in Debian/Ubuntu.
@@ -152,24 +150,39 @@ quickemu --vm ubuntu-22.04-desktop.conf --width 1920 --height 1080
 
 Quickemu selects the display device based on the guest OS and the `--display` option. **Not all combinations support GPU acceleration (VirGL).**
 
-GPU acceleration via VirGL requires the `virtio-vga` or `virtio-vga-gl` device, which is only available with certain display backends:
+GPU acceleration via VirGL requires a virtio GPU device. When VirGL is on, Quickemu uses the GL variant of the device, for example `virtio-vga-gl`. Only some display backends support it:
 
 | Guest OS | Display Backend | GPU Device | VirGL Acceleration |
 |----------|-----------------|------------|-------------------|
-| Linux | `sdl` (default) | virtio-vga | Yes |
-| Linux | `gtk` | virtio-vga | Yes |
-| Linux | `spice-app` | virtio-vga | Yes |
-| Linux | `spice` | virtio-gpu | No |
+| Linux | `gtk` (default) | virtio-vga | Yes |
+| Linux | `sdl` | virtio-vga | Yes |
+| Linux | `spice-app` | virtio-gpu | Yes |
+| Linux | `spice` (local) | virtio-gpu | Yes |
+| Linux | `spice` (`--access remote`) | virtio-gpu | No |
 | Linux | `none` | virtio-gpu | No |
-| Windows | `sdl` (default) | virtio-vga | Yes |
+| Windows | `gtk` (default) | virtio-vga | Yes |
+| Windows | `sdl` | virtio-vga | Yes |
 | Windows | `cocoa` | virtio-vga | Yes |
 | Windows | `spice-app` | virtio-vga | Yes |
-| Windows | `gtk` | qxl-vga | No |
 | Windows | `spice` | qxl-vga | No |
-| macOS | All | VGA | No |
+| Windows | `none` | qxl-vga | No |
+| macOS | All (Intel Mac host, Big Sur or newer, QEMU 10.0+; untested) | apple-gfx-pci | No (Metal acceleration) |
+| macOS | All (other hosts and releases) | vmware-svga | No |
 | BSD | All | VGA | No |
 
-**Recommendation**: For best graphics performance on Linux guests, use `--display sdl` (the default). If you need SPICE features like clipboard sharing and USB redirection, be aware that `--display spice` disables VirGL acceleration.
+If QEMU has no GTK support, Quickemu falls back to `sdl`. Local `spice` renders VirGL through an `egl-headless` display, so it keeps clipboard sharing and USB redirection. Remote SPICE access cannot use VirGL.
+
+## OpenGL 4.6 and Vulkan
+
+When VirGL is on, Quickemu also maps host GPU memory into the guest (blob resources) if QEMU supports it and the host runs Linux 6.13 or newer. Guests then get OpenGL 4.6 instead of 4.3. The display line shows `Blob (on)` when this is active.
+
+To give Linux guests Vulkan through Venus, add this to the VM configuration file:
+
+```shell
+vulkan="on"
+```
+
+Venus needs blob resources, and QEMU built with Venus support. The guest needs Linux 5.16 or newer and Mesa 24.2 or newer. Check it in the guest with `vulkaninfo --summary`, which lists a `Virtio-GPU Venus` device.
 
 ## Multiscreen support
 
@@ -183,46 +196,35 @@ This configures the virtual GPU to support up to the specified number of display
 
 ## macOS display resolutions
 
-To set the display resolution on macOS, you will also need to install a 3rd party resolution manager in the macOS VM to get the best results. We recommended using one of the following: 
+`width` and `height` set the display resolution of a macOS guest. The default is 1920 x 1080. Quickemu writes the resolution to the OpenCore configuration each time the VM starts, so this needs `mtools` on the host.
 
-- [Resolutionator](https://manytricks.com/resolutionator)
-- [SwitchResX](https://www.madrau.com/)
-- [BetterDisplay](https://github.com/waydabber/BetterDisplay) (*requires macOS 12.4 or newer*)
+The resolution must be a mode that the OVMF firmware supports. With another resolution, the guest keeps the firmware mode. 1920 x 1080 is tested on every release, and 1920 x 1200 on Mojave, Catalina, Big Sur, Monterey, Ventura and Sequoia. Both give a workspace of the same size. 1280 x 720 and 2560 x 1440 also work. At 3840 x 2160, macOS Sonoma uses HiDPI, so text is sharper but the workspace is 1920 x 1080.
 
 # File Sharing
 
-All File Sharing options will only expose `~/Public` (or localised variations) for the current user to the guest VMs.
-
-## Samba
-
-Supported on Linux, macOS and Windows guests. If `smbd` is available on the host, Quickemu will automatically enable the built-in QEMU support for exposing a Samba share from the host to
-the guest.
-
-You can install the minimal Samba components on Ubuntu using:
+File sharing is off by default. To share a host directory with the guest, set `public_dir` in the VM configuration or pass `--public-dir`:
 
 ```shell
-sudo apt-get install --no-install-recommends samba
+public_dir="/home/user/Public"
 ```
 
-If everything is set up correctly, the `smbd` address will be printed when the virtual machine is started. For example:
+`public_dir="none"` turns file sharing off. Quickemu attaches one sharing device, chosen by the host and guest operating systems:
+
+| Guest (`guest_os`)          | Linux host | macOS host |
+|-----------------------------|------------|------------|
+| `linux`                     | virtiofs   | 9p         |
+| `windows`, `windows-server` | virtiofs   | none       |
+| every other guest           | 9p         | 9p         |
+
+virtiofs needs the standalone Rust `virtiofsd` on the host. When `virtiofsd` is not installed, or exits during start-up, Quickemu stops before boot. A common cause of the exit is a host that blocks unprivileged user namespaces, such as Ubuntu 24.04 with AppArmor. virtiofs is off while the VM boots from an ISO, and is available after installation.
+
+Quickemu prints the guest mount command when the virtual machine is started. For example:
 
 ```text
-     - smbd:     On guest: smb://10.0.2.4/qemu
+     - virtiofs: On guest: sudo mount -t virtiofs Public-user ~/Public
 ```
 
-If using a Windows guest, right-click on "This PC", click "Add a network location", and paste this address, removing `smb:` and replacing forward slashes with backslashes (in this example `\\10.0.2.4\qemu`).
-
-## SPICE WebDAV
-
-Supported on Linux and Windows guests.
-
--   TBD
-
-**VirtIO-9P**
-
-Supported on Linux and macOS guests
-
--   TBD
+`virtiofsd` writes its output to `<vm>-virtiofsd.log` in the VM directory.
 
 # Networking
 
@@ -318,21 +320,44 @@ If you created your Windows 10 or Windows 11 virtual machine with `quickget`, th
 
 # USB redirection
 
-Quickemu supports USB redirection via SPICE pass-through and host pass-through.
+Quickemu passes host USB devices through to the guest with the `usb_devices` setting. With a SPICE display, a SPICE viewer can also redirect devices while the VM runs.
 
 **NOTE!** When a USB device is redirected from the host, it will not be usable by host operating system until the guest redirection is stopped. Therefore, do not redirect the input devices, such as the keyboard and mouse, as it will be difficult (or impossible) to revert the situation.
 
-## SPICE redirection (recommended)
+Quickemu chooses the USB controller for each guest. The `usb_controller` setting and the `--usb-controller` option are ignored.
 
-Using SPICE for USB pass-through is easiest as it doesn't require any elevated permission:
+## Host pass-through
 
-Both `spicy` from [spice-gtk](https://www.spice-space.org/spice-gtk.html) (*Input -> Select USB Devices for redirection*) and `remote-viewer` from [virt-viewer](https://gitlab.com/virt-viewer/virt-viewer) (*File -> USB device selection*) support this feature.
+Add a `usb_devices` line to your virtual machine configuration. It works with every display. For example:
 
-- Start Quickemu with `--display spice` and then
-- **`spicy` (default)
-  - **Select `Input` -\> `Select USB Device for redirection` from the menu to choose which device(s) you want to attach to the guest.
-- **`remote-viewer`
-  - **Select `File` -\> `USB device selection` from the menu to choose which device(s) you want to attach to the guest.
+```shell
+usb_devices=("046d:082d" "046d:085e")
+```
+
+In the example above:
+
+- The USB device with vendor_id `046d` and product_id `082d` will be exposed to the guest.
+- The USB device with vendor_id `046d` and product_id `085e` will be exposed to the guest.
+
+The USB device nodes must be writable by your user. If they are not, `quickemu` will display the appropriate commands to modify the USB device(s) access permissions, like this:
+
+```text
+ - USB:      Host pass-through requested:
+             x Sennheiser Communications EPOS GTW 270 on bus 001 device 005 needs permission changes:
+               sudo chown -v user:root /dev/bus/usb/001/005
+               ERROR! USB permission changes are required 👆
+```
+
+## SPICE redirection
+
+When `display` is `spice`, `spice-app` or `none`, a SPICE viewer can attach USB devices to the running guest. It does not require any elevated permission. With `spice-app`, QEMU opens the viewer, so use the menu in that viewer. With the `gtk` or `sdl` display, use `usb_devices` instead.
+
+Both `spicy` from [spice-gtk](https://www.spice-space.org/spice-gtk.html) and `remote-viewer` from [virt-viewer](https://gitlab.com/virt-viewer/virt-viewer) support this feature. Start Quickemu with `--display spice`, then choose the device(s) to attach to the guest:
+
+- `spicy` (default)
+  - Select `Input` -> `Select USB Device for redirection` from the menu.
+- `remote-viewer`
+  - Select `File` -> `USB device selection` from the menu.
 
 To ensure that this functionality works as expected, make sure that you have installed the necessary SPICE Guest Tools on the virtual machine.
 
@@ -348,31 +373,6 @@ You need to enable SPICE USB Redirection, by adding the following to your config
 
 ```nix
 virtualisation.spiceUSBRedirection.enable = true;
-```
-
-## Host redirection (*NOT recommended*)
-
-**USB host redirection is not recommended**; it is provided purely for backward compatibility with older versions of Quickemu. Using SPICE is preferred; see above.
-
-Add an additional line to your virtual machine configuration. For example:
-
-```shell
-usb_devices=("046d:082d" "046d:085e")
-```
-
-In the example above:
-
-- The USB device with vendor_id `046d` and product_id `082d` will be exposed to the guest.
-- The USB device with vendor_id `046d` and product_id `085e` will be exposed to the guest.
-
-If the USB devices are not writable, `quickemu` will display the appropriate commands to modify the USB device(s) access permissions,
-like this:
-
-```text
-     - USB:      Host pass-through requested:
-                  - Sennheiser Communications EPOS GTW 270 on bus 001 device 005 needs permission changes:
-                    sudo chown -v root:user /dev/bus/usb/001/005
-                    ERROR! USB permission changes are required 👆
 ```
 
 # TPM

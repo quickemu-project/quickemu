@@ -122,6 +122,7 @@ requirements manually:
 -   [QEMU](https://www.qemu.org/) (*6.0.0 or newer*) **with GTK, SDL, SPICE & VirtFS support**
 -   [bash](https://www.gnu.org/software/bash/) (*4.0 or newer*)
 -   [Coreutils](https://www.gnu.org/software/coreutils/)
+-   [cabextract](https://www.cabextract.org.uk/)
 -   [curl](https://curl.se/)
 -   [EDK II](https://github.com/tianocore/edk2)
 -   [gawk](https://www.gnu.org/software/gawk/)
@@ -129,7 +130,7 @@ requirements manually:
 -   [grep](https://www.gnu.org/software/grep/)
 -   [glxinfo](https://gitlab.freedesktop.org/mesa/demos)
 -   [jq](https://stedolan.github.io/jq/)
--   [mtools](https://www.gnu.org/software/mtools/) (*for macOS VM creation*)
+-   [mtools](https://www.gnu.org/software/mtools/) (*for macOS guests*)
 -   [pciutils](https://github.com/pciutils/pciutils)
 -   [procps](https://gitlab.com/procps-ng/procps)
 -   [python3](https://www.python.org/)
@@ -140,10 +141,10 @@ requirements manually:
 -   [socat](http://www.dest-unreach.org/socat/)
 -   [spicy](https://gitlab.freedesktop.org/spice/spice-gtk)
 -   [swtpm](https://github.com/stefanberger/swtpm)
--   [xdg-user-dirs](https://www.freedesktop.org/wiki/Software/xdg-user-dirs/)
 -   [xrandr](https://gitlab.freedesktop.org/xorg/app/xrandr)
 -   [zsync](http://zsync.moria.org.uk/)
 -   [unzip](http://www.info-zip.org/UnZip.html)
+-   [wimlib](https://wimlib.net/)
 
 These examples may save a little typing:
 
@@ -153,7 +154,7 @@ These should be handled by dependencies in Trixie and later. For earlier version
 
 
 ``` shell
-sudo apt-get install bash coreutils curl gdisk genisoimage grep jq mesa-utils mtools ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux uuidgen-runtime xdg-user-dirs xrandr zsync 
+sudo apt-get install bash cabextract coreutils curl gdisk genisoimage grep jq mesa-utils mtools ovmf pciutils procps python3 qemu sed socat spice-client-gtk swtpm-tools unzip usbutils util-linux uuidgen-runtime wimtools xrandr zsync 
 ```
 
 ### Install requirements on Fedora
@@ -164,19 +165,20 @@ These are handled natively for Fedora 41 on. For earlier versions:
 # it may be needed to add additional installation sources to obtain some packages
 # for example zsync is no longer in the fedora repo, but can be obtained from copr
 #sudo dnf copr enable elxreno/zsync -y 
-sudo dnf install bash coreutils curl edk2-tools gdisk genisoimage grep jq mesa-demos mtools pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux xdg-user-dirs xrandr zsync
+sudo dnf install bash cabextract coreutils curl edk2-tools gdisk genisoimage grep jq mesa-demos mtools pciutils procps python3 qemu sed socat spice-gtk-tools swtpm unzip usbutils util-linux wimlib-utils xrandr zsync
 ```
 
 ### Install requirements on Gentoo
 
-Please note that you may have to use `sys-firmware/edk2-ovmf` instead of `sys-firmware/edk2-ovmf-bin` - depending on how your system is configured.
+Please note that you may have to use `sys-firmware/edk2` instead of `sys-firmware/edk2-bin` - depending on how your system is configured.
 
 ``` shell
 sudo emerge --ask --noreplace app-emulation/qemu \
  app-shells/bash \
+ app-arch/cabextract \
  sys-apps/coreutils \
  net-misc/curl \
- sys-firmware/edk2-ovmf \
+ sys-firmware/edk2 \
  sys-apps/gawk \
  sys-apps/grep \
  sys-apps/gptfdisk \
@@ -192,18 +194,26 @@ sudo emerge --ask --noreplace app-emulation/qemu \
  net-misc/socat \
  app-emulation/spice \
  app-crypt/swtpm \
- x11-misc/xdg-user-dirs \
  x11-apps/xrandr \
  net-misc/zsync \
- app-arch/unzip
+ app-arch/unzip \
+ app-arch/wimlib
 ```
 
 ## Install on macOS
 
-Install the Quickemu requirements using brew:
+Most users should install Quickemu from the [Homebrew tap](https://brew.wimpys.world/#quickemu), as described in [macOS / Homebrew](#macos--homebrew). The tap installs every requirement and keeps Quickemu up to date.
+
+To run Quickemu from a clone of the repository instead, install the same requirements as the Homebrew formula:
 
 ``` shell
-brew install bash cdrtools coreutils jq python3 qemu usbutils samba socat swtpm zsync
+brew install bash cabextract cdrtools coreutils gnu-sed grep jq mtools python qemu socat swtpm wimlib zsync
+```
+
+Quickemu needs the GNU versions of coreutils, `sed` and `grep`, so put them before the macOS versions on your `PATH`:
+
+``` shell
+export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gnu-sed)/libexec/gnubin:$(brew --prefix grep)/libexec/gnubin:$PATH"
 ```
 
 Now clone the project:

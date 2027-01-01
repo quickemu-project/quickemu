@@ -27,6 +27,8 @@ These are the options and defaults for the \<vm\>.conf file
 # Lowercase variables are used in the VM config file only
 boot="efi"
 cpu_cores=""
+# QEMU CPU model; empty = auto
+cpu_model=""
 disk_img=""
 disk_size=""
 display=""
@@ -37,7 +39,11 @@ guest_os="linux"
 img=""
 iso=""
 macaddr=""
+macos_mlb=""
 macos_release=""
+macos_serial=""
+macos_uuid=""
+macos_verbose="off"
 network=""
 port_forwards=()
 preallocation="off"
@@ -45,10 +51,13 @@ ram=""
 secureboot="off"
 tpm="off"
 usb_devices=()
-viewer="spicy"
+viewer=""    # empty: spicy, else remote-viewer, else none, whichever is installed
+viewer_extra_args=""
+# options: off, on (Venus Vulkan for Linux guests with VirGL)
+vulkan="off"
 ssh_port=""
 spice_port=""
-public_dir=""
+public_dir=""  # empty: no file sharing
 monitor="socket"
 monitor_telnet_port="4440"
 monitor_telnet_host="localhost"
@@ -56,8 +65,6 @@ monitor_cmd=""
 serial="socket"
 serial_telnet_port="6660"
 serial_telnet_host="localhost"
-# options: ehci(USB2.0), xhci(USB3.0)
-usb_controller="ehci"
 # options: ps2, usb, virtio
 keyboard="usb"
 keyboard_layout="en-us"
@@ -89,6 +96,20 @@ macos_release="catalina"
     Big Sur and newer, but not previous releases.
   - And VirtIO Block Media (disks) are supported/stable in Catalina and
     newer.
+- `macos_verbose="on"` shows the verbose kernel text while macOS boots.
+  The default `off` boots to the Apple logo.
+- `macos_serial` and `macos_mlb` give the VM its own Mac serial number
+  and logic board serial (MLB). When both are set with `macaddr`,
+  Quickemu writes them to the OpenCore config at each launch, with the
+  ROM taken from `macaddr`, and gives the network device that MAC
+  address in user, restrict and bridge networking. `quickget` writes `macos_serial`,
+  `macos_mlb` and `macaddr` for macOS VMs. Without these keys, the VM
+  uses the shared identity of the OpenCore image.
+- `macos_uuid` sets the `SystemUUID` in the OpenCore config at each
+  launch. macOS reports a Hardware UUID that it derives from this value,
+  so the two values differ. `quickget` writes `macos_uuid` for macOS
+  VMs. Without this key, the VM uses the shared `SystemUUID` of the
+  OpenCore image.
 
 The default Windows 11 configuration looks like this:
 
@@ -157,37 +178,36 @@ to the VM configuration:
 
 ### File Sharing
 
-All File Sharing options will only expose `~/Public` (or localised
-variations) for the current user to the guest VMs.
-
-#### Samba 🐧 🍏 🪟
-
-If `smbd` is available on the host, Quickemu will automatically enable
-the built-in QEMU support for exposing a Samba share from the host to
-the guest.
-
-You can install the minimal Samba components on Ubuntu using:
+File sharing is off by default. To share a host directory with the
+guest, set `public_dir` in the VM configuration or pass `--public-dir`:
 
 ``` shell
-sudo apt install --no-install-recommends samba
+public_dir="/home/user/Public"
 ```
 
-If everything is set up correctly, the `smbd` address will be printed
-when the virtual machine is started. For example:
+`public_dir="none"` turns file sharing off. Quickemu attaches one
+sharing device, chosen by the host and guest operating systems:
 
-     - smbd:     On guest: smb://10.0.2.4/qemu
+| Guest (`guest_os`)          | Linux host | macOS host |
+|-----------------------------|------------|------------|
+| `linux`                     | virtiofs   | 9p         |
+| `windows`, `windows-server` | virtiofs   | none       |
+| every other guest           | 9p         | 9p         |
 
-If using a Windows guest, right-click on "This PC", click "Add a network
-location", and paste this address, removing `smb:` and replacing forward
-slashes with backslashes (in this example `\\10.0.2.4\qemu`).
+virtiofs needs the standalone Rust `virtiofsd` on the host. When
+`virtiofsd` is not installed, or exits during start-up, Quickemu
+stops before boot. A common cause of the exit is a host that blocks
+unprivileged user namespaces, such as Ubuntu 24.04 with AppArmor.
+virtiofs is off while the VM boots from an ISO, and is available after
+installation.
 
-#### SPICE WebDAV 🐧 🪟
+Quickemu prints the guest mount command when the virtual machine is
+started. For example:
 
-- TBD
+     - virtiofs: On guest: sudo mount -t virtiofs Public-user ~/Public
 
-#### VirtIO-9P 🐧 🍏
-
-- TBD
+`virtiofsd` writes its output to `<vm>-virtiofsd.log` in the VM
+directory.
 
 ### Networking
 
@@ -240,37 +260,76 @@ So you can generate your own MAC addresses with:
 
 ### USB redirection
 
-Quickemu supports USB redirection via SPICE pass-through and host
-pass-through.
+Quickemu passes host USB devices through to the guest with the
+`usb_devices` setting. With a SPICE display, a SPICE viewer can also
+redirect devices while the VM runs.
 
 **NOTE!** When a USB device is redirected from the host, it will not be
 usable by host operating system until the guest redirection is stopped.
 Therefore, do not redirect the input devices, such as the keyboard and
 mouse, as it will be difficult (or impossible) to revert the situation.
 
-#### SPICE redirection (recommended)
+Quickemu chooses the USB controller for each guest. The `usb_controller`
+setting and the `--usb-controller` option are ignored.
 
-Using SPICE for USB pass-through is easiest as it doesn't require any
-elevated permission:
+#### Host pass-through
+
+Add a `usb_devices` line to your virtual machine configuration. It works
+with every display. For example:
+
+- `usb_devices=("046d:082d" "046d:085e")`
+
+In the example above:
+
+- The USB device with vendor_id 046d and product_id 082d will be exposed
+  to the guest.
+- The USB device with vendor_id 046d and product_id 085e will be exposed
+  to the guest.
+
+The USB device nodes must be writable by your user. If they are not,
+`quickemu` will display the appropriate commands to modify the USB
+device(s) access permissions, like this:
+
+     - USB:      Host pass-through requested:
+                 x Sennheiser Communications EPOS GTW 270 on bus 001 device 005 needs permission changes:
+                   sudo chown -v user:root /dev/bus/usb/001/005
+                   ERROR! USB permission changes are required 👆
+
+#### SPICE redirection
+
+When `display` is `spice`, `spice-app` or `none`, a SPICE viewer can
+attach USB devices to the running guest. It does not require any
+elevated permission. With `spice-app`, QEMU opens the viewer, so use the
+menu in that viewer. With the `gtk` or `sdl` display, use `usb_devices`
+instead.
 
 Both `spicy` from
-[spice-gtk](https://www.spice-space.org/spice-gtk.html) (*Input -\>
-Select USB Devices for redirection*) and `remote-viewer` from
-[virt-viewer](https://gitlab.com/virt-viewer/virt-viewer) (*File -\> USB
-device selection*) support this feature.
+[spice-gtk](https://www.spice-space.org/spice-gtk.html) and
+`remote-viewer` from
+[virt-viewer](https://gitlab.com/virt-viewer/virt-viewer) support this
+feature. Start Quickemu with `--display spice`, then choose the
+device(s) to attach to the guest:
 
-- Start Quickemu with `--display spice` and then
-- Select `Input` -\> `Select USB Device for redirection` from the menu
-  to choose which device(s) you want to attach to the guest.
-- \*\*`spicy` (default)
-  - \*\*Select `Input` -\> `Select USB Device for redirection` from the
-    menu to choose which device(s) you want to attach to the guest.
-- \*\*`remote-viewer`
-  - \*\*Select `File` -\> `USB device selection` from the menu to choose
-    which device(s) you want to attach to the guest.
+- `spicy` (default when installed)
+  - Select `Input` -\> `Select USB Device for redirection` from the
+    menu.
+- `remote-viewer`
+  - Select `File` -\> `USB device selection` from the menu.
 
 To ensure that this functionality works as expected, make sure that you
 have installed the necessary SPICE Guest Tools on the virtual machine.
+
+Automatic redirection of specific devices can be configured in the
+configuration file by setting the `viewer_extra_args` variable.
+
+For example (in the configuration file):
+
+    viewer_extra_args="--spice-usbredir-redirect-on-connect=-1,0x1234,0x5678,-1,1"
+
+Where `0x1234` and `0x5678` are example USB VID and PID, respectively.
+
+The string format is described at:
+<https://www.spice-space.org/usbredir.html#filter-string-format>.
 
 ##### Enabling SPICE redirection on NixOS
 
@@ -284,33 +343,6 @@ option](https://search.nixos.org/options?channel=23.11&show=virtualisation.spice
 ``` nix
 virtualisation.spiceUSBRedirection.enable = true;
 ```
-
-#### Host redirection (**NOT Recommended**)
-
-**USB host redirection is not recommended**, it is provided purely for
-backwards compatibility to older versions of Quickemu. Using SPICE is
-preferred, see above.
-
-Add an additional line to your virtual machine configuration. For
-example:
-
-- `usb_devices=("046d:082d" "046d:085e")`
-
-In the example above:
-
-- The USB device with vendor_id 046d and product_id 082d will be exposed
-  to the guest.
-- The USB device with vendor_id 046d and product_id 085e will be exposed
-  to the guest.
-
-If the USB devices are not writable, `quickemu` will display the
-appropriate commands to modify the USB device(s) access permissions,
-like this:
-
-     - USB:      Host pass-through requested:
-                  - Sennheiser Communications EPOS GTW 270 on bus 001 device 005 needs permission changes:
-                    sudo chown -v root:user /dev/bus/usb/001/005
-                    ERROR! USB permission changes are required 👆
 
 ### TPM
 

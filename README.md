@@ -38,7 +38,7 @@ required to run the virtual machines.
 ## Features
 
 - Host support for **Linux and macOS**
-- **macOS** Sequoia, Sonoma, Ventura, Monterey, Big Sur, Catalina & Mojave
+- **macOS** Tahoe, Sequoia, Sonoma, Ventura, Monterey, Big Sur, Catalina & Mojave
 - **Windows** 10 and 11 including TPM 2.0
 - **Windows Server** 2022 2019 2016
 - **ARM64 guest support** for running aarch64 VMs (native on ARM hosts, emulated on x86_64)
@@ -46,13 +46,12 @@ required to run the virtual machines.
   flavours](https://ubuntu.com/download/flavours)**
 - **Nearly 1000 operating system editions are supported!**
 - Full SPICE support including host/guest clipboard sharing
-- VirtIO-webdavd file sharing for Linux and Windows guests
-- VirtIO-9p file sharing for Linux and macOS guests
+- Opt-in file sharing with `public_dir`: virtiofs for Linux and Windows
+  guests on Linux hosts (*needs `virtiofsd` on the host*), VirtIO-9p for
+  all other guests except Windows
 - [QEMU Guest Agent
   support](https://wiki.qemu.org/Features/GuestAgent); provides access
   to a system-level agent via standard QMP commands
-- Samba file sharing for Linux, macOS and Windows guests (*if `smbd`
-  is installed on the host*)
 - VirGL acceleration
 - USB device pass-through
 - Smartcard pass-through
@@ -61,6 +60,21 @@ required to run the virtual machines.
 - Full duplex audio
 - Braille support
 - EFI (with or without SecureBoot) and Legacy BIOS boot
+
+### macOS releases
+
+Each release installed on AMD and Intel Linux hosts with KVM. See the [macOS guide](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#tested-releases) for the full table and the [known issues](https://github.com/quickemu-project/quickemu/wiki/03-Create-macOS-virtual-machines#known-issues).
+
+| Release | Installs (tested version) | Apple ID sign-in | Known issue |
+| --- | --- | --- | --- |
+| Mojave | Yes (10.14.4) | Untested | Keyboard Setup Assistant at first login, power button ignored |
+| Catalina | Yes (10.15.7) | Untested | Keyboard Setup Assistant at first login, power button ignored |
+| Big Sur | Yes (11.7.11) | Untested | Keyboard Setup Assistant at first login |
+| Monterey | Yes (12.7.6) | Untested | Keyboard Setup Assistant at first login |
+| Ventura | Yes (13.7.8) | Untested | Keyboard Setup Assistant at first login |
+| Sonoma | Yes (14.8.9) | Untested | "Creating account" can hang |
+| Sequoia | Yes (15.8.4) | Untested | Power button ignored with OpenCore v0.4.0 |
+| Tahoe | Yes (26.7.4) | Untested | Setup Assistant spinner, power button ignored with OpenCore v0.4.0 |
 
 <!-- tailor:social-stats:start -->
 <p align="center">

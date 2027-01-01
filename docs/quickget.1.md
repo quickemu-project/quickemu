@@ -80,13 +80,10 @@ quickemu --vm ubuntu-22.04.conf
   - Install the SPICE agent (`spice-vdagent`) in the guest to enable
     copy/paste and USB redirection
     - `sudo apt install spice-vdagent`
-  - Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-    enable file sharing.
-    - `sudo apt install spice-webdavd`
 
 ### Ubuntu daily-live images
 
-`quickget` can also download/refresh daily-live images via `zsync` for
+`quickget` can also download/refresh daily-live images via `zsync` (or `zsync2`) for
 Ubuntu developers and testers.
 
 ``` shell
@@ -215,6 +212,7 @@ Further information is available from the project
 - `nitrux` (Nitrux)
 - `nixos` (NixOS)
 - `nwg-shell` (nwg-shell)
+- `omarchy` (Omarchy)
 - `openbsd` (OpenBSD)
 - `openindiana` (OpenIndiana)
 - `opensuse` (openSUSE)
@@ -233,7 +231,6 @@ Further information is available from the project
 - `slackware` (Slackware)
 - `slax` (Slax)
 - `slint` (Slint)
-- `slitaz` (SliTaz)
 - `solus` (Solus)
 - `sparkylinux` (SparkyLinux)
 - `spirallinux` (SpiralLinux)
@@ -269,8 +266,6 @@ quickemu --vm debian-bullseye.conf
 - Post-install:
   - Install the SPICE agent (`spice-vdagent`) in the guest to enable
     copy/paste and USB redirection.
-  - Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-    enable file sharing.
 
 ## Supporting old Linux distros
 
@@ -300,8 +295,8 @@ quickget macos big-sur
 quickemu --vm macos-big-sur.conf
 ```
 
-macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura` and
-`sonoma` are supported.
+macOS `mojave`, `catalina`, `big-sur`, `monterey`, `ventura`,
+`sonoma`, `sequoia` and `tahoe` are supported.
 
 - Use cursor keys and enter key to select the **macOS Base System**
 - From **macOS Utilities**
@@ -393,10 +388,23 @@ There are some considerations when running macOS via Quickemu.
   - Monterey
   - Ventura
   - Sonoma
+  - Sequoia
+  - Tahoe
 - `quickemu` will automatically download the required
-  [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader and
-  OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
-- Optimised by default, but no GPU acceleration is available.
+  [OpenCore](https://github.com/acidanthera/OpenCorePkg) bootloader from
+  [quickemu-opencore](https://github.com/quickemu-project/quickemu-opencore)
+  and OVMF firmware from [OSX-KVM](https://github.com/kholia/OSX-KVM).
+- New x86_64 guests from Catalina to Tahoe on Linux use experimental Cuprum
+  graphics. This requires Linux 6.13 or later and QEMU with Venus, blob
+  resources and host memory on `virtio-vga-gl`. Leave Setup Assistant
+  untouched until the driver installer restarts the guest.
+  Cuprum relaxes System Integrity Protection and Apple Mobile File Integrity
+  across the guest. From Sonoma onwards it also disables authenticated root
+  and breaks the system seal. The `cuprumoff=1` boot argument disables
+  the driver but does not restore these protections.
+- On Intel Mac hosts with QEMU 10.0 or newer, macOS Big Sur and newer guests
+  use `apple-gfx-pci` for Metal acceleration. This is untested. Guests without
+  Cuprum or `apple-gfx-pci` use `vmware-svga` without acceleration.
   - Host CPU vendor is detected and guest CPU is optimised accordingly.
   - [VirtIO Block
     Media](https://www.kraxel.org/blog/2019/06/macos-qemu-guest/) is
@@ -412,16 +420,20 @@ There are some considerations when running macOS via Quickemu.
   - XHCI (USB 3.0) on macOS Big Sur and newer.
 - Display resolution can be changed via `quickemu` using `--width` and
   `--height` command line arguments.
-- **Full Duplex audio requires [VoodooHDA
+- Audio uses the native VirtIO sound driver (`virtio-sound-pci`) on
+  macOS Catalina and newer. It is duplex on Big Sur and newer, and
+  output only on Catalina.
+- **Audio on Mojave and earlier requires [VoodooHDA
   OC](https://github.com/chris1111/VoodooHDA-OC) or pass-through a USB
   audio-device to the macOS guest VM**.
   - NOTE! [Gatekeeper](https://disable-gatekeeper.github.io/) and
     [System Integrity Protection
     (SIP)](https://developer.apple.com/documentation/security/disabling_and_enabling_system_integrity_protection)
     need to be disabled to install VoodooHDA OC
-- File sharing between guest and host is available via
-  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup) and [SPICE
-  webdavd](https://gitlab.gnome.org/GNOME/phodav/-/merge_requests/24).
+- File sharing between guest and host uses
+  [virtio-9p](https://wiki.qemu.org/Documentation/9psetup). File sharing
+  is opt-in: set `public_dir` in the VM configuration or pass
+  `--public-dir` to enable it.
 - Copy/paste via SPICE agent is **not available on macOS**.
 
 # macOS App Store
@@ -446,10 +458,9 @@ project
 
 ## [Creating Windows guests](https://github.com/quickemu-project/quickemu/wiki/04-Create-Windows-virtual-machines) 🪟
 
-`quickget` can download [**Windows
-10**](https://www.microsoft.com/software-download/windows10) and
-[**Windows 11**](https://www.microsoft.com/software-download/windows11)
-automatically and create an optimised virtual machine configuration.
+`quickget` can download **Windows 10** and **Windows 11**
+automatically and create an optimised virtual machine configuration. It
+builds a Pro-only ISO from Microsoft's Media Creation Tool files.
 This configuration also includes the [VirtIO drivers for
 Windows](https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/).
 
@@ -462,9 +473,12 @@ and Windows Server
 [2012-r2](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2012-r2),
 [2016](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2016),
 [2019](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2019),
+[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022),
 and
-[2022](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2022).
-No automated installation is supported for these releases.
+[2025](https://www.microsoft.com/en-us/evalcenter/download-windows-server-2025).
+Windows Server 2016 and later install unattended, as Standard with
+Desktop Experience. No automated installation is supported for the
+other releases.
 
 ``` shell
 quickget windows 11
@@ -473,6 +487,9 @@ quickemu --vm windows-11.conf
 
 - Complete the installation as you normally would.
 - All relevant drivers and services should be installed automatically.
+- On a Linux host with `public_dir` set, the shared folder is mounted
+  from the first start after installation, usually as drive `Z:`, or
+  the next free letter below it.
 - A local administrator user account is automatically created, with
   these credentials:
   - Username: `Quickemu`

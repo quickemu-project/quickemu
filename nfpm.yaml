@@ -48,14 +48,16 @@ overrides:
       arch: all
     depends:
       - bash (>= 4.0)
+      - cabextract
       - coreutils
       - curl
       - genisoimage
       - jq
       - mesa-utils
+      - mtools
       - pciutils
       - procps
-      - python3-minimal
+      - python3
       - qemu-system (>= 6.0)
       - base-files (<< 13~) | qemu-system-modules-spice
       - socat
@@ -65,8 +67,9 @@ overrides:
       - usbutils
       - util-linux
       - uuid-runtime
+      - base-files (<< 13~) | virtiofsd
+      - wimtools
       - x11-xserver-utils
-      - xdg-user-dirs
       - zsync
     suggests:
       - virt-viewer
@@ -75,6 +78,7 @@ overrides:
       arch: noarch
     depends:
       - bash
+      - cabextract
       - coreutils
       - curl
       - edk2-ovmf
@@ -83,6 +87,7 @@ overrides:
       - grep
       - jq
       - mesa-demos
+      - mtools
       - pciutils
       - procps-ng
       - python3
@@ -96,7 +101,8 @@ overrides:
       - unzip
       - usbutils
       - util-linux
-      - xdg-user-dirs
+      - virtiofsd
+      - wimlib-utils
       - xrandr
       - zsync
   apk:
@@ -104,11 +110,14 @@ overrides:
       arch: noarch
     depends:
       - bash
+      - cabextract
+      - cdrkit
       - coreutils
       - curl
       - gawk
       - grep
       - jq
+      - mtools
       - pciutils
       - procps
       - python3
@@ -121,7 +130,8 @@ overrides:
       - unzip
       - usbutils
       - util-linux
-      - xdg-user-dirs
+      - virtiofsd
+      - wimlib
       - xrandr
   archlinux:
     archlinux:
@@ -129,6 +139,7 @@ overrides:
       packager: "Martin Wimpress <code@wimpress.io>"
     depends:
       - bash
+      - cabextract
       - cdrtools
       - coreutils
       - curl
@@ -137,6 +148,7 @@ overrides:
       - grep
       - jq
       - mesa-utils
+      - mtools
       - pciutils
       - procps-ng
       - python
@@ -148,6 +160,7 @@ overrides:
       - unzip
       - usbutils
       - util-linux
-      - xdg-user-dirs
+      - virtiofsd
+      - wimlib
       - xorg-xrandr
       - zsync

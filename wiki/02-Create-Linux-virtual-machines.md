@@ -16,9 +16,6 @@ quickemu --vm ubuntu-24.04.conf
     -   Install the SPICE agent (`spice-vdagent`) in the guest to enable
         copy/paste and USB redirection
         -   `sudo apt install spice-vdagent`
-    -   Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-        enable file sharing.
-        -   `sudo apt install spice-webdavd`
 
 ## Ubuntu daily-live images
 
@@ -59,8 +56,6 @@ quickemu --vm my-custom-linux.conf
 -   Post-install:
     -   Install the SPICE agent (`spice-vdagent`) in the guest to enable
         copy/paste and USB redirection.
-    -   Install the SPICE WebDAV agent (`spice-webdavd`) in the guest to
-        enable file sharing.
 
 ## Supporting old Linux distros
 

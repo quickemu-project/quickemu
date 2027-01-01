@@ -21,7 +21,7 @@ nix develop                    # Enter devshell with all dependencies
 direnv reload                  # Update .direnv/bin/quickemu for testing
 ```
 
-The devshell patches `quickemu` to use Nix store paths for OVMF and Samba, writing to `.direnv/bin/quickemu`.
+The devshell patches `quickemu` to use Nix store paths for OVMF, writing to `.direnv/bin/quickemu`.
 
 ## Build and test commands
 
@@ -31,6 +31,7 @@ The devshell patches `quickemu` to use Nix store paths for OVMF and Samba, writi
 - Test all architectures: `./quickget --check-all-arch <os> [release] [edition]`
 - List all supported OSes: `./quickget --list`
 - Run VM: `./quickemu --vm <name>.conf`
+- Test macOS and Windows guests: load the `guest-testing` skill (`.agents/skills/guest-testing/`) to install and check a guest headless.
 
 ## Code style
 
@@ -107,5 +108,5 @@ fix(quickget): remove Athena OS (no longer getting updates)
 
 ## Key dependencies
 
-Runtime: qemu, cdrtools, curl, jq, spice-gtk, swtpm, samba, zsync
-Linux-specific: OVMF (x86_64 guests), AAVMF (aarch64 guests), usbutils, mesa-demos
+Runtime: qemu, cdrtools, curl, jq, mtools, spice-gtk, swtpm, zsync
+Linux-specific: OVMF (x86_64 guests), AAVMF (aarch64 guests), usbutils, mesa-demos, virtiofsd
