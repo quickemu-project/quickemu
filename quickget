@@ -2469,9 +2469,14 @@ function get_kdeneon() {
 function get_kdelinux() {
     local HASH=""
     local ISO=""
-    local URL="https://files.kde.org/kde-linux"
-    ISO=$(curl -s "${URL}/?C=M;O=D" | grep -o 'kde-linux_[0-9]\{12\}\.iso' | head -n1)
-    HASH=$(web_pipe "${URL}/SHA256SUMS" | grep "$ISO" | awk '{print $1}')
+    local SUMS=""
+    local URL="https://kde-linux-images.s3.kde.org/testing"
+
+    SUMS=$(web_pipe "${URL}/SHA256SUMS")
+
+    ISO=$(echo "$SUMS" | awk '$2 ~ /^kde-linux_[0-9]+\.iso$/ {print $2}' | sort | tail -n1)
+    HASH=$(echo "$SUMS" | awk -v iso="$ISO" '$2 == iso {print $1}')
+
     echo "${URL}/${ISO} ${HASH}"
 }
 
