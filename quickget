@@ -691,7 +691,8 @@ function releases_crunchbang++() {
 }
 
 function releases_cyclop() {
-    echo 4.0.2
+    #shellcheck disable=SC2046,SC2005
+    echo $(web_pipe "https://cyclop-tech.com/cyclop-os/download" | grep -o 'cyclop-os-[0-9.]*\.iso' | sed -e 's/^cyclop-os-//' -e 's/\.iso$//' | sort -ruV)
 }
 
 function releases_debian() {
